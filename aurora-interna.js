@@ -6,10 +6,22 @@
   if (!pagina || window.top !== window || window.EcovsaApp || (/Android/i.test(navigator.userAgent) && /\bwv\b/.test(navigator.userAgent))) return;
 
   const html = document.documentElement;
-  // El Iris se encarga de estas navegaciones. Evita que compita con la transición automática de Mercadeo.
-  const transicionNativa = document.createElement('style');
-  transicionNativa.textContent = '@view-transition { navigation: none; }';
-  script.after(transicionNativa);
+  // 3.121a · Dentro de Mercadeo no hay Iris: las páginas del módulo cambian con el marco quieto (barra y menú fijos, fundido corto del centro)
+  // que define mercadeo-kit.css. El Iris queda solo para entrar o salir del módulo; ahí se apaga la transición nativa para que no compitan.
+  const esDeMercadeo = nombre => /^(Mer[A-Za-z]*|Alta)\.html$/.test(nombre || '');
+  const mismoModulo = url => pagina === 'alta' && esDeMercadeo(url.pathname.split('/').at(-1));
+  if (pagina !== 'alta') {
+    const transicionNativa = document.createElement('style');
+    transicionNativa.textContent = '@view-transition { navigation: none; }';
+    script.after(transicionNativa);
+  } else {
+    window.addEventListener('pageswap', e => {
+      try { if (e.viewTransition && e.activation?.entry && !mismoModulo(new URL(e.activation.entry.url))) e.viewTransition.skipTransition(); } catch {}
+    });
+    window.addEventListener('pagereveal', e => {
+      try { if (e.viewTransition && new URLSearchParams(location.search).has('iris')) e.viewTransition.skipTransition(); } catch {}
+    });
+  }
   const rutas = [
     ['lobby', 'Mi día', 'index.html'], ['agenda', 'Agenda del equipo', 'Agenda.html'], ['inicio', 'Dirección', 'Inicio.html'],
     ['campo', 'Logística', 'Index.html'], ['planta', 'Planta', 'Planta.html'],
@@ -127,6 +139,8 @@
   if (!recursos) return;
   const rutas = recursos.rutas;
   const esDocumento = recursos.pagina === 'recibo';
+  /* 3.121a: páginas del mismo módulo Mercadeo (sin Iris entre ellas) */
+  const mismoModulo = url => recursos.pagina === 'alta' && /^(Mer[A-Za-z]*|Alta)\.html$/.test(url.pathname.split('/').at(-1) || '');
   const animar = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esTema = valor => temas.some(([k]) => k === valor);
 
@@ -250,6 +264,7 @@
     const a = resolver(url);
     if (!a || !recursos.activo()) return false;
     if (navegando || document.querySelector('#ent.bq')) return true;
+    if (mismoModulo(a) && a.pathname !== location.pathname) { location.assign(a); return true; }
     if (a.pathname === location.pathname && a.search === location.search) {
       if (a.hash !== location.hash) location.assign(a);
       return true;
@@ -279,6 +294,7 @@
     if (url.protocol !== location.protocol) return;
     const mismaCarpeta = new URL('.', url).href === new URL('.', location.href).href;
     if (!recursos.activo() || !mismaCarpeta || url.hash || !resolver(url)) return;
+    if (mismoModulo(url) && !window.TemaECOVSA?.aMedias?.()) return;   /* 3.121a: dentro de Mercadeo, navegación normal con marco quieto (con cambios sin guardar sigue pasando por el aviso) */
     e.preventDefault();
     abrirModulo(url.href, e);
   });

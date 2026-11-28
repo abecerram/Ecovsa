@@ -279,7 +279,29 @@
       '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn ' + (op.peligro ? 'bad' : 'pri') + '" id="mk-si">' + MK.esc(op.boton || 'Sí, continuar') + '</button></div>');
     document.getElementById('mk-si').onclick = function () { MK.cerrarHoja(); alAceptar(); };
   };
-  MK.cargando = function (el, t) { if (typeof el === 'string') el = document.getElementById(el); if (el) el.innerHTML = '<div class="cargando">' + MK.esc(t || 'Cargando…') + '</div>'; };
+  /* api 3.121a · tres niveles de espera: menos de 0,3 s no se ve nada · de 0,3 a 1 s un esqueleto que respira · pasado 1 s, el emblema con el mensaje.
+     (los tiempos los lleva el CSS: .mk-esp y .mk-esp-msg). Con «reducir movimiento» no hay brillo que corra. */
+  MK.cargando = function (el, t) {
+    if (typeof el === 'string') el = document.getElementById(el);
+    if (!el) return;
+    var lg = ''; try { lg = window.ECOCARGA && ECOCARGA.logo ? ECOCARGA.logo(24, { gira: true }) : ''; } catch (e) { lg = ''; }
+    el.innerHTML = '<div class="cargando mk-esp" data-eco="1" role="status" aria-live="polite"><div class="mk-sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
+      '<div class="mk-esp-msg">' + lg + '<span>' + MK.esc(t || 'Cargando…') + '</span></div></div>';
+  };
+  /* api 3.121a · al pasar el puntero (o enfocar) un enlace del módulo se adelanta la descarga de esa pantalla */
+  (function () {
+    var vistos = {};
+    function adelantar(e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+      if (!a) return;
+      var h = a.getAttribute('href') || '';
+      if (!/^(Mer[A-Za-z]*|Alta|Mercadeo)\.html(\?|$)/.test(h) || vistos[h] || h.indexOf('#') > -1) return;
+      vistos[h] = 1;
+      try { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = h; document.head.appendChild(l); } catch (x) {}
+    }
+    document.addEventListener('pointerover', adelantar, { passive: true });
+    document.addEventListener('focusin', adelantar);
+  })();
   MK.vacio = function (t) { return '<div class="vacio">' + MK.esc(t) + '</div>'; };
   MK.error = function (el, t) { if (typeof el === 'string') el = document.getElementById(el); if (el) el.innerHTML = '<div class="aviso rj">' + MK.esc(t || 'No se pudo cargar.') + ' <a href="#" onclick="location.reload();return false">Reintentar</a></div>'; };
   /* api 3.13: ir al catálogo de «Planes y tarifas» y volver a la propuesta.
@@ -887,6 +909,8 @@
     if (!MK.pin) { location.href = 'index.html'; return; }
     pintarBarra(pagina);
     var main = document.getElementById('main');
+    /* api 3.121a · el «Cargando…» escrito en la página se cambia por las tres esperas (nada · esqueleto · emblema con mensaje) */
+    if (main && main.children.length === 1 && main.firstElementChild.classList.contains('cargando') && !main.firstElementChild.classList.contains('mk-esp')) MK.cargando(main, main.firstElementChild.textContent.replace(/^\s*$/, '') || 'Cargando…');
     /* api 3.74 · la base (quién es, ajustes y números del menú) sale de la copia: la pantalla pide sus datos de una vez,
        sin esperar esta vuelta. Si al llegar la base es de otra persona o de otro día, la pantalla se vuelve a abrir. */
     var kB = MK.copia.clave('api_crmBase', []), cB = MK.copia.leer(kB);
