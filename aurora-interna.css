@@ -689,3 +689,14 @@ html[data-ecovsa-aurora] .pg-barra :is(h1,.sub) { color: var(--pb-texto); }
 @media print {
   #toast.pg-aviso, .pg-red, .aurora-legado, .pg-confirmacion, .pg-espera, .pb-modulos { display: none !important; }
 }
+
+/* 3.121b · Cámara entre módulos (Vuelo): la pantalla que sale se aleja y la que llega se acerca; la barra de arriba queda fija. */
+html[data-cam] :is(.lb,#sysbar.sysbar){view-transition-name:cam-barra}
+::view-transition-group(cam-barra){animation:none}
+::view-transition-old(cam-barra){display:none}
+::view-transition-new(cam-barra){animation:none}
+html[data-cam="vuelo"]::view-transition-old(root){animation:ecoCamSale .42s cubic-bezier(.55,0,.6,1) both;transform-origin:50% 50%}
+html[data-cam="vuelo"]::view-transition-new(root){animation:ecoCamLlega .52s cubic-bezier(.2,.8,.2,1) .18s both;transform-origin:50% 50%}
+@keyframes ecoCamSale{to{transform:translate(calc(var(--cdx,1) * -16%),calc(var(--cdy,0) * -16%)) scale(.45);opacity:0}}
+@keyframes ecoCamLlega{from{transform:translate(calc(var(--cdx,1) * 16%),calc(var(--cdy,0) * 16%)) scale(.45);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){html[data-cam]::view-transition-old(root),html[data-cam]::view-transition-new(root){animation:none}}

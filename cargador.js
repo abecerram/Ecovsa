@@ -186,6 +186,8 @@
 
   /* ── al abrir la página ── */
   function modoInterno() {
+    /* api 3.121b: llegando por la cámara (Aurora dejó la marca) no hay cortina: la cámara ya es la transición */
+    try { var cm = JSON.parse(sessionStorage.getItem('eco_cam') || 'null'); if (cm && Date.now() - cm.t < 4000) return true; } catch (e) {}
     /* dentro del mismo módulo (Mercadeo tiene varias páginas) no hay cortina */
     try {
       var ant = sessionStorage.getItem('eco_modulo') || '';

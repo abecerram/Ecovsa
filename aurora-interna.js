@@ -7,21 +7,33 @@
 
   const html = document.documentElement;
   // 3.121a · Dentro de Mercadeo no hay Iris: las páginas del módulo cambian con el marco quieto (barra y menú fijos, fundido corto del centro)
-  // que define mercadeo-kit.css. El Iris queda solo para entrar o salir del módulo; ahí se apaga la transición nativa para que no compitan.
+  // que define mercadeo-kit.css.
+  // 3.121b · Entre módulos, la «cámara» (Vuelo): la pantalla se aleja, vuela y la nueva se acerca (transición entre documentos, ver aurora-interna.css).
+  // Antes de navegar la página que sale deja la marca «eco_cam» (dirección del vuelo); la que llega la lee, anima y la borra. Sin soporte
+  // del navegador o con «reducir movimiento» se usa el Iris de siempre.
   const esDeMercadeo = nombre => /^(Mer[A-Za-z]*|Alta)\.html$/.test(nombre || '');
   const mismoModulo = url => pagina === 'alta' && esDeMercadeo(url.pathname.split('/').at(-1));
+  const camaraLlega = (() => { try { const c = JSON.parse(sessionStorage.getItem('eco_cam') || 'null'); return c && Date.now() - c.t < 4000 ? c : null; } catch { return null; } })();
   if (pagina !== 'alta') {
     const transicionNativa = document.createElement('style');
-    transicionNativa.textContent = '@view-transition { navigation: none; }';
+    transicionNativa.dataset.ecoVt = '1';
+    transicionNativa.textContent = camaraLlega ? '@view-transition { navigation: auto; }' : '@view-transition { navigation: none; }';
     script.after(transicionNativa);
-  } else {
-    window.addEventListener('pageswap', e => {
-      try { if (e.viewTransition && e.activation?.entry && !mismoModulo(new URL(e.activation.entry.url))) e.viewTransition.skipTransition(); } catch {}
-    });
-    window.addEventListener('pagereveal', e => {
-      try { if (e.viewTransition && new URLSearchParams(location.search).has('iris')) e.viewTransition.skipTransition(); } catch {}
-    });
   }
+  window.addEventListener('pageswap', e => {
+    try { if (e.viewTransition && !html.dataset.cam && pagina === 'alta' && e.activation?.entry && !mismoModulo(new URL(e.activation.entry.url))) e.viewTransition.skipTransition(); } catch {}
+  });
+  window.addEventListener('pagereveal', e => {
+    try {
+      if (!e.viewTransition) return;
+      if (new URLSearchParams(location.search).has('iris')) { e.viewTransition.skipTransition(); return; }
+      if (camaraLlega) {
+        html.dataset.cam = camaraLlega.m; html.style.setProperty('--cdx', camaraLlega.dx); html.style.setProperty('--cdy', camaraLlega.dy);
+        sessionStorage.removeItem('eco_cam');
+        e.viewTransition.finished.finally(() => { delete html.dataset.cam; html.style.removeProperty('--cdx'); html.style.removeProperty('--cdy'); });
+      }
+    } catch {}
+  });
   const rutas = [
     ['lobby', 'Mi día', 'index.html'], ['agenda', 'Agenda del equipo', 'Agenda.html'], ['inicio', 'Dirección', 'Inicio.html'],
     ['campo', 'Logística', 'Index.html'], ['planta', 'Planta', 'Planta.html'],
@@ -260,6 +272,24 @@
     requestAnimationFrame(esperarPantalla);
   }
 
+  /* 3.121b · cámara entre módulos (Vuelo). Posición de cada módulo en el «plano»: da la dirección del vuelo. */
+  const POS_CAMARA = { lobby: [0, 0], alta: [1, 0], agenda: [-1, 0], campo: [0, 1], planta: [1, 1], cobros: [1, 1], inicio: [0, -1] };
+  function camara(a) {
+    if (!animar() || !('onpagereveal' in window) || document.querySelector('#ent.bq')) return false;
+    const archivo = a.pathname.split('/').at(-1);
+    const destino = rutas.find(r => r.archivo === archivo)?.id || (/^(Mer[A-Za-z]*|Alta)\.html$/.test(archivo) ? 'alta' : '');
+    if (!destino || destino === recursos.pagina) return false;
+    const aqui = POS_CAMARA[recursos.pagina] || [0, 0], alla = POS_CAMARA[destino] || [1, 0];
+    let dx = alla[0] - aqui[0], dy = alla[1] - aqui[1]; if (!dx && !dy) dx = 1;
+    const n = Math.max(Math.abs(dx), Math.abs(dy)); dx /= n; dy /= n;
+    try { sessionStorage.setItem('eco_cam', JSON.stringify({ t: Date.now(), m: 'vuelo', dx, dy })); } catch { return false; }
+    html.dataset.cam = 'vuelo'; html.style.setProperty('--cdx', dx); html.style.setProperty('--cdy', dy);
+    document.querySelector('style[data-eco-vt]')?.replaceChildren('@view-transition { navigation: auto; }');
+    navegando = true;
+    location.assign(a);
+    return true;
+  }
+
   function navegar(url, evento) {
     const a = resolver(url);
     if (!a || !recursos.activo()) return false;
@@ -269,6 +299,7 @@
       if (a.hash !== location.hash) location.assign(a);
       return true;
     }
+    if (camara(a)) return true;
     if (!animar()) { location.assign(a); return true; }
     navegando = true;
     const iris = montarIris('salida');
