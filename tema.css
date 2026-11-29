@@ -122,3 +122,95 @@ html[data-pg-piel="noche"] :is(.ag119b-panel,.ag119b-aviso){--ag119b-fondo:var(-
 @keyframes ag119b-sacudir{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 @media(max-width:640px){.ag119b-con-agenda .cap{display:none!important}.ag119b-boton{width:34px;height:34px;margin:0 6px}.ag119b-panel{max-width:calc(100vw - 20px)}.ag119b-lista{max-height:40vh}.ag119b-item{grid-template-columns:1fr}.ag119b-item span{grid-column:1;grid-row:auto}}
 @media(prefers-reduced-motion:reduce){.ag119b-boton,.ag119b-boton svg,.ag119b-panel,.ag119b-aviso{animation:none!important;transition:none!important}}
+
+/* Buzón · lectura en paralelo. Los colores de la piel solo llegan a la cabecera. */
+.buzon-panel{
+  --buzon-rojo:color-mix(in srgb,var(--tm-bad) 68%,var(--tm-tinta));
+  --buzon-rojo-linea:color-mix(in srgb,var(--tm-bad) 33%,var(--tm-linea));
+  --buzon-rojo-suave:color-mix(in srgb,var(--tm-bad-bg) 52%,var(--tm-tarjeta));
+  --buzon-azul-linea:color-mix(in srgb,var(--tm-info) 26%,var(--tm-linea));
+  --buzon-azul-suave:color-mix(in srgb,var(--tm-info-bg) 45%,var(--tm-tarjeta));
+  position:fixed;inset:0;margin:auto;width:min(1040px,calc(100% - 32px));height:fit-content;max-height:calc(100dvh - 40px);
+  box-sizing:border-box;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--buzon-azul-linea);border-radius:23px;
+  color:var(--tm-tinta);background:var(--tm-tarjeta);font:14px/1.4 var(--tm-letra);
+  box-shadow:0 26px 78px color-mix(in srgb,var(--tm-navy) 28%,transparent);
+  opacity:0;translate:0 10px;scale:.98;
+  transition:opacity .2s,translate .2s,scale .2s,display .2s allow-discrete,overlay .2s allow-discrete;
+}
+.buzon-panel[open]{opacity:1;translate:0 0;scale:1}
+.buzon-panel::backdrop{background:color-mix(in srgb,var(--tm-navy) 32%,transparent);backdrop-filter:blur(3px)}
+@starting-style{.buzon-panel[open]{opacity:0;translate:0 10px;scale:.98}}
+.buzon-panel *{box-sizing:border-box}
+.buzon-panel button{font:inherit;color:inherit;cursor:pointer}
+.buzon-panel button:focus-visible{outline:2px solid var(--tm-azul);outline-offset:2px}
+.buzon-panel svg{display:block;width:18px;height:18px}
+.buzon-cabecera,.buzon-marca,.buzon-estado-cabecera{display:flex;align-items:center;gap:12px}
+.buzon-cabecera{
+  justify-content:space-between;padding:17px 22px;border-bottom:1px solid var(--tm-linea);
+  background:linear-gradient(115deg,var(--tm-cielo),var(--tm-papel));color:var(--tm-tinta);
+}
+html[data-pg-piel="noche"] .buzon-cabecera{background:linear-gradient(115deg,var(--tm-noche-a),var(--tm-noche-b));color:var(--tm-noche-tx)}
+.buzon-marca h2{margin:0;font-size:24px;letter-spacing:-.035em}
+.buzon-sello,.buzon-tipo{display:grid;place-items:center;flex:none}
+.buzon-sello{width:40px;height:40px;border-radius:12px;color:var(--tm-tarjeta);background:linear-gradient(130deg,var(--tm-azul),var(--tm-navy))}
+.buzon-sello svg{width:22px;height:22px}
+.buzon-cantidad{padding:5px 9px;white-space:nowrap;border:1px solid var(--buzon-azul-linea);border-radius:7px;background:var(--tm-papel);color:var(--tm-navy);font-size:11px;font-weight:700}
+.buzon-panel .buzon-cerrar{display:grid;place-items:center;width:35px;height:35px;padding:0;border:1px solid var(--buzon-azul-linea);border-radius:10px;background:var(--tm-tarjeta);color:var(--tm-navy2);font-size:21px;line-height:1}
+.buzon-cuerpo{display:grid;grid-template-columns:minmax(325px,.8fr) minmax(0,1.2fr);min-height:min(440px,55dvh)}
+.buzon-avisos{min-width:0;border-inline-end:1px solid var(--tm-linea);background:var(--tm-hover)}
+.buzon-herramientas{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 15px 9px}
+.buzon-herramientas h3{margin:0;font-size:14px}
+.buzon-filtros{display:flex;gap:3px;padding:3px;border:1px solid var(--tm-linea);border-radius:9px;background:var(--tm-fondo)}
+.buzon-filtros button{padding:4px 9px;white-space:nowrap;border:1px solid transparent;border-radius:6px;background:transparent;font-size:11px;font-weight:700}
+.buzon-filtros [aria-pressed="true"]{border-color:var(--tm-linea);background:var(--tm-tarjeta);color:var(--tm-navy2)}
+.buzon-lista{display:grid;align-content:start;gap:5px;max-height:min(59dvh,530px);padding:2px 12px 12px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.buzon-panel .buzon-fila{
+  display:flex;align-items:center;gap:9px;min-width:0;min-height:55px;padding:8px 9px;text-align:left;
+  background:var(--tm-tarjeta);border:1px solid var(--tm-linea);border-inline-start:3px solid var(--buzon-azul-linea);border-radius:10px;
+  transition:background .16s,border-color .16s;
+}
+.buzon-tipo{width:30px;height:30px;border-radius:8px;background:var(--buzon-azul-suave);color:var(--tm-azul)}
+.buzon-titulos{display:grid;flex:1;min-width:0;gap:2px;overflow-wrap:anywhere}
+.buzon-titulos strong{font-size:13px;line-height:1.22}
+.buzon-origen{font-size:11px;color:var(--tm-clasico-gris)}
+.buzon-punto{width:7px;height:7px;flex:none;border-radius:50%;background:var(--tm-info)}
+.buzon-panel .buzon-fila:is(:hover,[aria-pressed="true"]){background:var(--buzon-azul-suave);border-color:var(--buzon-azul-linea);border-inline-start-color:var(--tm-azul)}
+.buzon-panel .buzon-fila[data-rojo]{border-color:var(--buzon-rojo-linea);border-inline-start-color:var(--tm-bad);background:var(--buzon-rojo-suave)}
+.buzon-panel .buzon-fila[data-rojo]:is(:hover,[aria-pressed="true"]){border-color:var(--tm-bad);background:var(--tm-bad-bg)}
+[data-rojo] :is(.buzon-origen,.buzon-tipo){color:var(--buzon-rojo)}
+[data-rojo] .buzon-tipo{background:var(--tm-bad-bg)}
+[data-rojo] .buzon-punto{background:var(--tm-bad)}
+.buzon-urgente{display:inline-flex;padding:3px 6px;border:1px solid var(--buzon-rojo-linea);border-radius:6px;background:var(--tm-bad-bg);color:var(--buzon-rojo);font-size:11px;line-height:1.15;font-weight:750}
+.buzon-previa{display:flex;flex-direction:column;min-width:0;background:var(--tm-tarjeta)}
+.buzon-previa-titulo{margin:0 27px;padding:17px 0 13px;border-bottom:1px solid var(--tm-linea);color:var(--tm-clasico-gris);font-size:12px;font-weight:650}
+.buzon-contenido{padding:22px 27px;animation:buzon-leer .18s ease-out}
+.buzon-contenido .buzon-origen{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;font-weight:700}
+.buzon-contenido h3{max-width:34ch;margin:10px 0 7px;font-size:clamp(22px,2.4vw,30px);line-height:1.12;letter-spacing:-.035em;overflow-wrap:anywhere}
+.buzon-contexto{margin:0;color:var(--tm-clasico-gris);font-size:13px;overflow-wrap:anywhere}
+.buzon-mensaje{max-height:29dvh;overflow:auto;margin:18px 0 0;padding:13px 15px;border-inline-start:3px solid var(--buzon-azul-linea);border-radius:0 8px 8px 0;background:var(--buzon-azul-suave);white-space:pre-wrap;overflow-wrap:anywhere}
+[data-rojo] .buzon-mensaje{border-inline-start-color:var(--tm-bad);background:var(--buzon-rojo-suave)}
+.buzon-accion{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:auto 27px 0;padding:14px 0 16px;border-top:1px solid var(--tm-linea)}
+.buzon-panel .buzon-principal{display:inline-flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--tm-navy2);border-radius:9px;background:var(--tm-navy2);color:var(--tm-tarjeta);font-weight:700}
+.buzon-flecha svg{width:16px;height:16px}
+.buzon-estado,.buzon-vacio{color:var(--tm-clasico-gris);font-size:12px}
+.buzon-vacio{padding:16px}
+.buzon-error{padding:8px;color:var(--tm-warn-tx);background:var(--tm-warn-bg);border-radius:8px;font-size:12px}
+.buzon-error p{margin:0 0 6px}
+.buzon-error button,.buzon-agenda button{padding:5px 10px;border:1px solid var(--tm-linea);border-radius:7px;background:var(--tm-tarjeta);font-size:12px;font-weight:650}
+.buzon-agenda{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:10px 15px;border-top:1px solid var(--tm-linea);background:var(--tm-hover)}
+.ag119b-aviso[data-rojo]{border-inline-start-color:var(--tm-bad)}
+#bq38-det[data-buzon-rojo] .dh{border-inline-start:4px solid var(--tm-bad);border-radius:8px;background:var(--tm-bad-bg);padding:8px 12px}
+@keyframes buzon-leer{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(max-width:700px){
+  .buzon-panel{width:calc(100% - 20px);max-height:calc(100dvh - 24px);border-radius:16px}
+  .buzon-cuerpo{grid-template-columns:1fr;min-height:0}
+  .buzon-avisos{border-inline-end:0;border-bottom:1px solid var(--tm-linea)}
+  .buzon-lista{max-height:24dvh}
+  .buzon-cabecera{padding:12px}
+  .buzon-marca,.buzon-estado-cabecera{gap:8px}
+  .buzon-marca h2{font-size:20px}
+  .buzon-sello{width:33px;height:33px}
+  .buzon-contenido{padding:15px}
+  .buzon-previa-titulo,.buzon-accion{margin-inline:15px}
+}
+@media(prefers-reduced-motion:reduce){.buzon-panel,.buzon-panel .buzon-fila,.buzon-contenido{animation:none;transition:none}}
