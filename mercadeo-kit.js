@@ -353,14 +353,14 @@
       if (p.accion === 'captura' && MK.usuario && MK.usuario.rol === 'gerente') return '';
       var href = p.f ? ' href="' + p.f + '"' : (p.accion === 'novedades' ? ' onclick="MK.novedades();return false"' : ' onclick="MK.captura();return false"');
       return '<a' + href + ' class="' + (p.id === pag ? 'on' : '') + '">' + MK.ic(p.i, 17) + MK.esc(p.n) + contador(p) + '</a>';
-    }).join('') + '';   /* 3.121a: sin «¿Buscas la pantalla anterior?» ni «Ocultar el menú solo»: la barra queda siempre fija */
+    }).join('') + '<div class="pie">¿Buscas la pantalla anterior? <a href="Alta.html">Abrir Alta</a></div>' + botonOcultar();
   }
   /* api 3.75 · marco quieto, fundido corto y datos que entran suave (ver MK.suave y mercadeo-kit.css) */
   /* api 3.74 · base sin esperar, copias al instante y Cascada (ver MK.copia y cascadaAlEntrar) */
   /* api 3.73 · «Ocultar el menú solo»: encendido, el menú queda como una franja de íconos y se abre al pasar el ratón.
      Es un gusto de cada persona: se guarda en este navegador (nada delicado). En el celular no aplica. */
   var K_OCULTAR = 'mk_menu_oculto';
-  function menuOculto() { return false; }   /* 3.121a: el menú ya no se oculta solo */
+  function menuOculto() { try { return localStorage.getItem(K_OCULTAR) === '1'; } catch (e) { return false; } }
   function botonOcultar() { var on = menuOculto(); return '<button type="button" class="oc373" aria-pressed="' + on + '" onclick="MK.ocultarMenu(this)" title="Encendido, el menú queda como íconos y se abre al pasar el ratón">' + MK.ic('menu', 17) + '<span>Ocultar el menú solo</span><span class="sw" aria-hidden="true"></span></button>'; }
   MK.ocultarMenu = function (b) {
     var on = !menuOculto(); try { localStorage.setItem(K_OCULTAR, on ? '1' : '0'); } catch (e) {}

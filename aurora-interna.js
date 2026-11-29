@@ -469,7 +469,6 @@
     const encabezado = crear('div', '', { class: 'pg-riel-encabezado' });
     encabezado.append(crear('i'), crear('span', rutas.find(r => r.id === recursos.pagina)?.nombre));
     riel.prepend(encabezado);
-    if (recursos.pagina === 'alta') return;
     riel.append(crear('div', '', { class: 'pg-riel-pie' }));
     riel.lastElementChild.append(b);
   }
@@ -567,8 +566,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (esDocumento) return;
     if (llegaIris && (recursos.pagina !== 'campo' || !window.EcovsaApp)) recibirIris();
-    /* 3.121a · en Mercadeo la barra de la izquierda queda siempre fija (sin interruptor «Soltar/Fijar barra») */
-    document.body.dataset.pgFijo = String(recursos.pagina === 'alta' || memoria.get(claveRiel) === '1');
+    document.body.dataset.pgFijo = String(memoria.get(claveRiel) === '1');
     decorar();
     let pendiente = false;
     new MutationObserver(() => {
