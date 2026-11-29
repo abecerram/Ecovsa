@@ -858,6 +858,24 @@
   /* ── arranque ── */
   /* api 3.74 · Cascada al entrar a cualquier pantalla de Mercadeo (Mi día comercial trae la suya): cuando ya no queda
      ningún «Cargando…» a la vista, lo que se ve aparece de arriba abajo, uno tras otro. Sin movimiento con «reducir movimiento». */
+  /* api 3.121a · las cifras de las tarjetas (.kpi b) cuentan desde 0 hasta su valor (≈0,75 s) mientras su tarjeta sube en la Cascada.
+     Conserva el signo, las comas y los decimales del texto; sin movimiento con «reducir movimiento». */
+  MK.contarCifras = function (raiz) {
+    try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
+    [].slice.call((raiz || document).querySelectorAll('.kpi b')).slice(0, 12).forEach(function (b, k) {
+      if (b.children.length || b.getAttribute('data-cuenta')) return;
+      var tx = b.textContent, mt = tx.match(/\d[\d,]*(\.\d+)?/); if (!mt) return;
+      var num = parseFloat(mt[0].replace(/,/g, '')); if (!isFinite(num) || num < 1 || num > 1e9) return;
+      var dec = mt[1] ? mt[1].length - 1 : 0, ini = performance.now() + 150 + k * 70, dur = 750;
+      b.setAttribute('data-cuenta', '1');
+      (function paso(t) {
+        var x = Math.min(1, Math.max(0, (t - ini) / dur)), e = 1 - Math.pow(1 - x, 3);
+        if (x >= 1) { b.textContent = tx; b.removeAttribute('data-cuenta'); return; }
+        b.textContent = tx.replace(mt[0], (num * e).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+        requestAnimationFrame(paso);
+      })(performance.now());
+    });
+  };
   function cascadaAlEntrar(pagina) {
     if (pagina === 'inicio' || cascadaAlEntrar._ya) return; cascadaAlEntrar._ya = true;
     var m = document.getElementById('main'); if (!m || !window.MutationObserver) return;
@@ -881,6 +899,7 @@
         });
       })([].slice.call(m.children), 0);
       L.forEach(function (e, i) { e.style.setProperty('--ci', i); e.classList.add('mk-ci'); });
+      MK.contarCifras(m);
       setTimeout(function () { L.forEach(function (e) { e.classList.remove('mk-ci'); e.style.removeProperty('--ci'); }); }, 900 + L.length * 60);
     }
     ob.observe(m, { childList: true, subtree: true });
