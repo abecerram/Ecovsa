@@ -252,7 +252,8 @@
     const inicio = performance.now();
     function esperarPantalla() {
       if (!iris.isConnected) return;
-      const cargando = document.querySelector('#eco-cortina:not(.fuera)');
+      const cargando = document.querySelector('#eco-cortina:not(.fuera)') ||
+        (recursos.pagina === 'lobby' && document.querySelector('#cargando:not([hidden], [data-error])'));
       const tiempo = performance.now() - inicio;
       if (tiempo < 140 || cargando) {
         requestAnimationFrame(esperarPantalla);
