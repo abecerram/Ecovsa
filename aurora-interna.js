@@ -925,6 +925,14 @@
 /* 3.119b · cargador de la barra común; sin APK, conductor ni documentos. */
 (function(){
   if(!window.EcovsaAurora || document.getElementById('ag119b-script'))return;
-  var s=document.createElement('script');s.id='ag119b-script';s.src='agenda-barra3119b.js?v=3119b';s.defer=true;document.head.appendChild(s);
+  const estilo = document.createElement('link');
+  estilo.rel = 'stylesheet';
+  estilo.href = 'tema.css?v=buzon-lectura-1';
+  document.head.prepend(estilo);
+  const script = document.createElement('script');
+  script.id = 'ag119b-script';
+  script.src = 'agenda-barra3119b.js?v=buzon-lectura-1';
+  script.defer = true;
+  document.head.appendChild(script);
 })();
 
