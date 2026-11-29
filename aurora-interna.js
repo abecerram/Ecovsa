@@ -421,7 +421,7 @@
 
   let firmaMovil = '';
   function movil(opcionesNativas) {
-    const firma = opcionesNativas.map(a => [etiqueta(a), activo(a)].join(':')).join('|');
+    const firma = opcionesNativas.map(a => [etiqueta(a), activo(a), a.querySelector('svg')?.getAttribute('class')].join(':')).join('|');
     if (firma === firmaMovil) return;
     firmaMovil = firma;
     let barra = document.querySelector('.pg-movil');
@@ -928,16 +928,16 @@
   if(!window.EcovsaAurora || document.getElementById('ag119b-script'))return;
   const estilo = document.createElement('link');
   estilo.rel = 'stylesheet';
-  estilo.href = 'tema.css?v=agenda-pantallas-1';
+  estilo.href = 'tema.css?v=agenda-pantallas-2';
   document.head.prepend(estilo);
   const script = document.createElement('script');
   script.id = 'ag119b-script';
-  script.src = 'agenda-barra3119b.js?v=agenda-pantallas-1';
+  script.src = 'agenda-barra3119b.js?v=agenda-pantallas-2';
   script.defer = true;
   document.head.appendChild(script);
   if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
     const pantallas = document.createElement('script');
-    pantallas.src = 'agenda-pantallas.js?v=1';
+    pantallas.src = 'agenda-pantallas.js?v=2';
     document.head.appendChild(pantallas);
   }
 })();

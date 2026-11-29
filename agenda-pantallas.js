@@ -14,7 +14,8 @@
     b.addEventListener('click', fn);
     return b;
   };
-  const icono = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4m8-4v4m-8 7h4m-4 3h8"/></svg>';
+  const icono = '<svg class="i ag2-icono-agenda" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4m8-4v4m-8 7h4m-4 3h8"/></svg>';
+  const altavoz = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path data-ondas d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/><path data-silencio d="m15 9 5 6m0-6-5 6"/></svg>';
   const parametros = new URLSearchParams(location.search);
   const rutaAgenda = /\/Agenda\.html$/i.test(location.pathname);
   const origen = location.origin;
@@ -119,6 +120,16 @@
           item.title = 'Agenda y actividades';
         }
         item.dataset.ag2Agenda = '';
+        if (!item.querySelector('.ag2-icono-agenda')) {
+          const plantilla = document.createElement('template');
+          plantilla.innerHTML = icono;
+          const anterior = item.querySelector('svg');
+          const contenedor = item.querySelector('.ic');
+          const svg = plantilla.content.firstElementChild;
+          if (anterior) anterior.replaceWith(svg);
+          else if (contenedor) contenedor.replaceChildren(svg);
+          else item.prepend(svg);
+        }
       }
       marcarMenu();
     }
@@ -292,7 +303,10 @@
       const b = boton('', () => abrirActividad(a), 'ag2-actividad');
       if (a.prio === 'urgente') b.dataset.urgente = '';
       b.append(nodo('span', 'ag2-hora', a.h || (completa ? 'Sin hora' : '')), nodo('strong', '', a.t));
-      if (completa) b.append(nodo('small', 'ag2-estado', [a.para ? A.PE(a.para).n : 'Disponible al equipo', estados[a.e] || ''].filter(Boolean).join(' · ')));
+      if (completa) {
+        const contexto = a.reunion ? ['Reunión',a.reunion.modalidad === 'virtual' ? 'Virtual' : 'Presencial'] : [a.para ? A.PE(a.para).n : 'Disponible al equipo',estados[a.e] || ''];
+        b.append(nodo('small', 'ag2-estado', contexto.filter(Boolean).join(' · ')));
+      }
       if (a.prio === 'urgente' && completa) b.append(nodo('span', 'ag2-urgente', 'Urgente'));
       b.title = a.t;
       return b;
@@ -358,11 +372,15 @@
       const personas = A.B().personas || {};
       const areas = A.B().areas || {};
       const gerencia = A.esGerencia() || A.B().usuario?.rol === 'gerente';
-      const visibles = A.ordenar(A.act().filter(a => gerencia || a.de === A.YO() || a.para === A.YO() || (a.publica && !a.para)));
-      const items = visibles.filter(a => (!estado.area || personas[a.para]?.a === estado.area || personas[a.de]?.a === estado.area) && (!estado.persona || a.para === estado.persona || a.de === estado.persona));
+      const participantes = a => [a.de, a.para, ...(a.reunion?.invitados || []).map(i => i.id)].filter(Boolean);
+      const visibles = A.ordenar(A.act().filter(a => gerencia || participantes(a).includes(A.YO()) || (a.publica && !a.para)));
+      const items = visibles.filter(a => {
+        const ids = participantes(a);
+        return (!estado.area || ids.some(id => personas[id]?.a === estado.area)) && (!estado.persona || ids.includes(estado.persona));
+      });
       const lunes = A.lunes(MK.hoy);
       const fin = A.suma(lunes,6);
-      const pendientes = items.filter(A.abierta);
+      const pendientes = items.filter(a => !a.reunion && A.abierta(a));
       const metricas = {
         vencidas: pendientes.filter(a => a.f && a.f < MK.hoy),
         'sin-hora': pendientes.filter(a => a.f >= lunes && a.f <= fin && !a.h),
@@ -372,14 +390,19 @@
       const titulo = nodo('div','ag2-titulo');
       titulo.append(nodo('h1','','Agenda y actividades'));
       const acciones = nodo('div','ag2-controles');
-      const controlSonido = boton(sonidoActivo?'Sonido activado':'Sonido silenciado',()=>{
+      const controlSonido = boton('',()=>{
         sonidoActivo = !sonidoActivo;
         try { localStorage.setItem('eco_agenda_sonido',sonidoActivo?'1':'0'); } catch {}
-        controlSonido.setAttribute('aria-pressed',String(sonidoActivo));
-        controlSonido.textContent = sonidoActivo?'Sonido activado':'Sonido silenciado';
+        actualizarSonido();
         if(sonidoActivo)sonido('abrir');
-      });
-      controlSonido.setAttribute('aria-pressed',String(sonidoActivo));
+      },'ag2-boton ag2-sonido');
+      controlSonido.innerHTML = altavoz;
+      controlSonido.setAttribute('aria-label','Sonido de la agenda');
+      function actualizarSonido() {
+        controlSonido.setAttribute('aria-pressed',String(sonidoActivo));
+        controlSonido.title = sonidoActivo ? 'Silenciar sonidos' : 'Activar sonidos';
+      }
+      actualizarSonido();
       acciones.append(controlSonido);
       if (!MK.soloVer) acciones.append(boton('Nueva actividad', () => crear(estado.vista === 'dia' ? estado.fecha : ''), 'ag2-boton ag2-primario'));
       titulo.append(acciones);

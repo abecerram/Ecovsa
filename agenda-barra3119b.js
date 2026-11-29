@@ -75,6 +75,7 @@
   }
 
   function deActividad(a, yo) {
+    if (a.reunion) return deReunion(a,yo);
     const recibida = a.para === yo;
     const nombre = id => base.personas?.[id]?.n || 'Integrante del equipo';
     const estado = estados[a.e] || '';
@@ -94,6 +95,22 @@
     return { id: 'ag:' + a.id, titulo: a.t, origen, contexto, texto: externo && !asignacion ? ultimo[1] : a.d,
       icono: externo && !asignacion ? 'chat' : 'actividad', urgente: a.prio === 'urgente', noLeido,
       evento, respuesta, fecha: String(ultimo?.[2] || a.cuando || a.f || ''), destino: `#${recibida ? 'me' : 'yo'}-${a.id}`, accion: 'Abrir actividad' };
+  }
+
+  function deReunion(a, yo) {
+    const recibe = a.de !== yo;
+    const invitado = a.reunion.invitados.find(x => x.id === yo);
+    const respondieron = a.reunion.invitados.filter(x => x.respondidaEn).sort((x,y) => y.respondidaEn.localeCompare(x.respondidaEn));
+    const reciente = respondieron[0];
+    const estado = { pendiente:'Pendiente de responder', aceptada:'Asistencia confirmada', no_asiste:'No puede asistir', otro_horario:'Propuso otro horario' };
+    const evento = recibe ? `${a.id}:invitacion:${a.reunion.convocatoria}`
+      : reciente ? `${a.id}:respuesta-reunion:${reciente.id}:${reciente.respondidaEn}:${reciente.respuesta}` : '';
+    const remitente = base.personas?.[recibe?a.de:reciente?.id]?.n || '';
+    const origen = recibe ? 'Invitación' : reciente ? estado[reciente.respuesta] : 'Reunión organizada';
+    const contexto = [a.f,a.h,a.reunion.modalidad === 'virtual'?'Virtual':'Presencial'].filter(Boolean).join(' · ');
+    return { id:'ag:'+a.id,titulo:a.t,origen:[origen,remitente].filter(Boolean).join(' · '),contexto,texto:a.d,
+      icono:'actividad',urgente:a.prio==='urgente',noLeido:!!evento&&!leidas[evento]&&(!recibe||!invitado?.vistaEn),evento,
+      fecha:String(reciente?.respondidaEn||a.f||''),destino:`#${recibe?'me':'yo'}-${a.id}`,accion:'Abrir invitación' };
   }
 
   function cargarOperativas() {
@@ -117,7 +134,7 @@
   function avisos() {
     if (!base) return [];
     const yo = base.usuario.id;
-    const lista = base.actividades.filter(a => (a.para === yo && !a.cerrada) || a.de === yo).map(a => deActividad(a, yo));
+    const lista = base.actividades.filter(a => (a.para === yo && !a.cerrada) || a.de === yo || a.reunion?.invitados.some(i => i.id === yo)).map(a => deActividad(a, yo));
     return lista.concat(operativas).sort((a, b) => Number(b.noLeido) - Number(a.noLeido) || Number(b.urgente) - Number(a.urgente) || b.fecha.localeCompare(a.fecha));
   }
 
