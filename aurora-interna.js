@@ -893,6 +893,41 @@
     return true;
   }
 
+  /* 3.121d · sesión vencida: una tarjeta sobre la misma pantalla pide el PIN y, al entrar, la pantalla sigue donde estaba (nada se pierde).
+     Devuelve una promesa con el PIN nuevo, o null si la persona prefiere salir. Una sola tarjeta a la vez. */
+  let sesionPend = null;
+  lab.sesionVencida = () => {
+    if (sesionPend) return sesionPend;
+    if (!lab.activo() || !window.google?.script?.run) return Promise.resolve(null);
+    sesionPend = new Promise(listo => {
+      const velo = nodo('div', 'pg-sesion-velo');
+      const caja = nodo('div', 'pg-sesion');
+      caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true'); caja.setAttribute('aria-labelledby', 'pg-sesion-t');
+      const t = nodo('h2', '', 'Tu sesión venció'); t.id = 'pg-sesion-t';
+      const p = nodo('p', '', 'Escribe tu PIN y sigues en esta misma pantalla. Lo que estabas haciendo no se pierde.');
+      const campo = document.createElement('input');
+      campo.type = 'password'; campo.inputMode = 'numeric'; campo.autocomplete = 'off'; campo.maxLength = 10; campo.placeholder = 'PIN'; campo.setAttribute('aria-label', 'PIN');
+      const msg = nodo('div', 'pg-sesion-msg'); msg.setAttribute('role', 'alert');
+      const entrar = boton('Entrar', () => enviar(), 'pg-accion-primaria');
+      const salir = boton('Salir', () => cerrar(null));
+      const pie = nodo('div', 'pg-sesion-pie'); pie.append(salir, entrar);
+      caja.append(t, p, campo, msg, pie); velo.append(caja); document.body.append(velo);
+      campo.focus();
+      function cerrar(pin) { velo.remove(); sesionPend = null; listo(pin); }
+      function enviar() {
+        const pin = campo.value.trim(); if (!pin) { msg.textContent = 'Escribe tu PIN.'; return; }
+        entrar.disabled = true; entrar.classList.add('pg-btn-ocupado'); msg.textContent = '';
+        const fin = ok => {
+          entrar.disabled = false; entrar.classList.remove('pg-btn-ocupado');
+          if (ok) { try { localStorage.setItem('ecovsa_pin', JSON.stringify(pin)); } catch {} caja.dataset.ok = ''; setTimeout(() => cerrar(pin), 380); }
+          else { msg.textContent = 'Ese PIN no es válido. Prueba otra vez.'; campo.value = ''; caja.classList.remove('pg-sacude'); void caja.offsetWidth; caja.classList.add('pg-sacude'); campo.focus(); }
+        };
+        google.script.run.withSuccessHandler(r => fin(!!(r && r.ok))).withFailureHandler(() => { msg.textContent = 'Sin conexión. Intenta de nuevo.'; entrar.disabled = false; entrar.classList.remove('pg-btn-ocupado'); }).api_login(pin);
+      }
+      campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } });
+    });
+    return sesionPend;
+  };
   lab.avisar = avisar;
   lab.confirmar = confirmar;
 
