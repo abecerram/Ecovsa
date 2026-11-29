@@ -1,59 +1,466 @@
-/* ECOVSA 3.119b · Agenda en la barra común. Sin credenciales o datos ficticios. */
-(function () {
+/* ECOVSA · Buzón en la barra común. */
+(() => {
   'use strict';
-  const aurora=window.EcovsaAurora;
-  if(!aurora || window.EcovsaAgendaBarra || aurora.pagina==='recibo' || window.top!==window || window.EcovsaApp || /Android.*\bwv\b/i.test(navigator.userAgent))return;
-  const R=window.EcovsaAgendaBarra={};
-  const INTERVALO=90000,EST={nueva:'Sin recibir',recibida:'Recibida',en_curso:'En curso',hecha:'Hecha',devuelta:'Devuelta'};
-  let llave='',generacion=0,base=null,boton,panel,aviso,tab='me',dia='',cargando=false,error='',ultima=0,timer,avisoTimer,abierto=false,leidas={},vistas={},acceso=false,anunciadas=new Set();
-  const calendario='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M8 14h3M8 18h6"/></svg>';
-  function nodo(tag,clase,texto){const e=document.createElement(tag);if(clase)e.className=clase;if(texto!==undefined)e.textContent=texto;return e;}
-  function accion(texto,fn,clase){const e=nodo('button',clase,texto);e.type='button';e.onclick=fn;return e;}
-  function sesion(){try{return JSON.parse(localStorage.getItem('ecovsa_pin')||'null')||'';}catch{return '';}}
-  function bloqueada(){return !!document.querySelector('#ent.bq');}
-  function autorizada(){return !!sesion() && !bloqueada() && aurora.activo() && document.visibilityState!=='hidden';}
-  function almacen(tipo){return 'eco_ag119b_'+tipo+'_'+base.usuario.id;}
-  function leer(tipo){try{const v=JSON.parse(localStorage.getItem(almacen(tipo))||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}}
-  function guardar(tipo,v){try{localStorage.setItem(almacen(tipo),JSON.stringify(v));}catch{}}
-  function recibidas(){return (base?.actividades||[]).filter(a=>a.para===base.usuario.id&&a.e!=='hecha');}
-  function enviadas(){return (base?.actividades||[]).filter(a=>a.de===base.usuario.id);}
-  function novedades(){return enviadas().filter(a=>(a.aviso&&a.e==='hecha')||a.e==='devuelta');}
-  function marca(a){return String(a.id)+':'+String(a.v);}
-  function pendientes(){return novedades().filter(a=>!leidas[marca(a)]);}
-  function orden(l){return l.slice().sort((a,b)=>(a.f||'9999').localeCompare(b.f||'9999')||(a.h||'').localeCompare(b.h||'')||a.id-b.id);}
-  function persona(id){return base?.personas?.[id]?.n||'Integrante del equipo';}
-  function borrarAviso(){clearTimeout(avisoTimer);aviso?.remove();aviso=null;}
-  function cerrar(devolver){if(!abierto)return;abierto=false;try{panel?.hidePopover?.();}catch{}if(panel)panel.hidden=true;boton?.setAttribute('aria-expanded','false');if(devolver&&boton?.isConnected)boton.focus();}
-  function limpiar(){generacion++;llave='';base=null;acceso=false;anunciadas.clear();error='';ultima=0;cargando=false;cerrar(false);borrarAviso();boton?.remove();boton=null;panel?.remove();panel=null;leidas={};vistas={};document.querySelectorAll('.ag119b-con-agenda').forEach(e=>e.classList.remove('ag119b-con-agenda'));clearTimeout(timer);}
-  async function ir(hash){if(sesion()!==llave||!autorizada()){limpiar();return;}cerrar(false);borrarAviso();if(window.AG119&&window.MK&&location.pathname.endsWith('/Agenda.html')){try{const m=/^#(me|yo)-(-?\d+)$/.exec(hash||'');if(m){await MK.recargar();if(sesion()===llave)AG119.abrir(+m[2]);}else if(hash==='#nuevo')AG119.nuevo();else MK.ir('cal');}catch{error='Sin actualizar';abrir();}return;}const url='Agenda.html'+(hash||'');if(!aurora.abrirRuta?.(url))location.assign(url);}
-  function abrirActividad(a){if(sesion()!==llave||!autorizada()){limpiar();return;}if(a.de===base.usuario.id){leidas[marca(a)]=1;guardar('leidas',leidas);}pintarBoton();ir('#'+(a.para===base.usuario.id?'me':'yo')+'-'+a.id);}
-  function pintarBoton(){if(!boton)return;const n=base?recibidas().length+pendientes().length:0;const contador=boton.querySelector('span');const txt=n>99?'99+':String(n);if(contador.textContent!==txt)contador.textContent=txt;contador.hidden=!n;boton.setAttribute('aria-label','Agenda del equipo'+(base?': '+n+' pendientes':error?': sin actualizar':''));boton.title='Agenda del equipo';boton.dataset.estado=error?'error':'listo';}
-  function notificar(a,recibida){if(!boton||abierto)return;boton.classList.add('ag119b-pulso');boton.classList.remove('ag119b-sacude');void boton.offsetWidth;boton.classList.add('ag119b-sacude');borrarAviso();aviso=nodo('div','ag119b-aviso');aviso.setAttribute('role','status');const texto=recibida?'Nueva actividad de '+persona(a.de)+': '+a.t:persona(a.para)+(a.e==='hecha'?' completó: ':' devolvió: ')+a.t;aviso.append(accion(texto,()=>abrirActividad(a)),accion('Cerrar',borrarAviso,'ag119b-cerrar'));document.body.append(aviso);avisoTimer=setTimeout(borrarAviso,9000);}
-  function semana(){const hoy=base?.hoy||new Date().toLocaleDateString('en-CA');const fecha=new Date(hoy+'T12:00:00');fecha.setDate(fecha.getDate()-(fecha.getDay()+6)%7);const grupo=nodo('div','ag119b-semana');grupo.setAttribute('aria-label','Esta semana');for(let i=0;i<7;i++){const f=new Date(fecha);f.setDate(f.getDate()+i);const iso=[f.getFullYear(),String(f.getMonth()+1).padStart(2,'0'),String(f.getDate()).padStart(2,'0')].join('-');const cantidad=recibidas().filter(a=>a.f===iso).length;const b=accion('',()=>{dia=dia===iso?'':iso;pintarPanel();});b.setAttribute('aria-pressed',String(dia===iso));b.setAttribute('aria-label',f.toLocaleDateString('es-PA',{weekday:'long',day:'numeric',month:'long'})+': '+cantidad+' actividades');if(iso===hoy)b.classList.add('ag119b-hoy');b.append(nodo('small','',f.toLocaleDateString('es-PA',{weekday:'short'})),nodo('b','',f.getDate()),nodo('span','',cantidad?String(cantidad):'—'));grupo.append(b);}return grupo;}
-  function pintarPanel(){if(!panel||!abierto)return;const activo=document.activeElement;const foco=activo?.dataset?.ag119bFoco;panel.replaceChildren();const cab=nodo('div','ag119b-cab');cab.append(nodo('h2','','Agenda del equipo'),accion('Cerrar',()=>cerrar(true),'ag119b-cerrar'));panel.append(cab);
-    if(base){panel.append(semana());const tabs=nodo('div','ag119b-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Actividades');[['me','Recibidas',recibidas().length],['yo','Enviadas',enviadas().length],['av','Avisos',pendientes().length]].forEach(([id,t,n])=>{const b=accion(t+' '+n,()=>{tab=id;dia='';pintarPanel();panel.querySelector('[data-tab="'+id+'"]').focus();});b.dataset.tab=id;b.dataset.ag119bFoco='tab-'+id;b.setAttribute('role','tab');b.id='ag119b-tab-'+id;b.setAttribute('aria-controls','ag119b-lista');b.setAttribute('aria-selected',String(tab===id));b.tabIndex=tab===id?0:-1;b.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const ids=['me','yo','av'];const i=e.key==='Home'?0:e.key==='End'?2:(ids.indexOf(tab)+(e.key==='ArrowLeft'?2:1))%3;tab=ids[i];dia='';pintarPanel();panel.querySelector('[data-tab="'+tab+'"]').focus();};tabs.append(b);});panel.append(tabs);}
-    const lista=nodo('div','ag119b-lista');lista.id='ag119b-lista';lista.setAttribute('role','tabpanel');lista.tabIndex=0;if(base)lista.setAttribute('aria-labelledby','ag119b-tab-'+tab);
-    if(error){const e=nodo('div','ag119b-error');e.setAttribute('role','status');e.append(nodo('p','',base?'No se pudo actualizar. Se muestran los últimos datos.':'No se pudo consultar la agenda.'),accion('Reintentar',()=>consultar(true)));lista.append(e);}
-    if(!base&&!error)lista.append(nodo('p','ag119b-vacio','Cargando agenda…'));
-    if(base){let items=tab==='me'?recibidas():tab==='yo'?enviadas():novedades();if(dia)items=items.filter(a=>a.f===dia);for(const a of orden(items)){const b=accion('',()=>abrirActividad(a),'ag119b-item');b.dataset.ag119bFoco='a-'+a.id;b.append(nodo('b','',a.t),nodo('small','',tab==='me'?'De '+persona(a.de):'Para '+persona(a.para)),nodo('span','',tab==='av'?(a.e==='hecha'?'Completada':'Devuelta')+(leidas[marca(a)]?'':' · nueva'):EST[a.e]||a.e),nodo('small','',a.f?(a.f+(a.h?' · '+a.h:'')):'Sin fecha'));lista.append(b);}if(!items.length)lista.append(nodo('p','ag119b-vacio',dia?'No hay actividades en este día.':tab==='av'?'No tienes avisos.':'No hay actividades por aquí.'));if(dia)lista.prepend(accion('Ver todos los días',()=>{dia='';pintarPanel();},'ag119b-todos'));}
-    panel.append(lista);const pie=nodo('div','ag119b-pie');pie.append(accion('Nueva actividad',()=>ir('#nuevo')),accion('Abrir la agenda',()=>ir(), 'ag119b-principal'));panel.append(pie);if(foco)panel.querySelector('[data-ag119b-foco="'+CSS.escape(foco)+'"]')?.focus();posicionar();}
-  function posicionar(){if(!abierto||!boton||!panel)return;const r=boton.getBoundingClientRect();panel.style.top=Math.min(r.bottom+10,innerHeight-200)+'px';panel.style.left=Math.max(10,Math.min(r.right-420,innerWidth-Math.min(420,innerWidth-20)-10))+'px';panel.style.maxHeight=Math.max(180,innerHeight-r.bottom-22)+'px';}
-  function abrir(){if(abierto){cerrar(true);return;}if(!autorizada())return;aurora.cerrarSelectorBarra?.();borrarAviso();boton.classList.remove('ag119b-pulso','ag119b-sacude');if(base){for(const a of recibidas().filter(x=>x.e==='nueva').concat(novedades()))vistas[marca(a)]=1;guardar('vistas',vistas);}if(!panel){panel=nodo('section','ag119b-panel');panel.id='ag119b-panel';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Agenda del equipo');if('showPopover' in panel)panel.popover='manual';document.body.append(panel);}abierto=true;panel.hidden=false;pintarPanel();try{panel.showPopover?.();}catch{}posicionar();boton.setAttribute('aria-expanded','true');panel.querySelector('button')?.focus();consultar(true);}
-  function montar(){const actual=sesion();if(llave&&actual!==llave)limpiar();if(!actual||bloqueada()||!aurora.activo()){if(boton)boton.hidden=true;cerrar(false);borrarAviso();return;}if(boton)boton.hidden=!acceso;const barra=document.querySelector('#tablero .lb,#sysbar.sysbar,body.es-sup>header')||aurora.cabeceraAntigua?.();if(!barra||!barra.getClientRects().length)return;if(boton?.isConnected){if(!base&&!cargando&&!ultima)consultar(false);return;}boton=accion('',abrir,'ag119b-boton');boton.id='ag119b-boton';boton.innerHTML=calendario+'<span hidden></span>';boton.setAttribute('aria-haspopup','dialog');boton.setAttribute('aria-controls','ag119b-panel');boton.setAttribute('aria-expanded','false');boton.hidden=true;const perfil=barra.querySelector('.us,.mk-us,.aurora-legado-usuario');if(perfil)perfil.before(boton);else barra.append(boton);barra.classList.add('ag119b-con-agenda');pintarBoton();consultar(false);}
-  function programar(ms){clearTimeout(timer);timer=setTimeout(()=>consultar(false),ms||INTERVALO);}
-  async function consultar(forzar){if(!autorizada()){programar();return;}if(cargando)return;if(!forzar&&ultima&&Date.now()-ultima<INTERVALO){programar(INTERVALO-(Date.now()-ultima));return;}const pin=sesion();if(llave&&llave!==pin)limpiar();llave=pin;const turno=generacion;cargando=true;
-    try{const permisos=await aurora.permisos();if(turno!==generacion||sesion()!==pin)return;acceso=!!permisos&&aurora.permitidos.includes('agenda');if(!acceso){boton&&(boton.hidden=true);cerrar(false);return;}boton&&(boton.hidden=false);const r=await new Promise((resolve,reject)=>{let fin=false;const limite=setTimeout(()=>{if(!fin){fin=true;reject(new Error('Sin conexión'));}},15000);function terminar(v,fallo){if(fin)return;fin=true;clearTimeout(limite);fallo?reject(v):resolve(v);}try{if(window.PUENTE?.llamar){PUENTE.llamar('api_agendaEquipo',pin,{accion:'base'}).then(v=>terminar(v),e=>terminar(e,true));return;}google.script.run.withSuccessHandler(v=>terminar(v)).withFailureHandler(e=>terminar(e,true)).api_agendaEquipo(pin,{accion:'base'});}catch(e){terminar(e,true);}});if(turno!==generacion||sesion()!==pin||!autorizada())return;if(!r?.ok||!r.usuario?.id||!Array.isArray(r.actividades)){if(r?.requiereLogin){limpiar();return;}throw new Error('Consulta no disponible');}
-      base=r;leidas=leer('leidas');vistas=leer('vistas');error='';const candidatas=recibidas().filter(a=>a.e==='nueva').concat(novedades()).filter(a=>!vistas[marca(a)]);if(candidatas.length&&!abierto){const nueva=candidatas.find(a=>!anunciadas.has(marca(a)));if(nueva){candidatas.forEach(a=>anunciadas.add(marca(a)));notificar(nueva,nueva.para===r.usuario.id);}}else if(abierto){candidatas.forEach(a=>vistas[marca(a)]=1);guardar('vistas',vistas);}const claves=new Set(novedades().map(marca));leidas=Object.fromEntries(Object.entries(leidas).filter(([k])=>claves.has(k)));guardar('leidas',leidas);const vigentes=new Set((r.actividades||[]).filter(a=>a.de===r.usuario.id||a.para===r.usuario.id).map(marca));vistas=Object.fromEntries(Object.entries(vistas).filter(([k])=>vigentes.has(k)));guardar('vistas',vistas);pintarBoton();pintarPanel();
-    }catch(e){if(turno===generacion&&sesion()===pin){error='Sin actualizar';pintarBoton();pintarPanel();}}finally{if(turno===generacion){cargando=false;ultima=Date.now();programar();}}
+
+  const aurora = window.EcovsaAurora;
+  if (!aurora || window.EcovsaAgendaBarra || aurora.pagina === 'recibo' || window.top !== window || window.EcovsaApp || /Android.*\bwv\b/i.test(navigator.userAgent)) return;
+
+  const intervalo = 90000;
+  const fechaCorta = new Intl.DateTimeFormat('es-PA', { day: 'numeric', month: 'short', timeZone: 'America/Panama' });
+  const estados = { nueva: 'Sin recibir', recibida: 'Recibida', en_curso: 'En curso', hecha: 'Hecha', devuelta: 'Devuelta', cerrada: 'Cerrada' };
+  const iconos = {
+    sobre: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4.5 7 7.5 6 7.5-6"/>',
+    actividad: '<rect x="5" y="4" width="14" height="16" rx="3"/><path d="m8.5 12 2 2 4.5-4.5"/>',
+    incidencia: '<path d="M12 8v4m0 4h.01M10.3 4.8 3.6 16.1A2 2 0 0 0 5.3 19h13.4a2 2 0 0 0 1.7-2.9L13.7 4.8a2 2 0 0 0-3.4 0Z"/>',
+    chat: '<path d="M20 10.5a7.4 7.4 0 0 1-7.6 7.1 8 8 0 0 1-2.6-.4L5 19l1.3-4.2A6.8 6.8 0 0 1 4.8 10.5a7.6 7.6 0 0 1 15.2 0Z"/><path d="M9 10.5h6"/>',
+    flecha: '<path d="M5 12h14m-5-5 5 5-5 5"/>'
+  };
+  let llave = '', generacion = 0, base = null, boton, panel, aviso;
+  let acceso = false, cargando = false, error = false, ultima = 0, temporizador, avisoTimer;
+  let leidas = {}, anunciadas = new Set(), filtro = 'todos', seleccion = '';
+  let operativas = [];
+
+  function nodo(tag, clase, texto) {
+    const elemento = document.createElement(tag);
+    if (clase) elemento.className = clase;
+    if (texto !== undefined) elemento.textContent = texto;
+    return elemento;
   }
-  R.actualizar=()=>consultar(true);
-  document.addEventListener('pointerdown',e=>{if(abierto&&!panel?.contains(e.target)&&!boton?.contains(e.target))cerrar(false);},true);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&abierto){e.preventDefault();cerrar(true);}},true);
-  document.addEventListener('focusin',e=>{if(abierto&&!panel?.contains(e.target)&&!boton?.contains(e.target))cerrar(false);});
-  window.addEventListener('resize',posicionar);window.addEventListener('storage',e=>{if(e.key==='ecovsa_pin'){limpiar();montar();}else if(base&&e.key===almacen('leidas')){leidas=leer('leidas');pintarBoton();pintarPanel();}else if(base&&e.key===almacen('vistas')){vistas=leer('vistas');boton?.classList.remove('ag119b-pulso','ag119b-sacude');}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){cerrar(false);borrarAviso();clearTimeout(timer);}else{montar();consultar(false);}});
-  window.addEventListener('pagehide',()=>{clearTimeout(timer);borrarAviso();});window.addEventListener('pageshow',()=>{montar();consultar(false);});
-  let pendiente=false;const observar=()=>{if(pendiente)return;pendiente=true;requestAnimationFrame(()=>{pendiente=false;montar();});};
-  function iniciar(){montar();new MutationObserver(observar).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});setInterval(()=>{if(!document.hidden)montar();},5000);}
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar,{once:true});else iniciar();
+
+  function control(texto, fn, clase, foco) {
+    const elemento = nodo('button', clase, texto);
+    elemento.type = 'button';
+    elemento.addEventListener('click', fn);
+    if (foco) elemento.dataset.focoBuzon = foco;
+    return elemento;
+  }
+
+  function icono(tipo, clase) {
+    const elemento = nodo('span', clase);
+    elemento.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' + iconos[tipo] + '</svg>';
+    return elemento;
+  }
+
+  function sesion() {
+    try { return JSON.parse(localStorage.getItem('ecovsa_pin') || 'null') || ''; }
+    catch { return ''; }
+  }
+
+  function habilitada() {
+    return !!sesion() && !document.querySelector('#ent.bq') && aurora.activo() && !document.hidden;
+  }
+
+  function claveLecturas() { return 'eco_ag119b_leidas_' + base.usuario.id; }
+
+  function leerMarcas() {
+    try {
+      const datos = JSON.parse(localStorage.getItem(claveLecturas()) || '{}');
+      return datos && typeof datos === 'object' && !Array.isArray(datos) ? datos : {};
+    } catch { return {}; }
+  }
+
+  function marcar(item) {
+    if (!item.evento) return;
+    leidas = { ...leerMarcas(), [item.evento]: 1 };
+    if (item.respuesta) leidas[item.respuesta] = 1;
+    try { localStorage.setItem(claveLecturas(), JSON.stringify(leidas)); } catch {}
+  }
+
+  function mensajesActividad(a, yo) {
+    const mensajes = Array.isArray(a.cm) ? a.cm : [];
+    const indice = mensajes.findLastIndex(m => Array.isArray(m) && m[0] && m[0] !== '_sys');
+    const ultimo = mensajes[indice];
+    const externo = ultimo && ultimo[0] !== yo;
+    return { ultimo, externo, evento: externo ? `${a.id}:respuesta:${indice}` : '' };
+  }
+
+  function deActividad(a, yo) {
+    const recibida = a.para === yo;
+    const nombre = id => base.personas?.[id]?.n || 'Integrante del equipo';
+    const estado = estados[a.e] || '';
+    const { ultimo, externo, evento: respuesta } = mensajesActividad(a, yo);
+    const cambio = a.de === yo && (a.e === 'devuelta' || (a.e === 'hecha' && a.aviso));
+    const asignacion = recibida && a.e === 'nueva';
+    const version = `${a.id}:${a.v}`;
+    const evento = asignacion || cambio ? version : respuesta;
+    const noLeido = !!evento && !leidas[evento];
+    const fecha = new Date(a.f + 'T12:00:00-05:00');
+    const horario = [Number.isNaN(fecha.getTime()) ? '' : fechaCorta.format(fecha), a.h].filter(Boolean).join(' · ');
+    const origen = asignacion ? 'Nueva asignación · ' + nombre(a.de)
+      : cambio ? estado + ' · ' + nombre(a.para)
+      : externo ? 'Mensaje de ' + nombre(ultimo[0])
+      : recibida ? 'De ' + nombre(a.de) : 'Para ' + (a.para ? nombre(a.para) : 'el equipo');
+    const contexto = [a.ref, horario, asignacion ? '' : estado].filter(Boolean).join(' · ');
+    return { id: 'ag:' + a.id, titulo: a.t, origen, contexto, texto: externo && !asignacion ? ultimo[1] : a.d,
+      icono: externo && !asignacion ? 'chat' : 'actividad', urgente: a.prio === 'urgente', noLeido,
+      evento, respuesta, fecha: String(ultimo?.[2] || a.cuando || a.f || ''), destino: `#${recibida ? 'me' : 'yo'}-${a.id}`, accion: 'Abrir actividad' };
+  }
+
+  function cargarOperativas() {
+    try {
+      if (typeof window.esSupervisor !== 'function' || !window.esSupervisor() || typeof window.bq38Items_ !== 'function' || typeof window.bq38Ir_ !== 'function') return [];
+      return window.bq38Items_().filter(x => /^(dsp|inc|ptl|cli|ins|ext|srv|ub):/.test(x.k)).map(x => {
+        const clase = x.k.split(':', 1)[0];
+        const conductor = x.cat === 'cond' || x.car === 'con' || ['dsp', 'inc', 'ub'].includes(clase);
+        const urgente = x.g === 'urg';
+        const chat = clase === 'dsp';
+        const incidencia = clase === 'inc';
+        const evento = 'op:' + x.k + ':' + [x.f, x.h, x.b].filter(Boolean).join('|');
+        const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : x.o || 'Bandeja de Logística';
+        return { id: 'op:' + x.k, titulo: x.t, origen, contexto: x.o, texto: x.s, urgente, conductor,
+          icono: chat ? 'chat' : incidencia ? 'incidencia' : 'sobre', noLeido: !leidas[evento], evento, fecha: [x.f, x.h].filter(Boolean).join('T'),
+          bandeja: x.k, categoria: x.cat, accion: chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja' };
+      });
+    } catch { return []; }
+  }
+
+  function avisos() {
+    if (!base) return [];
+    const yo = base.usuario.id;
+    const lista = base.actividades.filter(a => (a.para === yo && !a.cerrada) || a.de === yo).map(a => deActividad(a, yo));
+    return lista.concat(operativas).sort((a, b) => Number(b.noLeido) - Number(a.noLeido) || Number(b.urgente) - Number(a.urgente) || b.fecha.localeCompare(a.fecha));
+  }
+
+  function actualizarOperativas() {
+    if (!base || !habilitada()) return;
+    const datos = cargarOperativas();
+    if (datos.length === operativas.length && datos.every((item, i) => item.evento === operativas[i].evento && item.noLeido === operativas[i].noLeido && item.urgente === operativas[i].urgente && item.texto === operativas[i].texto)) return;
+    operativas = datos;
+    pintarBoton();
+    pintarPanel();
+  }
+
+  function marcarDetalleLogistica() {
+    const detalle = document.getElementById('bq38-det');
+    if (!detalle) return;
+    const item = operativas.find(x => x.bandeja === window.BQ?.sel);
+    detalle.toggleAttribute('data-buzon-rojo', !!(item?.conductor || item?.urgente));
+  }
+
+  function ocultarAviso() {
+    clearTimeout(avisoTimer);
+    aviso?.remove();
+    aviso = null;
+  }
+
+  function cerrar(devolver) {
+    if (panel?.open) panel.close();
+    boton?.setAttribute('aria-expanded', 'false');
+    if (devolver && boton?.isConnected) boton.focus({ preventScroll: true });
+  }
+
+  function limpiar() {
+    generacion++;
+    llave = '';
+    base = null;
+    acceso = cargando = error = false;
+    ultima = 0;
+    leidas = {};
+    operativas = [];
+    seleccion = '';
+    filtro = 'todos';
+    anunciadas = new Set();
+    cerrar(false);
+    ocultarAviso();
+    boton?.remove();
+    panel?.remove();
+    boton = panel = null;
+    document.querySelectorAll('.ag119b-con-agenda').forEach(e => e.classList.remove('ag119b-con-agenda'));
+    clearTimeout(temporizador);
+  }
+
+  async function ir(destino = '') {
+    if (sesion() !== llave || !habilitada()) { limpiar(); return; }
+    cerrar(false);
+    ocultarAviso();
+    if (window.AG119 && window.MK && location.pathname.endsWith('/Agenda.html')) {
+      try {
+        const id = /^#(?:me|yo)-(-?\d+)$/.exec(destino)?.[1];
+        if (id) {
+          await window.MK.recargar();
+          if (sesion() === llave && habilitada()) window.AG119.abrir(Number(id));
+        } else if (destino === '#nuevo') window.AG119.nuevo();
+        else window.MK.ir('cal');
+      } catch {
+        error = true;
+        abrir();
+      }
+      return;
+    }
+    const url = 'Agenda.html' + destino;
+    if (!aurora.abrirRuta?.(url)) location.assign(url);
+  }
+
+  function abrirDestino(item) {
+    if (sesion() !== llave || !habilitada() || !base) { limpiar(); return; }
+    if (item.bandeja && !(typeof window.esSupervisor === 'function' && window.esSupervisor())) return;
+    marcar(item);
+    operativas = cargarOperativas();
+    pintarBoton();
+    if (item.bandeja) {
+      cerrar(false);
+      ocultarAviso();
+      window.bq38Ir_(item.bandeja, item.categoria);
+      marcarDetalleLogistica();
+      return;
+    }
+    ir(item.destino);
+  }
+
+  function pintarBoton() {
+    if (!boton) return;
+    const cantidad = avisos().filter(item => item.noLeido).length;
+    const contador = boton.querySelector('[data-contador]');
+    contador.textContent = cantidad > 99 ? '99+' : String(cantidad);
+    contador.hidden = !cantidad;
+    boton.setAttribute('aria-label', cantidad ? `Buzón · ${cantidad} sin leer` : error ? 'Buzón · sin actualizar' : 'Buzón');
+    boton.dataset.estado = error ? 'error' : 'listo';
+  }
+
+  function notificar(item) {
+    if (!boton || panel?.open) return;
+    boton.classList.add('ag119b-pulso');
+    ocultarAviso();
+    aviso = nodo('div', 'ag119b-aviso');
+    if (item.urgente || item.conductor) aviso.dataset.rojo = '';
+    aviso.setAttribute('role', 'status');
+    const texto = (item.urgente ? 'Urgente · ' : '') + item.origen + ': ' + item.titulo;
+    aviso.append(control(texto, () => abrirDestino(item)), control('Cerrar', ocultarAviso, 'ag119b-cerrar'));
+    document.body.append(aviso);
+    avisoTimer = setTimeout(ocultarAviso, 9000);
+  }
+
+  function fila(item) {
+    const b = control('', () => { seleccion = item.id; pintarPanel(item.id); }, 'buzon-fila', item.id);
+    if (item.urgente || item.conductor) b.dataset.rojo = '';
+    b.setAttribute('aria-pressed', String(seleccion === item.id));
+    const titulos = nodo('span', 'buzon-titulos');
+    titulos.append(nodo('small', 'buzon-origen', item.origen), nodo('strong', '', item.titulo));
+    b.append(icono(item.icono, 'buzon-tipo'), titulos);
+    if (item.urgente) b.append(nodo('span', 'buzon-urgente', 'Urgente'));
+    if (item.noLeido) {
+      const punto = nodo('span', 'buzon-punto');
+      punto.setAttribute('role', 'img');
+      punto.setAttribute('aria-label', 'Sin leer');
+      b.append(punto);
+    }
+    return b;
+  }
+
+  function previa(item) {
+    const detalle = nodo('section', 'buzon-previa');
+    detalle.setAttribute('aria-label', 'Vista previa');
+    if (!item) {
+      detalle.append(nodo('p', 'buzon-vacio', base ? 'Selecciona un aviso para leerlo.' : ''));
+      return detalle;
+    }
+    if (item.urgente || item.conductor) detalle.dataset.rojo = '';
+    const contenido = nodo('div', 'buzon-contenido');
+    const origen = nodo('div', 'buzon-origen', item.origen);
+    if (item.urgente) origen.append(nodo('span', 'buzon-urgente', 'Urgente'));
+    contenido.append(origen, nodo('h3', '', item.titulo));
+    if (item.contexto) contenido.append(nodo('p', 'buzon-contexto', item.contexto));
+    if (item.texto) contenido.append(nodo('p', 'buzon-mensaje', item.texto));
+    const pie = nodo('div', 'buzon-accion');
+    const abrirItem = control(item.accion, () => abrirDestino(item), 'buzon-principal', 'abrir');
+    abrirItem.append(icono('flecha', 'buzon-flecha'));
+    pie.append(abrirItem, nodo('span', 'buzon-estado', item.noLeido ? 'Sin leer' : 'Leído'));
+    detalle.append(nodo('div', 'buzon-previa-titulo', 'Vista previa'), contenido, pie);
+    return detalle;
+  }
+
+  function pintarPanel(foco) {
+    if (!panel?.open) return;
+    const anterior = panel.querySelector('.buzon-lista')?.scrollTop || 0;
+    const activo = foco || document.activeElement?.dataset?.focoBuzon;
+    const todos = avisos();
+    const disponibles = filtro === 'sin-leer' ? todos.filter(item => item.noLeido) : todos;
+    const item = disponibles.find(x => x.id === seleccion) || disponibles[0];
+    seleccion = item?.id || '';
+
+    const cabecera = nodo('div', 'buzon-cabecera');
+    const titulo = nodo('h2', '', 'Buzón');
+    titulo.id = 'buzon-titulo';
+    const marca = nodo('div', 'buzon-marca');
+    marca.append(icono('sobre', 'buzon-sello'), titulo);
+    const estado = nodo('div', 'buzon-estado-cabecera');
+    const cantidad = nodo('span', 'buzon-cantidad', `${todos.filter(x => x.noLeido).length} sin leer`);
+    const x = control('×', () => cerrar(true), 'buzon-cerrar', 'cerrar');
+    x.setAttribute('aria-label', 'Cerrar buzón');
+    estado.append(cantidad, x);
+    cabecera.append(marca, estado);
+
+    const cuerpo = nodo('div', 'buzon-cuerpo');
+    const izquierda = nodo('section', 'buzon-avisos');
+    const herramientas = nodo('div', 'buzon-herramientas');
+    const filtros = nodo('div', 'buzon-filtros');
+    filtros.setAttribute('role', 'group');
+    filtros.setAttribute('aria-label', 'Filtrar avisos');
+    for (const [id, texto] of [['todos', 'Todos'], ['sin-leer', 'Sin leer']]) {
+      const b = control(texto, () => { filtro = id; pintarPanel(id); }, '', id);
+      b.setAttribute('aria-pressed', String(filtro === id));
+      filtros.append(b);
+    }
+    herramientas.append(nodo('h3', '', 'Avisos'), filtros);
+    const lista = nodo('div', 'buzon-lista');
+    if (error) {
+      const mensaje = nodo('div', 'buzon-error');
+      mensaje.setAttribute('role', 'status');
+      mensaje.append(nodo('p', '', base ? 'Se muestran los últimos datos.' : 'No se pudo consultar el buzón.'), control('Reintentar', () => consultar(true), '', 'reintentar'));
+      lista.append(mensaje);
+    }
+    if (!disponibles.length && !error) lista.append(nodo('p', 'buzon-vacio', base ? (filtro === 'sin-leer' ? 'No hay avisos sin leer.' : 'No tienes avisos.') : 'Cargando avisos…'));
+    lista.append(...disponibles.map(fila));
+    izquierda.append(herramientas, lista);
+    cuerpo.append(izquierda, previa(item));
+
+    const enlaces = nodo('div', 'buzon-agenda');
+    enlaces.append(control('Abrir la agenda', () => ir(), '', 'agenda'), control('Nueva actividad', () => ir('#nuevo'), '', 'nueva'));
+    panel.replaceChildren(cabecera, cuerpo, enlaces);
+    lista.scrollTop = anterior;
+    const recuperar = activo && panel.querySelector(`[data-foco-buzon="${CSS.escape(activo)}"]`);
+    if (recuperar) recuperar.focus({ preventScroll: true });
+    else if (!panel.contains(document.activeElement)) x.focus({ preventScroll: true });
+  }
+
+  function abrir() {
+    if (panel?.open) { cerrar(true); return; }
+    if (!acceso || !habilitada()) return;
+    aurora.cerrarSelectorBarra?.();
+    ocultarAviso();
+    boton.classList.remove('ag119b-pulso');
+    if (!panel) {
+      panel = nodo('dialog', 'buzon-panel');
+      panel.id = 'ag119b-panel';
+      panel.setAttribute('aria-labelledby', 'buzon-titulo');
+      panel.addEventListener('cancel', e => { e.preventDefault(); cerrar(true); });
+      panel.addEventListener('click', e => {
+        if (e.target !== panel) return;
+        const r = panel.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) cerrar(true);
+      });
+      document.body.append(panel);
+    }
+    operativas = cargarOperativas();
+    panel.showModal();
+    boton.setAttribute('aria-expanded', 'true');
+    pintarPanel('cerrar');
+    pintarBoton();
+    if (window.esSupervisor?.() && window.cargarSolicitudes && (!window.SQ || !window.BQ?.inc)) window.cargarSolicitudes(true);
+    consultar(true);
+  }
+
+  function montar() {
+    const activa = sesion();
+    if (llave && activa !== llave) limpiar();
+    if (!habilitada()) {
+      if (boton) boton.hidden = true;
+      cerrar(false);
+      ocultarAviso();
+      return;
+    }
+    const barra = document.querySelector('#tablero .lb,#sysbar.sysbar,body.es-sup>header') || aurora.cabeceraAntigua?.();
+    if (!barra?.getClientRects().length) return;
+    if (!boton?.isConnected) {
+      boton = control('', abrir, 'ag119b-boton');
+      boton.id = 'ag119b-boton';
+      boton.title = 'Buzón';
+      boton.setAttribute('aria-haspopup', 'dialog');
+      boton.setAttribute('aria-controls', 'ag119b-panel');
+      boton.setAttribute('aria-expanded', 'false');
+      const contador = nodo('span');
+      contador.dataset.contador = '';
+      boton.append(icono('sobre').firstElementChild, contador);
+      const perfil = barra.querySelector('.us,.mk-us,.aurora-legado-usuario');
+      if (perfil) perfil.before(boton);
+      else barra.append(boton);
+      barra.classList.add('ag119b-con-agenda');
+      pintarBoton();
+    }
+    boton.hidden = !acceso;
+    if (!base && !cargando && !ultima) consultar(false);
+  }
+
+  function programar(ms = intervalo) {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(() => consultar(false), ms);
+  }
+
+  function consultarBase(pin) {
+    return new Promise((resolve, reject) => {
+      const limite = setTimeout(() => reject(Error('Sin conexión')), 15000);
+      const terminar = (fn, valor) => { clearTimeout(limite); fn(valor); };
+      try {
+        const ok = valor => terminar(resolve, valor);
+        const fallo = valor => terminar(reject, valor);
+        if (window.PUENTE?.llamar) window.PUENTE.llamar('api_agendaEquipo', pin, { accion: 'base' }).then(ok, fallo);
+        else window.google.script.run.withSuccessHandler(ok).withFailureHandler(fallo).api_agendaEquipo(pin, { accion: 'base' });
+      } catch (e) { terminar(reject, e); }
+    });
+  }
+
+  async function consultar(forzar) {
+    if (!habilitada()) { programar(); return; }
+    if (cargando) return;
+    if (!forzar && ultima && Date.now() - ultima < intervalo) { programar(intervalo - (Date.now() - ultima)); return; }
+    const pin = sesion();
+    if (llave && llave !== pin) limpiar();
+    llave = pin;
+    const turno = generacion;
+    const vigente = () => turno === generacion && sesion() === pin && habilitada();
+    cargando = true;
+    try {
+      const permisos = await aurora.permisos();
+      if (!vigente()) return;
+      acceso = !!permisos && aurora.permitidos.includes('agenda');
+      if (boton) boton.hidden = !acceso;
+      if (!acceso) { cerrar(false); ocultarAviso(); base = null; return; }
+      const respuesta = await consultarBase(pin);
+      if (!vigente()) return;
+      if (respuesta?.requiereLogin) { limpiar(); return; }
+      if (!respuesta?.ok || !respuesta.usuario?.id || !Array.isArray(respuesta.actividades)) throw Error('Consulta no disponible');
+      base = respuesta;
+      leidas = leerMarcas();
+      operativas = cargarOperativas();
+      error = false;
+      const nuevas = avisos().filter(item => item.noLeido && !anunciadas.has(item.evento));
+      nuevas.forEach(item => anunciadas.add(item.evento));
+      if (nuevas.length) notificar(nuevas[0]);
+      pintarBoton();
+      pintarPanel();
+    } catch {
+      if (vigente()) { error = true; pintarBoton(); pintarPanel(); }
+    } finally {
+      if (turno === generacion) { cargando = false; ultima = Date.now(); programar(); }
+    }
+  }
+
+  window.EcovsaAgendaBarra = { actualizar: () => consultar(true) };
+  window.addEventListener('storage', e => {
+    if (e.key === 'ecovsa_pin') { limpiar(); montar(); }
+    else if (base && e.key === claveLecturas()) { leidas = leerMarcas(); operativas = cargarOperativas(); pintarBoton(); pintarPanel(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cerrar(false); ocultarAviso(); clearTimeout(temporizador); }
+    else { montar(); consultar(false); }
+  });
+  window.addEventListener('pagehide', () => { cerrar(false); ocultarAviso(); clearTimeout(temporizador); });
+  window.addEventListener('pageshow', () => { montar(); consultar(false); });
+  function iniciar() {
+    montar();
+    let pendiente = false;
+    new MutationObserver(() => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(() => { pendiente = false; montar(); marcarDetalleLogistica(); });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    setInterval(() => {
+      if (document.hidden) return;
+      montar();
+      actualizarOperativas();
+      marcarDetalleLogistica();
+    }, 5000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar, { once: true });
+  else iniciar();
 })();
