@@ -94,7 +94,7 @@
   }
 
   /* ── la cortina ── */
-  var C = null, t0 = 0, tGira = null, tMax = null, tLargo = null, cerrando = false;
+  var C = null, t0 = 0, tGira = null, tMax = null, cerrando = false;
   function cortina(op) {
     if (TABLET) return;
     op = op || {};
@@ -108,12 +108,10 @@
     C.innerHTML = logo(0, { arma: true }) +
       '<img class="wm" src="' + BASE + (op.claro ? 'ecovsa-letras-azul.png' : 'ecovsa-letras.png') + '" alt="ECOVSA">' +
       (mod ? '<div class="md">' + esc(mod) + '</div>' : '') +
-      '<div class="ms">' + esc(op.mensaje || (mod ? 'Preparando ' + mod + '…' : 'Trayendo los datos…')) + '</div><div class="ln"><i></i></div>';
+      '<div class="ms">' + esc(op.mensaje || 'Trayendo los datos…') + '</div><div class="ln"><i></i></div>';
     (document.body || document.documentElement).appendChild(C);
     t0 = Date.now();
-    clearTimeout(tGira); clearTimeout(tMax); clearTimeout(tLargo);
-    /* api 3.121b · si pasa de 4 s, el mensaje agradece la espera */
-    tLargo = setTimeout(function () { mensaje('Sigue cargando, gracias por esperar'); }, 4000);
+    clearTimeout(tGira); clearTimeout(tMax);
     /* armado el emblema, las flechas siguen girando mientras se espera */
     tGira = setTimeout(function () { var l = C && C.querySelector('.eco-lg'); if (l && !QUIETO) { l.classList.remove('arma'); l.classList.add('gira'); } }, 1750);
     /* nunca se queda pegada: a los 25 s se levanta igual */
@@ -122,7 +120,7 @@
   function mensaje(t) { var m = C && C.querySelector('.ms'); if (m) m.textContent = t; }
   function listo(yaMismo) {
     if (!C || !C.parentNode || cerrando) return;
-    cerrando = true; clearTimeout(tMax); clearTimeout(tLargo);
+    cerrando = true; clearTimeout(tMax);
     var c = C, pasado = Date.now() - t0;
     var quitar = function (rapida) {
       clearTimeout(tGira);
@@ -186,8 +184,6 @@
 
   /* ── al abrir la página ── */
   function modoInterno() {
-    /* api 3.121b: llegando por la cámara (Aurora dejó la marca) no hay cortina: la cámara ya es la transición */
-    try { var cm = JSON.parse(sessionStorage.getItem('eco_cam') || 'null'); if (cm && Date.now() - cm.t < 4000) return true; } catch (e) {}
     /* dentro del mismo módulo (Mercadeo tiene varias páginas) no hay cortina */
     try {
       var ant = sessionStorage.getItem('eco_modulo') || '';

@@ -239,18 +239,7 @@
       var run = window.google && google.script && google.script.run;
       if (!run) { mal(new Error('Falta la conexión con el servidor (puente.js).')); return; }
       run.withSuccessHandler(function (r) {
-        if (r && r.requiereLogin) {
-          /* 3.121d: la sesión venció; una tarjeta pide el PIN sobre la misma pantalla y se repite la llamada con el PIN nuevo */
-          if (window.EcovsaAurora && EcovsaAurora.sesionVencida) {
-            EcovsaAurora.sesionVencida().then(function (nuevo) {
-              if (!nuevo) { irEntrada(); return; }
-              var viejo = MK.pin; MK.pin = nuevo;
-              MK.api.apply(null, [fn].concat(args.map(function (x) { return x === viejo ? nuevo : x; }))).then(ok, mal);
-            });
-            return;
-          }
-          irEntrada(); return;
-        }
+        if (r && r.requiereLogin) { irEntrada(); return; }
         ok(r);
       }).withFailureHandler(function (e) { mal(e instanceof Error ? e : new Error(String((e && e.message) || e || 'Sin conexión'))); })[fn].apply(null, args);
     });
@@ -279,13 +268,10 @@
   };
   MK.cerrarHoja = function () { var h = document.getElementById('hoja'); if (h) h.classList.remove('si'); };
   MK.lado = function (html) {
-    /* api 3.121c: velo suave detrás del panel; se toca para cerrar */
-    var v = document.getElementById('mk-velo'); if (!v) { v = document.createElement('div'); v.id = 'mk-velo'; v.onclick = function () { MK.cerrarLado(); }; document.body.appendChild(v); }
-    v.classList.add('si');
     var l = document.getElementById('mk-lado'); if (!l) { l = document.createElement('aside'); l.id = 'mk-lado'; l.className = 'lado'; document.body.appendChild(l); }
     l.innerHTML = '<button class="btn gh sm cerrar" onclick="MK.cerrarLado()" aria-label="Cerrar">' + MK.ic('x', 16) + '</button>' + html; l.classList.add('si'); l.scrollTop = 0; return l;
   };
-  MK.cerrarLado = function () { var l = document.getElementById('mk-lado'); if (l) l.classList.remove('si'); var v = document.getElementById('mk-velo'); if (v) v.classList.remove('si'); };
+  MK.cerrarLado = function () { var l = document.getElementById('mk-lado'); if (l) l.classList.remove('si'); };
   MK.confirmar = function (texto, alAceptar, op) {
     op = op || {};
     if (window.EcovsaAurora?.confirmar?.({titulo:op.titulo || '¿Seguro?', mensaje:texto, boton:op.boton || 'Sí, continuar', peligro:op.peligro}, function(ok) { if (ok) alAceptar(); })) return;
@@ -414,8 +400,7 @@
     clearTimeout(tBus);
     if (q.length < 2) { r.hidden = true; return; }
     tBus = setTimeout(function () {
-      r.hidden = false; r.innerHTML = '<div class="vac mk-skr" role="status" aria-label="Buscando"><span></span><span></span><span></span></div>';   /* api 3.121c: esqueleto de resultados */
-      var sr = r.parentNode; if (sr) sr.classList.add('mk-buscando');
+      r.hidden = false; r.innerHTML = '<div class="vac">Buscando…</div>';
       MK.api('api_crmBuscar', MK.pin, q).then(function (x) {
         resBus = (x && x.resultados) || []; selBus = -1;
         if (!resBus.length) { r.innerHTML = '<div class="vac">Nada con «' + MK.esc(q) + '». <a href="#" onclick="MK.captura({empresa:document.getElementById(\'mk-q\').value});return false">Crear oportunidad</a></div>'; return; }
@@ -424,7 +409,7 @@
           return '<a href="#" data-i="' + i + '" onclick="MK._abrirRes(' + i + ');return false">' + MK.ic(ic, 16) + '<span><b>' + MK.esc(z.nombre) + '</b><small>' +
             (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Oportunidad' : 'Contacto') + (z.detalle ? ' · ' + MK.esc(z.detalle) : '') + '</small></span></a>';
         }).join('');
-      }, function () { r.innerHTML = '<div class="vac">Sin conexión.</div>'; }).then(function () { var sr = r.parentNode; if (sr) sr.classList.remove('mk-buscando'); });
+      }, function () { r.innerHTML = '<div class="vac">Sin conexión.</div>'; });
     }, 250);
   }
   function teclasBusqueda(e) {

@@ -158,18 +158,7 @@
       var run = window.google && google.script && google.script.run;
       if (!run) { mal(new Error('Falta la conexión con el servidor (puente.js).')); return; }
       run.withSuccessHandler(function (r) {
-        if (r && r.requiereLogin) {
-          /* 3.121d: la sesión venció; una tarjeta pide el PIN sobre la misma pantalla y se repite la llamada con el PIN nuevo */
-          if (window.EcovsaAurora && EcovsaAurora.sesionVencida) {
-            EcovsaAurora.sesionVencida().then(function (nuevo) {
-              if (!nuevo) { irEntrada(); return; }
-              var viejo = MK.pin; MK.pin = nuevo;
-              MK.api.apply(null, [fn].concat(args.map(function (x) { return x === viejo ? nuevo : x; }))).then(ok, mal);
-            });
-            return;
-          }
-          irEntrada(); return;
-        }
+        if (r && r.requiereLogin) { irEntrada(); return; }
         ok(r);
       }).withFailureHandler(function (e) { mal(e instanceof Error ? e : new Error(String((e && e.message) || e || 'Sin conexión'))); })[fn].apply(null, args);
     });
