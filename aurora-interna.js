@@ -7,21 +7,33 @@
 
   const html = document.documentElement;
   // 3.121a · Dentro de Mercadeo no hay Iris: las páginas del módulo cambian con el marco quieto (barra y menú fijos, fundido corto del centro)
-  // que define mercadeo-kit.css. El Iris queda solo para entrar o salir del módulo; ahí se apaga la transición nativa para que no compitan.
+  // que define mercadeo-kit.css.
+  // 3.121b · Entre módulos, la «cámara» (Vuelo): la pantalla se aleja, vuela y la nueva se acerca (transición entre documentos, ver aurora-interna.css).
+  // Antes de navegar la página que sale deja la marca «eco_cam» (dirección del vuelo); la que llega la lee, anima y la borra. Sin soporte
+  // del navegador o con «reducir movimiento» se usa el Iris de siempre.
   const esDeMercadeo = nombre => /^(Mer[A-Za-z]*|Alta)\.html$/.test(nombre || '');
   const mismoModulo = url => pagina === 'alta' && esDeMercadeo(url.pathname.split('/').at(-1));
+  const camaraLlega = (() => { try { const c = JSON.parse(sessionStorage.getItem('eco_cam') || 'null'); return c && Date.now() - c.t < 4000 ? c : null; } catch { return null; } })();
   if (pagina !== 'alta') {
     const transicionNativa = document.createElement('style');
-    transicionNativa.textContent = '@view-transition { navigation: none; }';
+    transicionNativa.dataset.ecoVt = '1';
+    transicionNativa.textContent = camaraLlega ? '@view-transition { navigation: auto; }' : '@view-transition { navigation: none; }';
     script.after(transicionNativa);
-  } else {
-    window.addEventListener('pageswap', e => {
-      try { if (e.viewTransition && e.activation?.entry && !mismoModulo(new URL(e.activation.entry.url))) e.viewTransition.skipTransition(); } catch {}
-    });
-    window.addEventListener('pagereveal', e => {
-      try { if (e.viewTransition && new URLSearchParams(location.search).has('iris')) e.viewTransition.skipTransition(); } catch {}
-    });
   }
+  window.addEventListener('pageswap', e => {
+    try { if (e.viewTransition && !html.dataset.cam && pagina === 'alta' && e.activation?.entry && !mismoModulo(new URL(e.activation.entry.url))) e.viewTransition.skipTransition(); } catch {}
+  });
+  window.addEventListener('pagereveal', e => {
+    try {
+      if (!e.viewTransition) return;
+      if (new URLSearchParams(location.search).has('iris')) { e.viewTransition.skipTransition(); return; }
+      if (camaraLlega) {
+        html.dataset.cam = camaraLlega.m; html.style.setProperty('--cdx', camaraLlega.dx); html.style.setProperty('--cdy', camaraLlega.dy);
+        sessionStorage.removeItem('eco_cam');
+        e.viewTransition.finished.finally(() => { delete html.dataset.cam; html.style.removeProperty('--cdx'); html.style.removeProperty('--cdy'); });
+      }
+    } catch {}
+  });
   const rutas = [
     ['lobby', 'Mi día', 'index.html'], ['agenda', 'Agenda del equipo', 'Agenda.html'], ['inicio', 'Dirección', 'Inicio.html'],
     ['campo', 'Logística', 'Index.html'], ['planta', 'Planta', 'Planta.html'],
@@ -157,15 +169,30 @@
     return el;
   }
 
+  /* 3.121d · cambio de tema: el tema nuevo se abre como un círculo desde donde se tocó (transición de vista en el mismo documento) */
+  const clicTema = { x: 0, y: 0, t: -1e9 };
+  document.addEventListener('click', e => { clicTema.x = e.clientX; clicTema.y = e.clientY; clicTema.t = performance.now(); }, true);
   function cambiarTema(valor, persistir) {
     if (!esTema(valor)) return;
-    html.dataset.pgPiel = valor;
-    const tablero = document.getElementById('tablero');
-    if (tablero) tablero.dataset.piel = valor;
-    if (persistir) memoria.set(clavePiel, valor);
-    for (const b of document.querySelectorAll('#tm-menu-us [data-piel]')) {
-      b.setAttribute('aria-pressed', String(b.dataset.piel === valor));
-    }
+    const aplicar = () => {
+      html.dataset.pgPiel = valor;
+      const tablero = document.getElementById('tablero');
+      if (tablero) tablero.dataset.piel = valor;
+      if (persistir) memoria.set(clavePiel, valor);
+      for (const b of document.querySelectorAll('#tm-menu-us [data-piel]')) {
+        b.setAttribute('aria-pressed', String(b.dataset.piel === valor));
+      }
+    };
+    if (persistir && html.dataset.pgPiel && html.dataset.pgPiel !== valor && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && performance.now() - clicTema.t < 800) {
+      const { x, y } = clicTema, r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      html.classList.add('pg-tema-vt');
+      try {
+        const vt = document.startViewTransition(aplicar);
+        vt.ready.then(() => html.animate({ clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 520, easing: 'cubic-bezier(.6,0,.3,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+        vt.finished.finally(() => html.classList.remove('pg-tema-vt'));
+      } catch { html.classList.remove('pg-tema-vt'); aplicar(); }
+    } else aplicar();
   }
 
   html.dataset.pgVista = vista;
@@ -260,6 +287,24 @@
     requestAnimationFrame(esperarPantalla);
   }
 
+  /* 3.121b · cámara entre módulos (Vuelo). Posición de cada módulo en el «plano»: da la dirección del vuelo. */
+  const POS_CAMARA = { lobby: [0, 0], alta: [1, 0], agenda: [-1, 0], campo: [0, 1], planta: [1, 1], cobros: [1, 1], inicio: [0, -1] };
+  function camara(a) {
+    if (!animar() || !('onpagereveal' in window) || document.querySelector('#ent.bq')) return false;
+    const archivo = a.pathname.split('/').at(-1);
+    const destino = rutas.find(r => r.archivo === archivo)?.id || (/^(Mer[A-Za-z]*|Alta)\.html$/.test(archivo) ? 'alta' : '');
+    if (!destino || destino === recursos.pagina) return false;
+    const aqui = POS_CAMARA[recursos.pagina] || [0, 0], alla = POS_CAMARA[destino] || [1, 0];
+    let dx = alla[0] - aqui[0], dy = alla[1] - aqui[1]; if (!dx && !dy) dx = 1;
+    const n = Math.max(Math.abs(dx), Math.abs(dy)); dx /= n; dy /= n;
+    try { sessionStorage.setItem('eco_cam', JSON.stringify({ t: Date.now(), m: 'vuelo', dx, dy })); } catch { return false; }
+    html.dataset.cam = 'vuelo'; html.style.setProperty('--cdx', dx); html.style.setProperty('--cdy', dy);
+    document.querySelector('style[data-eco-vt]')?.replaceChildren('@view-transition { navigation: auto; }');
+    navegando = true;
+    location.assign(a);
+    return true;
+  }
+
   function navegar(url, evento) {
     const a = resolver(url);
     if (!a || !recursos.activo()) return false;
@@ -269,6 +314,7 @@
       if (a.hash !== location.hash) location.assign(a);
       return true;
     }
+    if (camara(a)) return true;
     if (!animar()) { location.assign(a); return true; }
     navegando = true;
     const iris = montarIris('salida');
@@ -812,6 +858,9 @@
     aviso.classList.add('pg-aviso', 'pg-visible');
     aviso.dataset.tipo = tipo;
     aviso.textContent = texto;
+    /* 3.121c · el aviso lleva un reloj fino que se vacía y el ícono de su tipo; se reinicia con cada aviso nuevo */
+    aviso.style.setProperty('--pg-dur', duracion + 'ms');
+    aviso.classList.remove('pg-visible'); void aviso.offsetWidth; aviso.classList.add('pg-visible');
     clearTimeout(tiempoAviso);
     tiempoAviso = setTimeout(() => aviso.classList.remove('pg-visible'), duracion);
     return true;
@@ -846,6 +895,71 @@
     return true;
   }
 
+  /* 3.121d · sesión vencida: una tarjeta sobre la misma pantalla pide el PIN y, al entrar, la pantalla sigue donde estaba (nada se pierde).
+     Devuelve una promesa con el PIN nuevo, o null si la persona prefiere salir. Una sola tarjeta a la vez. */
+  let sesionPend = null;
+  lab.sesionVencida = () => {
+    if (sesionPend) return sesionPend;
+    if (!lab.activo() || !window.google?.script?.run) return Promise.resolve(null);
+    sesionPend = new Promise(listo => {
+      const velo = nodo('div', 'pg-sesion-velo');
+      const caja = nodo('div', 'pg-sesion');
+      caja.setAttribute('role', 'dialog'); caja.setAttribute('aria-modal', 'true'); caja.setAttribute('aria-labelledby', 'pg-sesion-t');
+      const t = nodo('h2', '', 'Tu sesión venció'); t.id = 'pg-sesion-t';
+      const p = nodo('p', '', 'Escribe tu PIN y sigues en esta misma pantalla. Lo que estabas haciendo no se pierde.');
+      const campo = document.createElement('input');
+      campo.type = 'password'; campo.inputMode = 'numeric'; campo.autocomplete = 'off'; campo.maxLength = 10; campo.placeholder = 'PIN'; campo.setAttribute('aria-label', 'PIN');
+      const msg = nodo('div', 'pg-sesion-msg'); msg.setAttribute('role', 'alert');
+      const entrar = boton('Entrar', () => enviar(), 'pg-accion-primaria');
+      const salir = boton('Salir', () => cerrar(null));
+      const pie = nodo('div', 'pg-sesion-pie'); pie.append(salir, entrar);
+      caja.append(t, p, campo, msg, pie); velo.append(caja); document.body.append(velo);
+      campo.focus();
+      function cerrar(pin) { velo.remove(); sesionPend = null; listo(pin); }
+      function enviar() {
+        const pin = campo.value.trim(); if (!pin) { msg.textContent = 'Escribe tu PIN.'; return; }
+        entrar.disabled = true; entrar.classList.add('pg-btn-ocupado'); msg.textContent = '';
+        const fin = ok => {
+          entrar.disabled = false; entrar.classList.remove('pg-btn-ocupado');
+          if (ok) { try { localStorage.setItem('ecovsa_pin', JSON.stringify(pin)); } catch {} caja.dataset.ok = ''; setTimeout(() => cerrar(pin), 380); }
+          else { msg.textContent = 'Ese PIN no es válido. Prueba otra vez.'; campo.value = ''; caja.classList.remove('pg-sacude'); void caja.offsetWidth; caja.classList.add('pg-sacude'); campo.focus(); }
+        };
+        google.script.run.withSuccessHandler(r => fin(!!(r && r.ok))).withFailureHandler(() => { msg.textContent = 'Sin conexión. Intenta de nuevo.'; entrar.disabled = false; entrar.classList.remove('pg-btn-ocupado'); }).api_login(pin);
+      }
+      campo.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } });
+    });
+    return sesionPend;
+  };
+  /* 3.121e · jalar para actualizar (celular, sin la APK): el emblema baja, gira y dice «Actualizado ahora».
+     Usa el botón «Actualizar» de la propia pantalla si lo hay; si no, recarga. */
+  (() => {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    let y0 = null, jala = 0, ind = null;
+    const libre = e => scrollY <= 0 && innerWidth <= 700 && !e.target.closest?.('#mk-lado.si, .hoja.si, dialog[open], .pg-sesion-velo, input, textarea, select') && !document.querySelector('#ent.bq');
+    const quitar = () => { ind?.remove(); ind = null; jala = 0; y0 = null; };
+    document.addEventListener('touchstart', e => { y0 = e.touches.length === 1 && libre(e) ? e.touches[0].clientY : null; }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (y0 == null) return;
+      const d = e.touches[0].clientY - y0;
+      if (scrollY > 0 || d <= 0) { if (ind) quitar(); y0 = null; return; }
+      jala = Math.min(110, d * .5);
+      if (!ind) { ind = nodo('div', 'pg-jalar'); ind.setAttribute('aria-hidden', 'true'); ind.innerHTML = window.ECOCARGA?.logo ? ECOCARGA.logo(34, {}) : '↻'; document.body.append(ind); }
+      ind.style.transform = 'translate(-50%,' + (jala - 44) + 'px) rotate(' + Math.round(jala * 4) + 'deg)';
+      ind.style.opacity = String(Math.min(1, jala / 56));
+    }, { passive: true });
+    document.addEventListener('touchend', () => {
+      if (!ind) { y0 = null; return; }
+      if (jala < 64) { quitar(); return; }
+      const el = ind; ind = null; y0 = null;
+      el.style.transform = 'translate(-50%,24px)'; el.style.opacity = '1'; el.classList.add('pg-jalar-gira');
+      const boton = [...document.querySelectorAll('button')].find(b => /^\s*Actualizar\s*$/i.test(b.textContent) && b.offsetParent);
+      if (boton) {
+        boton.click();
+        setTimeout(() => { el.classList.remove('pg-jalar-gira'); el.classList.add('pg-jalar-ok'); el.textContent = 'Actualizado ahora'; setTimeout(() => el.remove(), 1300); }, 900);
+      } else { setTimeout(() => location.reload(), 350); }
+    }, { passive: true });
+  })();
+
   lab.avisar = avisar;
   lab.confirmar = confirmar;
 
@@ -860,7 +974,7 @@
     }
     clearTimeout(tiempoRed);
     banner.dataset.enLinea = String(conectado);
-    banner.textContent = conectado ? 'Conexión restablecida' : 'Sin conexión a internet';
+    banner.textContent = conectado ? 'Conexión recuperada' : 'Sin conexión · reintentando…';   /* 3.121d: franja ámbar con punto que late */
     if (conectado) tiempoRed = setTimeout(() => banner.remove(), 2400);
   }
 
@@ -896,6 +1010,7 @@
     if (!timers) return;
     clearTimeout(timers.abrir);
     clearTimeout(timers.limite);
+    btn.classList.remove('pg-btn-ocupado'); btn.removeAttribute('aria-busy'); btn.style.minWidth = '';
     operaciones.delete(btn);
     if (!operaciones.size) quitarEspera();
   }
@@ -904,11 +1019,12 @@
     if (!lab.activo() || !btn || !btn.closest('#hoja, #mk-lado')) return;
     if (!si) { finalizar(btn); return; }
     if (operaciones.has(btn)) return;
+    /* 3.121c · guardar: el botón conserva su ancho y muestra un aro que gira; ya no sale un diálogo que tapa la pantalla */
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.classList.add('pg-btn-ocupado');
+    btn.setAttribute('aria-busy', 'true');
     operaciones.set(btn, {
-      abrir: setTimeout(() => {
-        if (btn.isConnected && btn.disabled) mostrarEspera(texto || 'Guardando…');
-        else finalizar(btn);
-      }, 300),
+      abrir: 0,
       limite: setTimeout(() => finalizar(btn), 30_000)
     });
   };
