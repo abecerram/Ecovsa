@@ -11,9 +11,21 @@
   function archivoHtml(f){return '<button class="agc-file" type="button" onclick="AG119C.evidencia(\''+h(f.id)+'\')"><span>▤</span><span>'+h(f.nombre)+'</span><small>'+Math.max(1,Math.ceil((f.tamano||0)/1024))+' KB</small></button>';}
   function card(a){var own=a.para===A.YO(),crea=a.de===A.YO(),taken=!!a.para, creator=persona(a.de), assignee=persona(a.para);return '<article class="agc-open"><div class="agc-open-icon">✳</div><div class="agc-open-info"><b>'+h(a.t)+'</b><span>'+h(creator.n)+' · '+(taken?'A cargo de '+h(assignee.n):'Sin responsable')+'</span>'+(a.f?'<small>Fecha sugerida · '+h(a.f)+(a.h?' · '+h(a.h):'')+'</small>':'<small>Sin fecha obligatoria</small>')+'</div><button class="agc-open-btn" onclick="AG119C.abrir('+a.id+')">'+(taken?'Abrir conversación':'Ver y tomar')+' <span>→</span></button></article>';}
   function publicadas(){var l=(A.B().actividades||[]).filter(x=>x.publica&&!x.para&&!x.cerrada);if(!l.length)return;var box=document.createElement('section');box.className='agc-public';box.innerHTML='<div class="agc-public-title"><div><small>ESPACIO DEL EQUIPO</small><h2>Actividades abiertas</h2></div><span>'+l.length+'</span></div>'+l.map(card).join('');$('#main')?.prepend(box);}
-  function snapshot(){estado.html=$('#main')?.innerHTML||'';estado.scroll=window.scrollY;estado.volver=MK.seccion||'cal';}
-  async function abrir(id){var x=(A.B().actividades||[]).find(a=>a.id===+id);if(!x)return; snapshot();try{estado.busy=true;var r=await api('abrir',{id:x.id,version:x.v},x);estado.a=r.actividad;dibujar();empezarPoll();}catch(e){estado.busy=false;MK.aviso(e.message);}}
-  function volver(){clearInterval(estado.poll);estado.poll=0;var main=$('#main');if(main){transicion(function(){main.innerHTML=estado.html;});setTimeout(function(){window.scrollTo({top:estado.scroll,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},80);}estado.a=null;estado.busy=false;}
+  function snapshot(){estado.html=$('#main')?.innerHTML||'';estado.scroll=window.scrollY;estado.volver=MK.seccion||'cal';estado.foco=document.activeElement;}
+  async function abrir(id){var x=(A.B().actividades||[]).find(a=>a.id===+id);if(!x||estado.busy)return; snapshot();try{estado.busy=true;var r=await api('abrir',{id:x.id,version:x.v},x);estado.a=r.actividad;dibujar();empezarPoll();}catch(e){estado.busy=false;MK.aviso(e.message);}}
+  function volver(){
+    clearInterval(estado.poll);estado.poll=0;
+    const ventana=$('.ag2-chat-velo');
+    if(ventana){
+      window.EcovsaAgendaVista?.sonido('cerrar');
+      ventana.remove();
+      document.body.classList.remove('ag2-chat-abierto');
+      estado.foco?.focus({preventScroll:true});
+    }else{
+      var main=$('#main');if(main){transicion(function(){main.innerHTML=estado.html;});setTimeout(function(){window.scrollTo({top:estado.scroll,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});},80);}
+    }
+    estado.a=null;estado.busy=false;
+  }
   function animarMensajes(){var m=$('.agc-messages');if(m)m.scrollTop=m.scrollHeight;}
   function logros(a){var me=A.YO(),crea=a.de===me,recibe=a.para===me&&a.turno===me,btn=[];
     if(a.publica&&!a.para)btn.push('<button class="agc-primary" onclick="AG119C.actuar(\'tomar\')">Tomar actividad <span>→</span></button>');
@@ -35,12 +47,42 @@
     var view='<section class="agc-chat agc-in"><header class="agc-head"><button class="agc-back" onclick="AG119C.volver()" aria-label="Volver a Agenda">←</button><div class="agc-head-mark">✳</div><div class="agc-head-title"><small>CONVERSACIÓN DE ACTIVIDAD</small><h1>'+h(a.t)+'</h1><span>'+h(d.n)+(a.para?' <i>→</i> '+h(p.n):' · Abierta al equipo')+'</span></div><div class="agc-head-state"><b class="agc-dot '+(a.e==='en_curso'?'live':a.e==='hecha'||a.e==='cerrada'?'done':'')+'"></b>'+h(status)+'</div><button class="agc-refresh" onclick="AG119C.refrescar()">↻ <span>Actualizar</span></button></header>'+
     '<div class="agc-layout"><main class="agc-convo"><div class="agc-context"><span class="agc-type">'+h((a.tipo||'tarea').toUpperCase())+'</span><span class="agc-prio '+h(a.prio||'normal')+'">'+h(a.prio||'normal')+'</span><span>◷ '+(a.f?h(a.f)+(a.h?' · '+h(a.h):''):'Fecha flexible')+'</span>'+(a.ref?'<span>⌁ '+h(a.ref)+'</span>':'')+'</div>'+(a.d?'<p class="agc-detail">'+h(a.d)+'</p>':'')+propuesta+'<div class="agc-thread-label"><span>HISTORIAL</span><i></i><small>'+((a.cm||[]).length)+' eventos</small></div><div class="agc-messages">'+mensajes(a)+'</div><form class="agc-compose" onsubmit="return AG119C.comentar(event)"><textarea id="agc-text" rows="2" placeholder="Escribe un mensaje para dar seguimiento…" '+(a.cerrada?'disabled':'')+'></textarea><div><label class="agc-attach">＋ Adjuntar evidencia<input id="agc-file" type="file" accept="application/pdf,image/jpeg,image/png" onchange="AG119C.subir(this)"></label><span class="agc-compose-hint">Solo el creador y la persona responsable</span><button type="submit" '+(a.cerrada?'disabled':'')+'>Enviar <b>↑</b></button></div></form></main>'+
     '<aside class="agc-side"><div class="agc-side-card"><small>RESPONSABILIDAD</small><div class="agc-person">'+avatarHtml(a.de)+'<span><b>'+h(d.n)+'</b><small>Creó la actividad</small></span></div><div class="agc-connector"></div><div class="agc-person">'+(a.para?avatarHtml(a.para):'<div class="agc-avatar open">✧</div>')+'<span><b>'+h(a.para?p.n:'Disponible para tomar')+'</b><small>'+(a.turno===a.de&&a.e==='devuelta'?'Siguiente paso · creador':a.para?'Responsable actual':'Sin responsable')+'</small></span></div></div>'+logros(a)+'<div class="agc-side-card agc-evidence"><small>EVIDENCIA Y ARCHIVOS</small>'+((a.adjuntos||[]).length?a.adjuntos.map(archivoHtml).join(''):'<p>Los archivos que compartan aquí quedarán en el hilo de esta actividad.</p>')+'</div><div class="agc-private">♙ <span>Conversación privada entre participantes. Gerencia puede consultarla en Equipo.</span></div></aside></div><footer class="agc-foot"><span>ECOVSA · AGENDA DEL EQUIPO</span><span>Actualización automática cada 15 s</span></footer></section>';
-    transicion(function(){var m=$('#main');if(m)m.innerHTML=view;});animarMensajes();estado.busy=false;
+    if(window.EcovsaAgendaVista){
+      let ventana=$('.ag2-chat-velo');
+      const nuevaVentana=!ventana;
+      if(nuevaVentana){
+        ventana=document.createElement('div');
+        ventana.className='ag2-chat-velo';
+        ventana.setAttribute('role','dialog');
+        ventana.setAttribute('aria-modal','true');
+        ventana.addEventListener('click',e=>{if(e.target===ventana)volver();});
+        document.body.append(ventana);
+        document.body.classList.add('ag2-chat-abierto');
+      }
+      ventana.setAttribute('aria-label',a.t);
+      ventana.innerHTML=view;
+      const cerrar=$('.agc-back',ventana);
+      cerrar.textContent='×';cerrar.setAttribute('aria-label','Cerrar actividad');
+      if(a.de!==A.YO()&&a.para!==A.YO())$('.agc-compose',ventana)?.remove();
+      if(nuevaVentana)cerrar.focus({preventScroll:true});
+    }else transicion(function(){var m=$('#main');if(m)m.innerHTML=view;});
+    animarMensajes();estado.busy=false;
   }
   function avatarHtml(id){var p=persona(id),name=(p.n||'E').split(' ');return '<div class="agc-avatar a-'+h(p.a)+'">'+h((name[0][0]||'E')+(name[1]?.[0]||''))+'</div>';}
-  async function actuar(accion,extra){if(estado.busy||!estado.a)return;estado.busy=true;var prev=estado.a;try{var r=await api(accion,Object.assign({},extra||{}),prev);estado.a=r.actividad||Object.assign({},prev,{v:r.version});await MK.recargar();if(r.actividad)estado.a=r.actividad;dibujar();MK.aviso('Actividad actualizada.');}catch(e){console.error('[ag119c]',e);estado.busy=false;MK.aviso(e.message);}}
-  async function comentar(ev){ev.preventDefault();var el=$('#agc-text'),txt=el.value.trim();if(!txt)return false;var old=txt;try{await actuar('comentar',{texto:old});}catch(_){}return false;}
-  async function refrescar(){if(!estado.a||estado.busy)return;try{var r=await api('abrir',{id:estado.a.id,version:estado.a.v},estado.a);if(r.actividad.v!==estado.a.v){var draft=$('#agc-text')?.value||'';estado.a=r.actividad;dibujar();var t=$('#agc-text');if(t){t.value=draft;t.focus({preventScroll:true});}}}catch(e){MK.aviso(e.message);}}
+  async function actuar(accion,extra){
+    if(estado.busy||!estado.a)return;
+    estado.busy=true;
+    const previa=estado.a;
+    try{
+      const r=await api(accion,Object.assign({},extra||{}),previa);
+      await MK.recargar();
+      if(estado.a!==previa)return;
+      estado.a=r.actividad||Object.assign({},previa,{v:r.version});
+      dibujar();MK.aviso('Actividad actualizada.');
+    }catch(e){if(estado.a===previa){estado.busy=false;MK.aviso(e.message);}}
+  }
+  async function comentar(ev){ev.preventDefault();var el=$('#agc-text'),txt=el.value.trim();if(!txt)return false;window.EcovsaAgendaVista?.sonido('mensaje');await actuar('comentar',{texto:txt});return false;}
+  async function refrescar(){if(!estado.a||estado.busy)return;const abierta=estado.a;try{var r=await api('abrir',{id:abierta.id,version:abierta.v},abierta);if(estado.a===abierta&&r.actividad.v!==abierta.v){var draft=$('#agc-text')?.value||'';estado.a=r.actividad;dibujar();var t=$('#agc-text');if(t){t.value=draft;t.focus({preventScroll:true});}}}catch(e){if(estado.a===abierta)MK.aviso(e.message);}}
   function empezarPoll(){clearInterval(estado.poll);estado.poll=setInterval(refrescar,15000);}
   function formulario(tipo){var a=estado.a, title='',fields='',action='',button='Guardar';if(!a)return;
     if(tipo==='devolver'){title='Devolver al creador';fields='<p>Explica qué ocurrió y qué debe hacer el creador antes de volver a delegarla.</p><label>Motivo obligatorio<textarea id="agc-reason" rows="4" required placeholder="Describe el avance o lo que falta…"></textarea></label>';action='devolver';button='Devolver actividad';}
@@ -58,15 +100,67 @@
     if(action==='responderFecha'){x.respuesta=$('#agc-answer').value;if(x.respuesta==='otra'){x.fecha=$('#agc-date').value;x.hora=$('#agc-time').value;if(!x.fecha){MK.aviso('Elige la fecha alternativa.');return;}}}
     MK.cerrarHoja();await actuar(action,x);
   }
-  function nuevo(){var ps=personas(),html='<div class="agc-modal"><div class="agc-modal-mark">✧</div><h2>Nueva actividad</h2><p>Inicia una coordinación, reunión, visita técnica o entrega.</p><label>Asunto<input id="agc-new-title" maxlength="200" placeholder="Ej. Visita técnica a cliente"></label><label>Detalle<textarea id="agc-new-detail" rows="3" placeholder="¿Qué se necesita coordinar?"></textarea></label><label>Tipo<select id="agc-new-type"><option value="tarea">Actividad</option><option value="reunion">Reunión</option><option value="visita">Visita técnica</option><option value="documento">Entrega de documentos</option><option value="llamada">Llamada</option></select></label><label>Responsable<select id="agc-new-person"><option value="">Elige persona…</option>'+Object.keys(ps).filter(id=>ps[id].activa&&id!==A.YO()).map(id=>'<option value="'+h(id)+'">'+h(ps[id].n)+' · '+h(ps[id].cargo)+'</option>').join('')+'</select></label><label class="agc-check"><input id="agc-new-public" type="checkbox" onchange="AG119C.publicToggle(this.checked)"><span>Publicar al equipo para que alguien la tome</span></label><div class="agc-new-dates"><label>Fecha sugerida (opcional)<input id="agc-new-date" type="date"></label><label>Hora<input id="agc-new-time" type="time"></label></div><label>Referencia (opcional)<input id="agc-new-ref" maxlength="200" placeholder="Cliente o número de referencia"></label><div class="agc-modal-actions"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn prim" onclick="AG119C.crear()">Crear actividad →</button></div></div>';MK.hoja(html,{ancho:580});}
-  function publicToggle(on){var p=$('#agc-new-person');if(p)p.disabled=on;}
-  async function crear(){var title=$('#agc-new-title').value.trim(),pub=$('#agc-new-public').checked,para=$('#agc-new-person').value;if(!title||(!pub&&!para)){MK.aviso('Escribe el asunto y elige un responsable o publica al equipo.');return;}var datos={t:title,d:$('#agc-new-detail').value,para:pub?'':para,publica:pub,f:$('#agc-new-date').value,h:$('#agc-new-time').value,ref:$('#agc-new-ref').value,prio:'normal',tipo:$('#agc-new-type').value};try{var r=await api('crear',{datos,intento:crypto.randomUUID()});MK.cerrarHoja();await MK.recargar();await abrir(r.id);MK.aviso('Actividad creada.');}catch(e){MK.aviso(e.message);}}
+  function nuevo(pre={}){
+    const ps=personas();
+    const responsables=Object.keys(ps).filter(id=>ps[id].activa&&id!==A.YO()).map(id=>'<option value="'+h(id)+'">'+h(ps[id].n)+'</option>').join('');
+    const html='<form class="agc-modal ag2-creacion" id="agc-new-form"><div class="ag2-form-titulo"><h2>Nueva actividad</h2></div>'+
+      '<label>Título de la actividad<input id="agc-new-title" maxlength="200" required></label>'+
+      '<div class="agc-new-dates"><label>Tipo<select id="agc-new-type"><option value="tarea">Actividad</option><option value="llamada">Llamada</option><option value="visita">Visita</option><option value="reunion">Reunión</option><option value="documento">Entrega de documentos</option></select></label><label>Prioridad<select id="agc-new-prio"><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label></div>'+
+      '<label>Detalle<textarea id="agc-new-detail" rows="2" maxlength="5000"></textarea></label><label>Referencia<input id="agc-new-ref" maxlength="200" placeholder="Cliente, lugar o referencia"></label>'+
+      '<fieldset class="ag2-opciones"><legend>Responsabilidad</legend><label><input type="radio" name="ag2-modo" value="self"> Asignarme</label><label><input type="radio" name="ag2-modo" value="persona" checked> Elegir persona</label><label><input type="radio" name="ag2-modo" value="publica"> Disponible al equipo</label></fieldset>'+
+      '<label id="ag2-persona">Responsable<select id="agc-new-person"><option value="">Elige persona…</option>'+responsables+'</select></label>'+
+      '<fieldset class="ag2-opciones"><legend>Programación</legend><label><input type="radio" name="ag2-fecha" value="fecha" '+(pre.f?'checked':'')+'> Con fecha</label><label><input type="radio" name="ag2-fecha" value="sin" '+(pre.f?'':'checked')+'> Sin fecha</label></fieldset>'+
+      '<div class="agc-new-dates" id="ag2-fechas"><label>Fecha<input id="agc-new-date" type="date" value="'+h(pre.f||'')+'"></label><label>Hora<input id="agc-new-time" type="time"></label></div>'+
+      '<div class="agc-modal-actions"><button type="button" class="btn" id="ag2-cancelar">Cancelar</button><button class="btn prim" id="ag2-guardar" type="submit">Crear actividad</button></div></form>';
+    MK.hoja(html,{ancho:690});
+    const form=$('#agc-new-form');
+    estado.intento=null;
+    if(pre.para){const modo=pre.para===A.YO()?'self':'persona';$('[name=ag2-modo][value='+modo+']',form).checked=true;$('#agc-new-person',form).value=pre.para;}
+    sincronizarCampos(form);
+    form.addEventListener('change',()=>sincronizarCampos(form));
+    form.addEventListener('submit',e=>{e.preventDefault();crear();});
+    $('#ag2-cancelar',form).addEventListener('click',()=>MK.cerrarHoja());
+  }
+  function sincronizarCampos(form){
+    const personal=$('[name=ag2-modo]:checked',form).value==='persona';
+    const conFecha=$('[name=ag2-fecha]:checked',form).value==='fecha';
+    $('#ag2-persona',form).hidden=!personal;
+    $('#agc-new-person',form).required=personal;
+    $('#ag2-fechas',form).hidden=!conFecha;
+    $('#agc-new-date',form).required=conFecha;
+  }
+  async function crear(){
+    const form=$('#agc-new-form');
+    if(!form||!form.reportValidity())return;
+    const guardar=$('#ag2-guardar',form);
+    if(guardar.disabled)return;
+    const campo=id=>$(id,form).value.trim();
+    const modo=$('[name=ag2-modo]:checked',form).value;
+    const fecha=$('[name=ag2-fecha]:checked',form).value==='fecha';
+    const datos={t:campo('#agc-new-title'),d:campo('#agc-new-detail'),para:modo==='publica'?'':modo==='self'?A.YO():campo('#agc-new-person'),publica:modo==='publica',f:fecha?campo('#agc-new-date'):'',h:fecha?campo('#agc-new-time'):'',ref:campo('#agc-new-ref'),prio:campo('#agc-new-prio'),tipo:campo('#agc-new-type')};
+    if(!datos.t){MK.aviso('Escribe el título de la actividad.');return;}
+    const firma=JSON.stringify(datos);
+    if(estado.intento?.firma!==firma)estado.intento={firma,id:crypto.randomUUID()};
+    guardar.disabled=true;
+    try{
+      const r=await api('crear',{datos,intento:estado.intento.id});
+      MK.cerrarHoja();
+      await MK.recargar();
+      await abrir(r.id);
+      MK.aviso('Actividad creada.');
+    }catch(e){MK.aviso(e.message);}finally{guardar.disabled=false;}
+  }
   async function subir(inp){var file=inp.files?.[0],a=estado.a;if(!file)return;if(file.size>10*1024*1024){MK.aviso('El archivo supera 10 MB.');inp.value='';return;}var intent=crypto.randomUUID();try{var r=await api('adjuntoPreparar',{archivo:{nombre:file.name,mime:file.type,tamano:file.size},intento:intent},a);var up=await fetch(r.subida,{method:'PUT',headers:{'x-upsert':'true','content-type':file.type},body:file});if(!up.ok)throw Error('No se pudo subir el archivo al espacio privado.');var f=await api('adjuntoListo',{adjunto:r.adjunto},Object.assign({},a,{v:r.version}));estado.a=f.actividad||estado.a;dibujar();MK.aviso('Evidencia adjuntada.');}catch(e){MK.aviso(e.message);}finally{inp.value='';}}
   async function evidencia(id){try{var r=await api('evidenciaVer',{adjunto:id},estado.a);window.open(r.url,'_blank','noopener,noreferrer');}catch(e){MK.aviso(e.message);}}
   function cambiarAbrir(id){return abrir(id);}
   var anteriorAbierta=A.abierta;A.abierta=function(x){return x.e!=='cerrada'&&anteriorAbierta(x);};window.abierta=A.abierta;A.abrir=abrir;A.nuevo=nuevo;A.abrirLado=abrir;
-  window.abrir=abrir;window.nuevo=nuevo;window.AG119C={abrir:abrir,volver:volver,actuar:actuar,comentar:comentar,refrescar:refrescar,formulario:formulario,enviarFormulario:enviarFormulario,campoAlterna:campoAlterna,crear:crear,publicToggle:publicToggle,subir:subir,evidencia:evidencia};
-  var revisarVista=function(){if(!estado.a&&MK.seccion==='cal'&&!$('.agc-public')&&$('#main')&&!$('#main').innerText.includes('La sesión cambió'))publicadas();};
+  window.abrir=abrir;window.nuevo=nuevo;window.AG119C={abrir:abrir,volver:volver,actuar:actuar,comentar:comentar,refrescar:refrescar,formulario:formulario,enviarFormulario:enviarFormulario,campoAlterna:campoAlterna,crear:crear,subir:subir,evidencia:evidencia};
+  var revisarVista=function(){if(!window.EcovsaAgendaVista&&!estado.a&&MK.seccion==='cal'&&!$('.agc-public')&&$('#main')&&!$('#main').innerText.includes('La sesión cambió'))publicadas();};
   new MutationObserver(function(){setTimeout(revisarVista,0);}).observe($('#main'),{childList:true,subtree:true});setTimeout(revisarVista,300);
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&estado.a){e.preventDefault();volver();}});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&estado.a){
+      e.preventDefault();e.stopImmediatePropagation();
+      if($('#hoja.si'))MK.cerrarHoja();else volver();
+    }
+  },true);
 })();

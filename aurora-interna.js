@@ -409,6 +409,7 @@
   }
 
   function activo(a) {
+    if (document.body.classList.contains('ag2-anfitrion-activo') || document.body.classList.contains('ag2-bandeja-activa')) return a.hasAttribute('data-ag2-agenda');
     return a.classList.contains('on') || a.getAttribute('aria-current') === 'page';
   }
 
@@ -927,12 +928,17 @@
   if(!window.EcovsaAurora || document.getElementById('ag119b-script'))return;
   const estilo = document.createElement('link');
   estilo.rel = 'stylesheet';
-  estilo.href = 'tema.css?v=buzon-lectura-1';
+  estilo.href = 'tema.css?v=agenda-pantallas-1';
   document.head.prepend(estilo);
   const script = document.createElement('script');
   script.id = 'ag119b-script';
-  script.src = 'agenda-barra3119b.js?v=buzon-lectura-1';
+  script.src = 'agenda-barra3119b.js?v=agenda-pantallas-1';
   script.defer = true;
   document.head.appendChild(script);
+  if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
+    const pantallas = document.createElement('script');
+    pantallas.src = 'agenda-pantallas.js?v=1';
+    document.head.appendChild(pantallas);
+  }
 })();
 

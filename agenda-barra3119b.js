@@ -173,6 +173,7 @@
     if (sesion() !== llave || !habilitada()) { limpiar(); return; }
     cerrar(false);
     ocultarAviso();
+    if (window.EcovsaAgendaPantallas?.abrir(destino)) return;
     if (window.AG119 && window.MK && location.pathname.endsWith('/Agenda.html')) {
       try {
         const id = /^#(?:me|yo)-(-?\d+)$/.exec(destino)?.[1];
@@ -200,7 +201,7 @@
     if (item.bandeja) {
       cerrar(false);
       ocultarAviso();
-      window.bq38Ir_(item.bandeja, item.categoria);
+      if (!window.EcovsaAgendaPantallas?.mostrarBandeja(item.bandeja, item.categoria)) window.bq38Ir_(item.bandeja, item.categoria);
       marcarDetalleLogistica();
       return;
     }
