@@ -169,15 +169,30 @@
     return el;
   }
 
+  /* 3.121d · cambio de tema: el tema nuevo se abre como un círculo desde donde se tocó (transición de vista en el mismo documento) */
+  const clicTema = { x: 0, y: 0, t: -1e9 };
+  document.addEventListener('click', e => { clicTema.x = e.clientX; clicTema.y = e.clientY; clicTema.t = performance.now(); }, true);
   function cambiarTema(valor, persistir) {
     if (!esTema(valor)) return;
-    html.dataset.pgPiel = valor;
-    const tablero = document.getElementById('tablero');
-    if (tablero) tablero.dataset.piel = valor;
-    if (persistir) memoria.set(clavePiel, valor);
-    for (const b of document.querySelectorAll('#tm-menu-us [data-piel]')) {
-      b.setAttribute('aria-pressed', String(b.dataset.piel === valor));
-    }
+    const aplicar = () => {
+      html.dataset.pgPiel = valor;
+      const tablero = document.getElementById('tablero');
+      if (tablero) tablero.dataset.piel = valor;
+      if (persistir) memoria.set(clavePiel, valor);
+      for (const b of document.querySelectorAll('#tm-menu-us [data-piel]')) {
+        b.setAttribute('aria-pressed', String(b.dataset.piel === valor));
+      }
+    };
+    if (persistir && html.dataset.pgPiel && html.dataset.pgPiel !== valor && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && performance.now() - clicTema.t < 800) {
+      const { x, y } = clicTema, r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      html.classList.add('pg-tema-vt');
+      try {
+        const vt = document.startViewTransition(aplicar);
+        vt.ready.then(() => html.animate({ clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + r + 'px at ' + x + 'px ' + y + 'px)'] },
+          { duration: 520, easing: 'cubic-bezier(.6,0,.3,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
+        vt.finished.finally(() => html.classList.remove('pg-tema-vt'));
+      } catch { html.classList.remove('pg-tema-vt'); aplicar(); }
+    } else aplicar();
   }
 
   html.dataset.pgVista = vista;
@@ -892,7 +907,7 @@
     }
     clearTimeout(tiempoRed);
     banner.dataset.enLinea = String(conectado);
-    banner.textContent = conectado ? 'Conexión restablecida' : 'Sin conexión a internet';
+    banner.textContent = conectado ? 'Conexión recuperada' : 'Sin conexión · reintentando…';   /* 3.121d: franja ámbar con punto que late */
     if (conectado) tiempoRed = setTimeout(() => banner.remove(), 2400);
   }
 
