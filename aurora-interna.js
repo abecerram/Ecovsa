@@ -841,6 +841,9 @@
     aviso.classList.add('pg-aviso', 'pg-visible');
     aviso.dataset.tipo = tipo;
     aviso.textContent = texto;
+    /* 3.121c · el aviso lleva un reloj fino que se vacía y el ícono de su tipo; se reinicia con cada aviso nuevo */
+    aviso.style.setProperty('--pg-dur', duracion + 'ms');
+    aviso.classList.remove('pg-visible'); void aviso.offsetWidth; aviso.classList.add('pg-visible');
     clearTimeout(tiempoAviso);
     tiempoAviso = setTimeout(() => aviso.classList.remove('pg-visible'), duracion);
     return true;
@@ -925,6 +928,7 @@
     if (!timers) return;
     clearTimeout(timers.abrir);
     clearTimeout(timers.limite);
+    btn.classList.remove('pg-btn-ocupado'); btn.removeAttribute('aria-busy'); btn.style.minWidth = '';
     operaciones.delete(btn);
     if (!operaciones.size) quitarEspera();
   }
@@ -933,11 +937,12 @@
     if (!lab.activo() || !btn || !btn.closest('#hoja, #mk-lado')) return;
     if (!si) { finalizar(btn); return; }
     if (operaciones.has(btn)) return;
+    /* 3.121c · guardar: el botón conserva su ancho y muestra un aro que gira; ya no sale un diálogo que tapa la pantalla */
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.classList.add('pg-btn-ocupado');
+    btn.setAttribute('aria-busy', 'true');
     operaciones.set(btn, {
-      abrir: setTimeout(() => {
-        if (btn.isConnected && btn.disabled) mostrarEspera(texto || 'Guardando…');
-        else finalizar(btn);
-      }, 300),
+      abrir: 0,
       limite: setTimeout(() => finalizar(btn), 30_000)
     });
   };
