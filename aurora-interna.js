@@ -24,7 +24,7 @@
   }
   const rutas = [
     ['lobby', 'Mi día', 'index.html'], ['agenda', 'Agenda del equipo', 'Agenda.html'], ['inicio', 'Dirección', 'Inicio.html'],
-    ['campo', 'Logística', 'Index.html'], ['planta', 'Planta', 'Planta.html'],
+    ['campo', 'Logística', 'Logistica.html'], ['planta', 'Planta', 'Planta.html'],
     ['alta', 'Mercadeo', 'Mercadeo.html'], ['cobros', 'Cobros', 'Cobros.html'],
     ['finanzas', 'Finanzas', 'Finanzas.html'], ['administracion', 'Administración', 'Administracion.html'],
     ['fumigacion', 'Fumigación', 'Fumigacion.html'], ['solicitud', 'Solicitud de pago', 'SolicitudPago.html'],
@@ -174,7 +174,7 @@
   cambiarTema(temaInicial === 'clara' ? 'clara' : 'noche', !!temaInicial);
   window.addEventListener('storage', e => { if (e.key === clavePiel) cambiarTema(e.newValue, false); });
 
-  const paginas = new Set(["index.html","Index.html","Agenda.html","Inicio.html","Planta.html","Mercadeo.html","Cobros.html","Configuracion.html","Calidad.html","Seguridad.html","Fumigacion.html","MerAgenda.html","MerAjustes.html","MerCliente.html","MerClientes.html","MerCompras.html","MerCuenta.html","MerDocumentos.html","MerEncuestas.html","MerEntregables.html","MerMinsa.html","MerOportunidad.html","MerOportunidades.html","MerReportes.html","MerTarifario.html","Administracion.html","Alta.html","SolicitudPago.html","Certificado.html","Panel.html","RCartera.html","RZona.html"]);
+  const paginas = new Set(["index.html","Logistica.html","Agenda.html","Inicio.html","Planta.html","Mercadeo.html","Cobros.html","Configuracion.html","Calidad.html","Seguridad.html","Fumigacion.html","MerAgenda.html","MerAjustes.html","MerCliente.html","MerClientes.html","MerCompras.html","MerCuenta.html","MerDocumentos.html","MerEncuestas.html","MerEntregables.html","MerMinsa.html","MerOportunidad.html","MerOportunidades.html","MerReportes.html","MerTarifario.html","Administracion.html","Alta.html","SolicitudPago.html","Certificado.html","Panel.html","RCartera.html","RZona.html"]);
   function resolver(href) {
     try {
       const url = new URL(href, location.href);
@@ -188,6 +188,10 @@
       }
       if (new URL('.', url).href !== new URL('.', location.href).href) return null;
       const nombre = url.pathname.split('/').at(-1);
+      if (nombre === 'Index.html') {
+        url.pathname = new URL('Logistica.html', url).pathname;
+        return url;
+      }
       if (nombre === 'Finanzas.html') {
         const finanzas = new URL('Inicio.html', location.href);
         finanzas.hash = url.hash || 'fut';

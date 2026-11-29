@@ -533,7 +533,7 @@ function doGet(e) {
        tiempo devolviendo al panel, por si alguien la tiene guardada. */
     rzona:        { archivo: 'Inicio',             titulo: 'ECOVSA · Panel de Dirección' }
   };
-  paginas.campo  = { archivo: 'Index',  titulo: 'Rutas ECOVSA' };
+  paginas.campo  = { archivo: 'Logistica',  titulo: 'Rutas ECOVSA' };
   paginas.app    = { archivo: 'Lobby',  titulo: 'ECOVSA' };
   const p = paginas[pagina] || { archivo: 'Lobby', titulo: 'ECOVSA' };
   return HtmlService.createTemplateFromFile(p.archivo)

@@ -504,8 +504,7 @@
      servidor rechaza un guardado por mantenimiento, el guardado queda en
      la cola y se envía solo cuando el módulo vuelve. */
   var mant = (function () {
-    /* Ojo: «Index.html» (Logística) e «index.html» (el lobby) son archivos distintos: se comparan tal cual */
-    var PAG_MOD = { 'Index.html': 'campo', 'Mercadeo.html': 'alta', 'Alta.html': 'alta', 'Planta.html': 'planta', 'Cobros.html': 'cobros',
+    var PAG_MOD = { 'Logistica.html': 'campo', 'Mercadeo.html': 'alta', 'Alta.html': 'alta', 'Planta.html': 'planta', 'Cobros.html': 'cobros',
                     'Inicio.html': 'inicio', 'Panel.html': 'inicio', 'RZona.html': 'inicio', 'RPlanta.html': 'inicio', 'RCartera.html': 'inicio',
                     'Administracion.html': 'admin', 'SolicitudPago.html': 'solicitud', 'Calidad.html': 'calidad' };
     function modulo() {
