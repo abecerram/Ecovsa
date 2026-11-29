@@ -279,13 +279,13 @@
       '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn ' + (op.peligro ? 'bad' : 'pri') + '" id="mk-si">' + MK.esc(op.boton || 'Sí, continuar') + '</button></div>');
     document.getElementById('mk-si').onclick = function () { MK.cerrarHoja(); alAceptar(); };
   };
-  /* api 3.121a · tres niveles de espera: menos de 0,3 s no se ve nada · de 0,3 a 1 s un esqueleto que respira · pasado 1 s, el emblema con el mensaje.
-     (los tiempos los lleva el CSS: .mk-esp y .mk-esp-msg). Con «reducir movimiento» no hay brillo que corra. */
+  /* api 3.121a · espera: la línea de arriba y la pantalla en blanco; pasado 1 s, el emblema con el mensaje (el tiempo lo lleva el CSS: .mk-esp-msg).
+     Cuando llegan los datos entra la Cascada (cascadaAlEntrar). */
   MK.cargando = function (el, t) {
     if (typeof el === 'string') el = document.getElementById(el);
     if (!el) return;
     var lg = ''; try { lg = window.ECOCARGA && ECOCARGA.logo ? ECOCARGA.logo(24, { gira: true }) : ''; } catch (e) { lg = ''; }
-    el.innerHTML = '<div class="cargando mk-esp" data-eco="1" role="status" aria-live="polite"><div class="mk-sk" aria-hidden="true"><i></i><i></i><i></i></div>' +
+    el.innerHTML = '<div class="cargando mk-esp" data-eco="1" role="status" aria-live="polite">' +
       '<div class="mk-esp-msg">' + lg + '<span>' + MK.esc(t || 'Cargando…') + '</span></div></div>';
   };
   /* api 3.121a · al pasar el puntero (o enfocar) un enlace del módulo se adelanta la descarga de esa pantalla */
@@ -909,7 +909,7 @@
     if (!MK.pin) { location.href = 'index.html'; return; }
     pintarBarra(pagina);
     var main = document.getElementById('main');
-    /* api 3.121a · el «Cargando…» escrito en la página se cambia por las tres esperas (nada · esqueleto · emblema con mensaje) */
+    /* api 3.121a · el «Cargando…» escrito en la página se cambia por la espera nueva (en blanco · emblema con mensaje pasado 1 s) */
     if (main && main.children.length === 1 && main.firstElementChild.classList.contains('cargando') && !main.firstElementChild.classList.contains('mk-esp')) MK.cargando(main, main.firstElementChild.textContent.replace(/^\s*$/, '') || 'Cargando…');
     /* api 3.74 · la base (quién es, ajustes y números del menú) sale de la copia: la pantalla pide sus datos de una vez,
        sin esperar esta vuelta. Si al llegar la base es de otra persona o de otro día, la pantalla se vuelve a abrir. */
