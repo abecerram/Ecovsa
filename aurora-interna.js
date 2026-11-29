@@ -928,6 +928,36 @@
     });
     return sesionPend;
   };
+  /* 3.121e · jalar para actualizar (celular, sin la APK): el emblema baja, gira y dice «Actualizado ahora».
+     Usa el botón «Actualizar» de la propia pantalla si lo hay; si no, recarga. */
+  (() => {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    let y0 = null, jala = 0, ind = null;
+    const libre = e => scrollY <= 0 && innerWidth <= 700 && !e.target.closest?.('#mk-lado.si, .hoja.si, dialog[open], .pg-sesion-velo, input, textarea, select') && !document.querySelector('#ent.bq');
+    const quitar = () => { ind?.remove(); ind = null; jala = 0; y0 = null; };
+    document.addEventListener('touchstart', e => { y0 = e.touches.length === 1 && libre(e) ? e.touches[0].clientY : null; }, { passive: true });
+    document.addEventListener('touchmove', e => {
+      if (y0 == null) return;
+      const d = e.touches[0].clientY - y0;
+      if (scrollY > 0 || d <= 0) { if (ind) quitar(); y0 = null; return; }
+      jala = Math.min(110, d * .5);
+      if (!ind) { ind = nodo('div', 'pg-jalar'); ind.setAttribute('aria-hidden', 'true'); ind.innerHTML = window.ECOCARGA?.logo ? ECOCARGA.logo(34, {}) : '↻'; document.body.append(ind); }
+      ind.style.transform = 'translate(-50%,' + (jala - 44) + 'px) rotate(' + Math.round(jala * 4) + 'deg)';
+      ind.style.opacity = String(Math.min(1, jala / 56));
+    }, { passive: true });
+    document.addEventListener('touchend', () => {
+      if (!ind) { y0 = null; return; }
+      if (jala < 64) { quitar(); return; }
+      const el = ind; ind = null; y0 = null;
+      el.style.transform = 'translate(-50%,24px)'; el.style.opacity = '1'; el.classList.add('pg-jalar-gira');
+      const boton = [...document.querySelectorAll('button')].find(b => /^\s*Actualizar\s*$/i.test(b.textContent) && b.offsetParent);
+      if (boton) {
+        boton.click();
+        setTimeout(() => { el.classList.remove('pg-jalar-gira'); el.classList.add('pg-jalar-ok'); el.textContent = 'Actualizado ahora'; setTimeout(() => el.remove(), 1300); }, 900);
+      } else { setTimeout(() => location.reload(), 350); }
+    }, { passive: true });
+  })();
+
   lab.avisar = avisar;
   lab.confirmar = confirmar;
 
