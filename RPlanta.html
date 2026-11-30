@@ -73,11 +73,9 @@ tr.tot td{background:#EEF2F7;font-weight:800;border-top:2px solid var(--azul-osc
 </style>
 <link rel="stylesheet" href="documento.css">
 <script src="documento.js"></script>
-<link rel="stylesheet" href="recepcion-periodo.css?v=1">
 <script src="recepcion-periodo.js?v=1"></script>
 </head>
 <body>
-<div id="recepcion-doc-filtro" class="recepcion-doc-filtro no-imprimir" hidden></div>
 
 <div id="aviso" class="aviso">Cargando el reporte…</div>
 
@@ -114,8 +112,13 @@ function arrancar(){
 }
 
 function abrirPeriodo(query){
-  if (query.modo === "recepcion") iniciarRecepcion(query);
-  else seguir(query.desde || "", query.hasta || "");
+  if (query.modo !== "recepcion") {
+    seguir(query.desde || "", query.hasta || "");
+    return;
+  }
+  var periodo = RecepcionPeriodo.desdeEnlace(query);
+  if (!periodo) { aviso('Abre el reporte desde <a href="Planta.html#rec">Recepción · actas</a> con un periodo válido.'); return; }
+  cargarRecepcion(periodo);
 }
 
 function seguir(d1,d2){
@@ -141,36 +144,19 @@ function seguir(d1,d2){
     .api_plantaReporte(pin, DESDE, HASTA);
 }
 
-var consultaRecepcion = 0;
-
-function iniciarRecepcion(query) {
-  var actual = RecepcionPeriodo.hoy(), periodo = RecepcionPeriodo.desdeEnlace(query);
-  var filtro = $("recepcion-doc-filtro");
-  filtro.hidden = false;
-  RecepcionPeriodo.montar(filtro, periodo || RecepcionPeriodo.resolver("anio", {}, actual), actual, function (elegido) {
-    try { history.replaceState(null, "", location.pathname + "?" + RecepcionPeriodo.parametros(elegido).toString()); } catch (e) {}
-    cargarRecepcion(elegido);
-  });
-  if (periodo) cargarRecepcion(periodo);
-  else aviso("Elige un periodo para generar el reporte de recepción.");
-}
-
 function cargarRecepcion(periodo) {
-  var turno = ++consultaRecepcion, pin = "";
+  var pin = "";
   try { pin = JSON.parse(localStorage.getItem("ecovsa_pin") || '""'); } catch (e) {}
   if (!pin) { aviso("Entra primero en Planta y vuelve a abrir el reporte."); return; }
   aviso("Cargando el reporte de recepción…");
   google.script.run
     .withSuccessHandler(function (r) {
-      if (turno !== consultaRecepcion) return;
       if (!r || !r.ok) { aviso(esc((r && r.error) || "No se pudo generar el reporte.")); return; }
       pintarRecepcion(r, periodo);
       $("aviso").style.display = "none";
       $("app").style.display = "block";
     })
-    .withFailureHandler(function () {
-      if (turno === consultaRecepcion) aviso("Sin conexión. Puedes aplicar el periodo de nuevo.");
-    })
+    .withFailureHandler(function () { aviso("Sin conexión. Recarga la página para volver a generar el reporte."); })
     .api_plantaActas(pin, periodo.desde, periodo.hasta);
 }
 
