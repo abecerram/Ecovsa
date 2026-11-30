@@ -102,6 +102,8 @@
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=5">
 <script src="aurora-interna.js?v=5" data-modulo="planta"></script>
+<link rel="stylesheet" href="recepcion-periodo.css?v=1">
+<script src="recepcion-periodo.js?v=1"></script>
 </head>
 <body>
 <script src="cargador.js" data-modulo="Planta"></script>
@@ -180,26 +182,37 @@ function vInicio() {
 }
 
 /* ═══════════ RECEPCIÓN ═══════════ */
+var PER_RECEPCION;
+function periodoRecepcion() {
+  if (!PER_RECEPCION) PER_RECEPCION = RecepcionPeriodo.resolver(PER, {}, MK.hoy);
+  return PER_RECEPCION;
+}
 function vRecepcion() {
-  var b = B(), A = ((b.actas || {}).actas || []).filter(function (a) { return enRango(a.fecha); });
+  var b = B(), periodo = periodoRecepcion(), periodoTexto = MK.esc(RecepcionPeriodo.etiqueta(periodo));
+  var A = ((b.actas || {}).actas || []).filter(function (a) { return a.fecha && a.fecha >= periodo.desde && a.fecha <= periodo.hasta; });
   var t = { kg: 0, bio: 0, punzo: 0, anat: 0, cb: 0, cp: 0, ca: 0, entregas: 0 };
   var gen = {};
   A.forEach(function (a) { t.kg += a.kgTotal; t.bio += a.kgBio; t.punzo += a.kgPunzo; t.anat += a.kgAnatomo; t.cb += a.cantBio; t.cp += a.cantPunzo; t.ca += a.cantAnatomo;
     (a.detalle || []).forEach(function (d) { var g = d.cliente || '—'; gen[g] = (gen[g] || 0) + (Number(d.kg) || 0); t.entregas += Number(d.visitas) || 0; }); });
   var G = Object.keys(gen).map(function (k) { return { e: k, v: gen[k] }; }).sort(function (x, y) { return y.v - x.v; });
-  var h = MK.cabeza('Recepción · actas', 'Lo que entra a la zona sucia en ' + nomPer() + '. Cada acta la genera Logística al entregar.', chipsPer() + '<button class="btn" onclick="reporteRecepcion()">' + MK.ic('imprimir', 16) + 'Reporte imprimible</button>');
+  var h = MK.cabeza('Recepción · actas', 'Actas por fecha de entrega en Planta · ' + periodoTexto, '<button class="btn" type="button" onclick="reporteRecepcion()">' + MK.ic('imprimir', 16) + 'Reporte imprimible</button>');
+  h += '<div id="recepcion-filtro"></div>';
   h += MK.kpis([{ e: 'Recibido', v: kg(t.kg, 2), s: A.length + ' actas · ' + t.entregas + ' entregas de generadores' }, { e: 'Bioinfeccioso', v: kg(t.bio, 2), s: MK.num(t.cb) + ' bultos' }, { e: 'Punzocortante', v: kg(t.punzo, 2), s: MK.num(t.cp) + ' bultos' }, { e: 'Anatomopatológico', v: kg(t.anat, 2), s: MK.num(t.ca) + ' bultos' }]);
-  if (b.sinActa.recolecciones) h += '<div class="aviso am" style="margin-bottom:14px"><b>Por llegar desde Logística: ' + kg(b.sinActa.kg) + ' en ' + b.sinActa.recolecciones + ' recolecciones sin acta</b> — la más vieja lleva ' + b.sinActa.dias + ' días. Es material recogido que todavía no aparece entregado a planta.</div>';
+  if (b.sinActa.recolecciones) h += '<div class="aviso am" style="margin-bottom:14px"><b>Pendiente de entrega · total general: ' + kg(b.sinActa.kg) + ' en ' + b.sinActa.recolecciones + ' recolecciones sin acta</b> — la más vieja lleva ' + b.sinActa.dias + ' días. Es material recogido que todavía no aparece entregado a planta.</div>';
   h += '<div class="g2m"><div class="pila">' + (A.length ? A.map(function (a) {
     return '<div class="card acta"><div class="top"><div><b>' + MK.esc(a.actaId) + '</b> <span class="meta">' + fdm(a.fecha) + ' · ' + MK.esc(a.hora) + '</span></div><span class="kg num">' + kg(a.kgTotal, 2) + '</span></div>' +
       '<div class="meta">Entregó ' + MK.esc(a.operador) + ' · ' + MK.esc(a.vehiculo) + ' · recibió ' + MK.esc(a.recibe || '—') + (a.desde ? ' · recolectado del ' + fdm(a.desde) + ' al ' + fdm(a.hasta) : '') + ' · ' + (a.detalle || []).length + ' generadores</div>' +
       '<div class="tipos"><span>Bio ' + kg(a.kgBio, 2) + ' · ' + a.cantBio + ' b.</span>' + (a.kgPunzo ? '<span>Punzo ' + kg(a.kgPunzo, 2) + ' · ' + a.cantPunzo + ' b.</span>' : '') + (a.kgAnatomo ? '<span>Anatomo ' + kg(a.kgAnatomo, 2) + '</span>' : '') + '<span>' + a.bultos + ' bultos</span></div>' +
       '<div class="fila" style="justify-content:space-between;margin-top:8px"><span class="chipx ok">Recibida en planta</span><a href="#" onclick="abrirDoc(\'?p=acta&id=' + encodeURIComponent(a.actaId) + '\');return false">Ver el acta</a></div></div>';
-  }).join('') : '<div class="card">' + MK.vacio('Ninguna acta en ' + nomPer() + '.') + '</div>') + '</div>' +
-    '<div class="card"><h3>Quién genera más</h3><div class="small muted" style="margin-bottom:6px">' + G.length + ' generadores en ' + nomPer() + '</div>' + MK.hbar(G.slice(0, 6).concat(G.length > 6 ? [{ e: 'Los otros ' + (G.length - 6), v: G.slice(6).reduce(function (s, x) { return s + x.v; }, 0), c: 'var(--pl2)' }] : []), { color: 'var(--pl)', fmt: function (v) { return kg(v, 1); } }) + '</div></div>';
+  }).join('') : '<div class="card">' + MK.vacio('No hay actas recibidas en este periodo.') + '</div>') + '</div>' +
+    '<div class="card"><h3>Quién genera más</h3><div class="small muted" style="margin-bottom:6px">' + G.length + ' generadores · ' + periodoTexto + '</div>' + MK.hbar(G.slice(0, 6).concat(G.length > 6 ? [{ e: 'Los otros ' + (G.length - 6), v: G.slice(6).reduce(function (s, x) { return s + x.v; }, 0), c: 'var(--pl2)' }] : []), { color: 'var(--pl)', fmt: function (v) { return kg(v, 1); } }) + '</div></div>';
   return h;
 }
-function reporteRecepcion() { var r = rango(); if (!r[0]) r[0] = '2020-01-01'; abrirDoc('?p=rplanta&desde=' + r[0] + '&hasta=' + r[1]); }
+function reporteRecepcion() {
+  var url = 'RPlanta.html?' + RecepcionPeriodo.parametros(periodoRecepcion()).toString();
+  if (window.VR && VR.pestana) VR.pestana(url);
+  else window.open(url, '_blank');
+}
 
 /* ═══════════ TRATAMIENTO ═══════════ */
 function vTratamiento() {
@@ -790,6 +803,13 @@ MK.iniciar({
     var V = { ini: vInicio, rec: vRecepcion, tra: vTratamiento, cua: vCuarentena, mto: vMantenimiento, con: vConsumibles, bio: vBio, rep: vReporte, req: vReq, pago: vReq };
     if (!MK.base) return;
     document.getElementById('main').innerHTML = (V[id] || vInicio)();
+    if (id === 'rec') {
+      RecepcionPeriodo.montar(document.getElementById('recepcion-filtro'), periodoRecepcion(), MK.hoy, function (periodo) {
+        PER_RECEPCION = periodo;
+        MK.repintar();
+        document.querySelector('#recepcion-filtro button').focus({ preventScroll: true });
+      });
+    }
   }
 });
 

@@ -73,8 +73,11 @@ tr.tot td{background:#EEF2F7;font-weight:800;border-top:2px solid var(--azul-osc
 </style>
 <link rel="stylesheet" href="documento.css">
 <script src="documento.js"></script>
+<link rel="stylesheet" href="recepcion-periodo.css?v=1">
+<script src="recepcion-periodo.js?v=1"></script>
 </head>
 <body>
+<div id="recepcion-doc-filtro" class="recepcion-doc-filtro no-imprimir" hidden></div>
 
 <div id="aviso" class="aviso">Cargando el reporte…</div>
 
@@ -106,15 +109,13 @@ function aviso(t){ $("app").style.display="none"; var a=$("aviso"); a.style.disp
 
 function arrancar(){
   if(window.google && google.script && google.script.url){
-    google.script.url.getLocation(function(loc){
-      var p=(loc&&loc.parameter)||{};
-      seguir(p.desde||"", p.hasta||"");
-    });
-  } else {
-    var q=location.search||"";
-    var m1=q.match(/[?&]desde=([^&]+)/), m2=q.match(/[?&]hasta=([^&]+)/);
-    seguir(m1?decodeURIComponent(m1[1]):"", m2?decodeURIComponent(m2[1]):"");
-  }
+    google.script.url.getLocation(function(loc){ abrirPeriodo((loc && loc.parameter) || {}); });
+  } else abrirPeriodo(Object.fromEntries(new URLSearchParams(location.search)));
+}
+
+function abrirPeriodo(query){
+  if (query.modo === "recepcion") iniciarRecepcion(query);
+  else seguir(query.desde || "", query.hasta || "");
 }
 
 function seguir(d1,d2){
@@ -138,6 +139,80 @@ function seguir(d1,d2){
     })
     .withFailureHandler(function(){ aviso("Sin conexión. El reporte necesita señal."); })
     .api_plantaReporte(pin, DESDE, HASTA);
+}
+
+var consultaRecepcion = 0;
+
+function iniciarRecepcion(query) {
+  var actual = RecepcionPeriodo.hoy(), periodo = RecepcionPeriodo.desdeEnlace(query);
+  var filtro = $("recepcion-doc-filtro");
+  filtro.hidden = false;
+  RecepcionPeriodo.montar(filtro, periodo || RecepcionPeriodo.resolver("anio", {}, actual), actual, function (elegido) {
+    try { history.replaceState(null, "", location.pathname + "?" + RecepcionPeriodo.parametros(elegido).toString()); } catch (e) {}
+    cargarRecepcion(elegido);
+  });
+  if (periodo) cargarRecepcion(periodo);
+  else aviso("Elige un periodo para generar el reporte de recepción.");
+}
+
+function cargarRecepcion(periodo) {
+  var turno = ++consultaRecepcion, pin = "";
+  try { pin = JSON.parse(localStorage.getItem("ecovsa_pin") || '""'); } catch (e) {}
+  if (!pin) { aviso("Entra primero en Planta y vuelve a abrir el reporte."); return; }
+  aviso("Cargando el reporte de recepción…");
+  google.script.run
+    .withSuccessHandler(function (r) {
+      if (turno !== consultaRecepcion) return;
+      if (!r || !r.ok) { aviso(esc((r && r.error) || "No se pudo generar el reporte.")); return; }
+      pintarRecepcion(r, periodo);
+      $("aviso").style.display = "none";
+      $("app").style.display = "block";
+    })
+    .withFailureHandler(function () {
+      if (turno === consultaRecepcion) aviso("Sin conexión. Puedes aplicar el periodo de nuevo.");
+    })
+    .api_plantaActas(pin, periodo.desde, periodo.hasta);
+}
+
+function pintarRecepcion(r, periodo) {
+  var t = r.totales, actas = r.actas || [], quien = (r.usuario || {}).nombre || "";
+  var generadores = r.generadores || [], operadores = r.operadores || [];
+  var periodoTexto = (periodo.desde ? RecepcionPeriodo.fechaTexto(periodo.desde) + " al " : "Hasta el ") + RecepcionPeriodo.fechaTexto(periodo.hasta);
+  function cuadro(etiqueta, valor, unidad) {
+    return "<div class='cuadro'><div class='e'>" + etiqueta + "</div><div class='v'>" + valor + "</div><div class='s'>" + unidad + "</div></div>";
+  }
+  function tabla(titulo, columnas, datos) {
+    return "<div class='sec'>" + titulo + "</div><table><thead><tr>" + columnas.map(function (columna) { return "<th>" + columna + "</th>"; }).join("") +
+      "</tr></thead><tbody>" + datos.map(function (fila) { return "<tr>" + fila.map(function (valor) { return "<td>" + esc(valor) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
+  }
+  var html = DOCE.membrete({ codigo: "F-PLA-01 · VERSIÓN 1 / SEP-26 · Recepción en planta de tratamiento" }) +
+    "<div class='tit'><div><span class='et'>Actas recibidas en planta</span><b>" + esc(periodoTexto) +
+    "</b></div><div class='der'>Emitido el " + esc(DOCE.fecha(r.hoy)) + (quien ? "<br>por " + esc(quien) : "") + "</div></div>" +
+    "<div class='sec'>1 · Resumen del periodo</div><div class='cuadros'>" +
+    cuadro("Recibido", n2(t.kgTotal), "kilogramos") + cuadro("Actas", t.actas, "entregas en Planta") +
+    cuadro("Bultos", t.bultos, "recipientes") + cuadro("Generadores", generadores.length, t.entregas + " entregas registradas") + "</div>";
+  if (!actas.length) html += "<div class='nota'>No hay actas recibidas en este periodo.</div>";
+  else {
+    html += tabla("2 · Composición por corriente de desecho", ["Corriente", "Peso (kg)", "Bultos", "Participación"], [
+      ["Bioinfeccioso", n2(t.kgBio), t.cantBio, pc(t.kgBio, t.kgTotal)],
+      ["Anatomopatológico", n2(t.kgAnatomo), t.cantAnatomo, pc(t.kgAnatomo, t.kgTotal)],
+      ["Punzocortante", n2(t.kgPunzo), t.cantPunzo, pc(t.kgPunzo, t.kgTotal)]
+    ]);
+    html += tabla("3 · Trazabilidad de entrega a planta", ["Acta", "Fecha de entrega", "Operador", "Recibió", "Bultos", "Peso (kg)"], actas.map(function (a) {
+      return [a.actaId, RecepcionPeriodo.fechaTexto(a.fecha), a.operador || "—", a.recibe || "—", a.bultos, n2(a.kgTotal)];
+    }));
+    if (generadores.length) html += tabla("4 · Generadores de origen", ["Generador", "Entregas", "Peso (kg)"], generadores.map(function (g) {
+      return [g.generador, g.visitas, n2(g.kg)];
+    }));
+    if (operadores.length) html += tabla("5 · Entregas por operador", ["Operador", "Actas", "Bultos", "Peso (kg)"], operadores.map(function (o) {
+      return [o.operador, o.actas, o.bultos, n2(o.kg)];
+    }));
+  }
+  html += "<div class='firmas'><div class='firma'><div class='lin'><b>" + esc(quien) +
+    "</b><br>Supervisor de planta · Recepción</div></div><div class='firma'><div class='lin'>&nbsp;<br>Revisado por · ECOVSA</div></div></div>" +
+    "<div class='pie'>El periodo corresponde a la fecha de entrega en Planta, incluidos ambos días.</div>";
+  $("hoja").innerHTML = html;
+  document.title = "Recepción " + periodoTexto + " · ECOVSA";
 }
 
 function pintar(r){
