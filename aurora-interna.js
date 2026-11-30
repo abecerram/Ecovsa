@@ -259,8 +259,18 @@
         requestAnimationFrame(esperarPantalla);
         return;
       }
+      const marca = document.querySelector('.pg-barra :is(.pg-marca, .lg, .aurora-regreso, .tm-marca), body.es-sup > header .logo-img-header');
+      const destino = marca?.getBoundingClientRect();
+      const origen = iris.querySelector('.pg-orbital-disco').getBoundingClientRect();
+      const acoplar = destino?.width > 0 && destino.height > 0 && origen.width > 0;
+      if (acoplar) {
+        iris.style.setProperty('--pg-acople-x', (destino.left + destino.width / 2 - origen.left - origen.width / 2) + 'px');
+        iris.style.setProperty('--pg-acople-y', (destino.top + destino.height / 2 - origen.top - origen.height / 2) + 'px');
+        iris.style.setProperty('--pg-acople-escala', Math.min(destino.width, destino.height) / origen.width);
+        iris.dataset.pgAcople = '';
+      }
       iris.dataset.fase = 'revelar';
-      setTimeout(quitarIris, 265);
+      setTimeout(quitarIris, acoplar ? 340 : 265);
     }
     requestAnimationFrame(esperarPantalla);
   }
@@ -449,7 +459,17 @@
   }
 
   function fijar(riel) {
-    if (riel.querySelector('.pg-fijar')) return;
+    if (!riel.querySelector(':scope > .pg-riel-encabezado')) {
+      const encabezado = crear('div', '', { class: 'pg-riel-encabezado' });
+      encabezado.append(crear('i'), crear('span', rutas.find(r => r.id === recursos.pagina)?.nombre));
+      riel.prepend(encabezado);
+    }
+    let pie = riel.querySelector(':scope > .pg-riel-pie');
+    if (!pie) {
+      pie = crear('div', '', { class: 'pg-riel-pie' });
+      riel.append(pie);
+    }
+    if (pie.querySelector('.pg-fijar')) return;
     const b = boton('', () => {
       const fijo = document.body.dataset.pgFijo !== 'true';
       document.body.dataset.pgFijo = String(fijo);
@@ -472,11 +492,7 @@
       b.title = texto.textContent;
     }
     rotulo();
-    const encabezado = crear('div', '', { class: 'pg-riel-encabezado' });
-    encabezado.append(crear('i'), crear('span', rutas.find(r => r.id === recursos.pagina)?.nombre));
-    riel.prepend(encabezado);
-    riel.append(crear('div', '', { class: 'pg-riel-pie' }));
-    riel.lastElementChild.append(b);
+    pie.append(b);
   }
 
   function decorar() {

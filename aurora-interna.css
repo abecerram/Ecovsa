@@ -17,6 +17,7 @@ html[data-pg-vista="piel"] {
   --pg-foco: var(--tm-navy2, #14306b);
   --pg-fuente: Archivo, system-ui, sans-serif;
   --pg-riel: 62px;
+  --pg-riel-reserva: 62px;
 }
 html[data-pg-vista="piel"][data-pg-piel="clara"] {
   --pg-barra: linear-gradient(90deg, #dce8f8, #eaf3fb 58%, #e2f2e9);
@@ -93,7 +94,11 @@ html[data-pg-piel="clara"] .pg-barra .pg-modulo { background: white; border-colo
 
 @media (min-width: 768px) {
   body:is([data-pg-fijo="true"], :has(.pg-riel:is(:hover,:focus-within))) { --pg-riel: 236px; }
-  body.mk .shell:has(> .pg-riel) { grid-template-columns: var(--pg-riel) minmax(0, 1fr); }
+  body[data-pg-fijo="true"] { --pg-riel-reserva: 236px; }
+  body.mk .shell:has(> .pg-riel) { grid-template-columns: var(--pg-riel-reserva) minmax(0, 1fr); }
+  body.mk .shell > .pg-riel { justify-self: start; z-index: 9; }
+  body.es-sup #cuerpo > .pg-riel.msup { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 9; }
+  body.es-sup #cuerpo:has(> .pg-riel.msup) > main { margin-inline-start: var(--pg-riel-reserva); }
   html[data-pg-vista="piel"] .pg-riel:is(.mnav, .msup) {
     display: flex !important; flex-direction: column; gap: 4px; width: var(--pg-riel) !important; overflow-x: hidden;
     background: var(--pg-panel); padding: 12px 9px;
@@ -220,6 +225,19 @@ html[data-pg-iris] #eco-cortina { visibility: hidden; }
   animation: pg-abrir .34s cubic-bezier(.32,0,.18,1) both;
 }
 .pg-iris[data-fase="revelar"] { opacity: 0; pointer-events: none; transition: opacity .24s ease-out; }
+.pg-iris[data-pg-acople][data-fase="revelar"] { opacity: 1; background: none; transition: none; isolation: isolate; }
+.pg-iris[data-pg-acople]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(circle at var(--pg-x,50%) var(--pg-y,50%), #88be474c, transparent 46%), var(--pg-iris-fondo);
+  animation: pg-acople-fundido .3s ease-out both;
+}
+.pg-iris[data-pg-acople] .pg-orbital-etapa { animation: pg-acoplar .32s cubic-bezier(.32,0,.19,1) both; }
+.pg-iris[data-pg-acople] .pg-orbital-lema { animation: pg-acople-fundido .15s ease-out both; }
+@keyframes pg-acople-fundido { to { opacity: 0; } }
+@keyframes pg-acoplar {
+  88% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--pg-acople-x),var(--pg-acople-y)) scale(var(--pg-acople-escala)); }
+}
 .pg-orbital { display: grid; justify-items: center; row-gap: 40px; text-align: center; }
 .pg-iris[data-fase="salida"] .pg-orbital-etapa { animation: pg-orbita-entrar .3s cubic-bezier(.22,1,.36,1) both; }
 .pg-orbital-etapa { position: relative; display: grid; place-items: center; }
