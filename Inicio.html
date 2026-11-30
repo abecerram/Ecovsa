@@ -1508,6 +1508,55 @@ function fxGlobito() {
 }
 
 
+/* Indicadores · entrada durante la primera carga de cada sección. */
+var seccionCascadaDir = '', cascadaDirMostrada = false;
+function cascadaDireccion(main, seccion) {
+  if (seccionCascadaDir !== seccion) {
+    seccionCascadaDir = seccion;
+    cascadaDirMostrada = false;
+  }
+  var movimientoReducido = matchMedia('(prefers-reduced-motion: reduce)');
+  if (cascadaDirMostrada || movimientoReducido.matches || typeof Element.prototype.animate !== 'function') return;
+  var tarjetas = Array.from(main.querySelectorAll('.zt > article, .kpis > .kpi')).slice(0, 12);
+  if (!tarjetas.length) return;
+
+  function empezar() {
+    if (cascadaDirMostrada || !tarjetas[0].isConnected || movimientoReducido.matches) return;
+    if (document.querySelector('.pg-iris, #eco-cortina')) {
+      requestAnimationFrame(empezar);
+      return;
+    }
+    cascadaDirMostrada = true;
+    tarjetas.forEach(function (tarjeta, orden) {
+      var retraso = orden * 70;
+      tarjeta.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], {
+        duration: 420, delay: retraso, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards'
+      });
+      var valor = tarjeta.querySelector(':scope > .v.num, :scope > b.num');
+      var nodo = valor && Array.from(valor.childNodes).find(function (hijo) { return hijo.nodeType === Node.TEXT_NODE && /[0-9]/.test(hijo.data); });
+      if (!nodo) return;
+      var original = nodo.data, coincidencia = /[0-9]+(?:[.,][0-9]+)*/.exec(original);
+      var cifra = coincidencia[0];
+      var comaDecimal = /^[0-9]+,[0-9]{1,2}$/.test(cifra);
+      var normalizada = comaDecimal ? cifra.replace(',', '.') : cifra.replace(/,/g, '');
+      var total = Number(normalizada), decimales = (normalizada.split('.')[1] || '').length;
+      if (!Number.isFinite(total) || total <= 0) return;
+      var prefijo = original.slice(0, coincidencia.index), sufijo = original.slice(coincidencia.index + cifra.length);
+      var inicio = performance.now() + retraso + 150;
+      function avanzar(t) {
+        if (!nodo.isConnected) return;
+        if (movimientoReducido.matches || t >= inicio + 750) { nodo.data = original; return; }
+        var progreso = Math.max(0, (t - inicio) / 750);
+        var cifraVisible = MK.num(total * (1 - Math.pow(1 - progreso, 3)), decimales);
+        nodo.data = prefijo + (comaDecimal ? cifraVisible.replace('.', ',') : cifraVisible) + sufijo;
+        requestAnimationFrame(avanzar);
+      }
+      avanzar(performance.now());
+    });
+  }
+  requestAnimationFrame(empezar);
+}
+
 /* ═══════════ ARRANQUE ═══════════ */
 (function () {
   /* enlaces viejos: ?p=finanzas, ?p=rzona&zona=…, ?p=rcartera */
@@ -1577,7 +1626,9 @@ MK.iniciar({
   pintar: function (id) {
     if (!MK.base) return;
     var V = { res: vResumen, log: function () { return vZona('log'); }, mer: function () { return vZona('mer'); }, pla: function () { return vZona('pla'); }, cob: function () { return vZona('cob'); }, fut: vFxUtil, fsol: vSol, fgas: vGas, fcat: vFxPlan, ftab: vFxTab, fcaj: vFxCaja, fcxc: vFxCxc, fniv: vFxNiv, finf: vFxInf, fper: vFxPer, ffij: vFxFij, fact: vFxAct, freg: vFxReg };
-    document.getElementById('main').innerHTML = (V[id] || vResumen)();
+    var main = document.getElementById('main');
+    main.innerHTML = (V[id] || vResumen)();
+    cascadaDireccion(main, id);
   }
 });
 
