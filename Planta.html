@@ -142,6 +142,32 @@ function receta() {
 function abrirDoc(qs) { window.open('index.html' + qs, '_blank'); }
 
 /* ═══════════ INICIO ═══════════ */
+function saldoZonaSucia() {
+  var b=B(), hoy=MK.hoy, inicioMes=hoy.slice(0,8)+'01';
+  var A=((b.actas||{}).actas||[]).filter(function(a){return a.fecha && a.fecha<=hoy;});
+  var C=((b.tratamiento||{}).ciclos||[]).filter(function(c){return c.fecha && c.fecha<=hoy && !c.anulado && !c.esPrueba;});
+  var suma=function(L,campo,antes){return L.reduce(function(s,x){return s+(!antes||x.fecha<inicioMes ? Number(x[campo])||0 : 0);},0);};
+  var pesados=C.filter(function(c){return !c.sinPeso;});
+  var recibido=suma(A,'kgTotal'), tratado=suma(pesados,'kgEntrada');
+  var red=function(n){return Math.round(n*100)/100;};
+  return {disponible:!!b.actas && !!b.tratamiento, recibido:red(recibido), tratado:red(tratado), saldo:red(recibido-tratado),
+    arrastre:red(suma(A,'kgTotal',true)-suma(pesados,'kgEntrada',true)),
+    actas:A.length, ciclos:C.length, sinPeso:C.length-pesados.length};
+}
+function zonaSuciaDetalle() {
+  var z=saldoZonaSucia();
+  if(!z.disponible){MK.aviso('No se pudo leer el saldo de zona sucia. Actualiza Planta.');return;}
+  MK.lado('<h2>Zona sucia · por tratar</h2><div class="sub">Saldo acumulado hasta el '+MK.esc(fdm(MK.hoy))+'. Se conserva al cambiar de mes.</div>'+MK.kpis([
+    {e:'Recibido en Planta',v:kg(z.recibido,2),s:z.actas+' actas · todo el historial'},
+    {e:'Tratado con peso',v:kg(z.tratado,2),s:(z.ciclos-z.sinPeso)+' ciclos con peso'},
+    {e:'Saldo registrado',v:kg(z.saldo,2),s:'recibido menos tratado'}
+  ])+'<div class="nota">Arrastre al iniciar este mes: <b>'+kg(z.arrastre,2)+'</b>. Los recibos recogidos sin acta no se suman: todavía no están registrados como recibidos en Planta.</div>'+
+    (z.saldo<0?'<div class="aviso rj">Hay más kilos tratados que recibidos en los registros. El saldo requiere conciliación y no confirma que zona sucia esté vacía.</div>':'')+
+    (z.sinPeso?'<div class="aviso am">'+z.sinPeso+' ciclo(s) sin peso registrado. Su carga no se ha descontado del saldo.</div>':'')+
+    '<div class="nota">Este saldo se calcula con los registros del sistema. Si falta inventario inicial, actas o pesos de ciclos, hay que conciliarlo con la existencia física.</div>'+ 
+    '<div class="pie2"><button class="btn" onclick="MK.cerrarLado();MK.ir(\'rec\')">Ver actas</button><button class="btn" onclick="MK.cerrarLado();MK.ir(\'tra\')">Ver ciclos</button></div>',{ancho:true});
+}
+
 function vInicio() {
   var b = B(), t = b.tratamiento, s = b.salidas, hoy = MK.hoy, mes = hoy.slice(0, 7);
   var bal = b.balance || [], bm = bal.filter(function (x) { return x.mes === mes; })[0] || { recibido: 0, tratado: 0, despachado: 0, actas: 0, ciclos: 0, despachos: 0 };
@@ -154,17 +180,19 @@ function vInicio() {
   var desp = (s ? s.salidas : []).filter(function (x) { return x.fecha.slice(0, 4) === anio; });
   var kgDesp = desp.reduce(function (a, x) { return a + x.kgPlanta; }, 0);
   var sinRec = desp.filter(function (x) { return !x.reciboEmas; }).length;
-  var porTratarMes = Math.max(0, bm.recibido - bm.tratado);
+  var zona=saldoZonaSucia(), porTratar=zona.disponible && zona.saldo>0 ? zona.saldo : 0;
   var h = MK.cabeza('Planta', MK.mesNombre(mes).replace(/^./, function (x) { return x.toUpperCase(); }) + ' · el material recorre cuatro pasos; cada tarjeta abre su parte');
   h += receta();
   h += '<div class="flujo">' +
-    '<div class="et4" onclick="MK.ir(\'rec\')"><span class="pa"><span class="n">1</span>Recibido · zona sucia</span><b class="num">' + MK.num(bm.recibido) + '<small>kg</small></b><span class="s">' + bm.actas + ' acta' + (bm.actas === 1 ? '' : 's') + ' este mes' + (porTratarMes > 0 ? ' · ≈ ' + Math.ceil(porTratarMes / carga) + ' ciclos por correr' : '') + '</span>' + (b.sinActa.recolecciones ? '<span class="al">+ ' + kg(b.sinActa.kg) + ' recogidos sin acta</span>' : '') + '</div>' +
+    '<div class="et4" onclick="zonaSuciaDetalle()"><span class="pa"><span class="n">1</span>Zona sucia · por tratar</span><b class="num">' + (zona.disponible && zona.saldo>=0 ? MK.num(zona.saldo,2)+'<small>kg</small>' : '—') + '</b><span class="s">Saldo acumulado · incluye meses anteriores</span><span class="s">Recibido este mes: '+kg(bm.recibido)+' · '+bm.actas+' acta(s)</span>' +
+    (!zona.disponible ? '<span class="al">Saldo no disponible · actualiza Planta</span>' : zona.saldo<0 ? '<span class="al">Balance por conciliar · '+kg(zona.saldo,2)+'</span>' : porTratar>0 && carga>0 ? '<span class="s">≈ '+Math.ceil(porTratar/carga)+' ciclos por correr</span>' : '<span class="ok">Sin saldo pendiente registrado</span>') +
+    (zona.sinPeso ? '<span class="al">'+zona.sinPeso+' ciclo(s) sin peso · revisar saldo</span>' : '') + '<span class="s">Toca para ver el cálculo</span></div>' +
     '<div class="et4" onclick="MK.ir(\'tra\')"><span class="pa"><span class="n">2</span>Tratado · autoclave</span><b class="num">' + bm.ciclos + '<small>ciclos</small></b><span class="s">' + (ult ? 'último: n.º ' + ult.numero + ', el ' + MK.fechaLarga(ult.fecha).replace(/^[a-zé]+, /, '').replace(/ de \d{4}$/, '') : 'sin ciclos registrados') + '</span>' + (diasSin != null && diasSin > 7 ? '<span class="al">' + diasSin + ' días sin ciclo</span>' : '') + '</div>' +
     '<div class="et4" onclick="MK.ir(\'cua\')"><span class="pa"><span class="n">3</span>Cuarentena · zona limpia</span><b class="num">' + MK.num(cuar) + '<small>kg</small></b><span class="s">' + (t ? t.pendientes.length : 0) + ' ciclo(s) esterilizados esperando despacho</span></div>' +
     '<div class="et4" onclick="MK.ir(\'cua\')"><span class="pa"><span class="n">4</span>Despachado · relleno</span><b class="num">' + MK.num(bm.despachado) + '<small>kg</small></b><span class="s">en el año: ' + kg(kgDesp) + ' en ' + desp.length + ' viajes</span>' + (sinRec ? '<span class="al">' + sinRec + ' sin recibo EMAS</span>' : desp.length ? '<span class="ok">Todos con recibo EMAS</span>' : '') + '</div></div>';
   /* lo que toca */
   var toca = [];
-  if (porTratarMes > 0 || (diasSin != null && diasSin > 7)) toca.push(['var(--bad)', 'fuego', 'Correr ciclos' + (porTratarMes > 0 ? ': ' + kg(porTratarMes) + ' en zona sucia este mes' : ''), '≈ ' + Math.max(1, Math.ceil(porTratarMes / carga)) + ' ciclos de ' + MK.num(carga) + ' kg (la carga típica medida).' + (diasSin != null ? ' Último ciclo hace ' + diasSin + ' días.' : ''), MK.si('<button class="btn pri sm" onclick="nuevoCiclo()">' + MK.ic('mas', 15) + 'Registrar ciclo</button>')]);
+  if (porTratar > 0 || (diasSin != null && diasSin > 7)) toca.push(['var(--bad)', 'fuego', 'Correr ciclos' + (porTratar > 0 ? ': ' + kg(porTratar) + ' pendientes en zona sucia · saldo acumulado' : ''), (porTratar > 0 && carga > 0 ? '≈ ' + Math.ceil(porTratar / carga) + ' ciclos de ' + MK.num(carga) + ' kg como referencia.' : 'Revisar la programación de tratamiento.') + (diasSin != null ? ' Último ciclo hace ' + diasSin + ' días.' : ''), MK.si('<button class="btn pri sm" onclick="nuevoCiclo()">' + MK.ic('mas', 15) + 'Registrar ciclo</button>')]);
   (b.spEquipos || []).filter(function (x) { return !x.servicio && /autoclave|caldera|calibra|hermetic/i.test(x.concepto); }).forEach(function (x) {
     toca.push(['var(--amber)', 'llaveInglesa', 'Servicio sin anotar: ' + x.solicitudId, x.proveedor + ' · ' + D(x.total) + ' · ' + x.concepto + '. Mantenimiento no lo tiene.', MK.si('<button class="btn sm" onclick="servicio(\'\',\'' + x.solicitudId + '\')">' + MK.ic('flecha', 15) + 'Anotar</button>')]);
   });
@@ -228,6 +256,8 @@ function vTratamiento() {
   var h = MK.cabeza('Tratamiento · ciclos', 'Cada ciclo lleva el número del contador del autoclave, que no se reinicia. ' + nomPer().replace(/^./, function (x) { return x.toUpperCase(); }) + '.',
     chipsPer() + '<button class="btn" onclick="descargarCiclos()">' + MK.ic('bajar', 16) + 'Descargar</button>' + MK.si('<button class="btn pri" onclick="nuevoCiclo()">' + MK.ic('mas', 16) + 'Registrar ciclo</button>'));
   h += receta();
+  var z=saldoZonaSucia();
+  h += '<div class="card" style="margin-bottom:14px"><h3>Zona sucia · saldo acumulado</h3><b class="num">'+(z.disponible && z.saldo>=0?kg(z.saldo,2):'Saldo por revisar')+'</b><div class="small muted">Incluye meses anteriores. Independiente del período de la lista de ciclos.</div>'+(z.sinPeso?'<div class="nota">'+z.sinPeso+' ciclo(s) sin peso: saldo pendiente de revisar.</div>':'')+'<button class="btn" onclick="zonaSuciaDetalle()">Ver cálculo</button></div>';
   h += MK.kpis([{ e: 'Ciclos', v: cu.length, s: C.filter(function (c) { return c.esPrueba; }).length + ' de prueba · ' + C.filter(function (c) { return c.anulado; }).length + ' anulados' },
     { e: 'Kg tratados', v: kg(kgE), s: cu.length ? 'carga típica ' + MK.num(kgE / Math.max(1, cu.filter(function (c) { return !c.sinPeso; }).length)) + ' kg' : '' },
     { e: 'Merma', v: mermaE ? MK.num((mermaE - kgS) / mermaE * 100, 1) + ' %' : '—', s: conP ? MK.num(kgS) + ' kg salieron de ' + conP + ' ciclos pesados' : 'sin pesos de salida' },
@@ -849,4 +879,5 @@ MK.iniciar({
 </script>
 </body>
 </html>
+
 
