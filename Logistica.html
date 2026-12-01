@@ -6492,13 +6492,19 @@ function crCargar_(){
     CR = x; if(CR_SEL && !CR.rutas.some(function(q){ return q.rutaId === CR_SEL; })) CR_SEL = ""; crPintar_();
   }).withFailureHandler(function(){ CR_VUELO = false; $("cr-cuerpo").innerHTML = '<div class="pl-vacio">Sin conexión.</div>'; }).api_cierreRutas(PIN, r[0], r[1], CR_C);
 }
-function crPer_(p){ CR_P = p; if(p !== "rango") crCargar_(); crPintarCab_(); }
+function crPer_(p){
+  if(p === "rango" && !CR_D && !CR_H){ var r = crRango_(); CR_D = r[0]; CR_H = r[1]; }
+  CR_P = p; crPintarCab_(); if(p !== "rango") crCargar_();
+}
 function crPintarCab_(){
   var M = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], r = crRango_();
   var txt = CR_P === "hoy" ? "hoy" : (CR_P === "semana" ? "semana del " + Number(r[0].slice(8)) + " al " + Number(r[1].slice(8)) + " " + M[Number(r[1].slice(5, 7)) - 1] : (CR_P === "mes" ? M[Number(r[0].slice(5, 7)) - 1] + " " + r[0].slice(0, 4) : "del " + nombreDia_(r[0]) + " al " + nombreDia_(r[1])));
   $("cr-sub").textContent = "Cómo terminó cada ruta · " + txt;
   $("cr-seg").innerHTML = [["hoy","Hoy"],["semana","Semana"],["mes","Mes"],["rango","Rango…"]].map(function(p){ return '<button class="' + (CR_P === p[0] ? "on" : "") + '" onclick="crPer_(\'' + p[0] + '\')">' + p[1] + '</button>'; }).join("");
   $("cr-rango").style.display = CR_P === "rango" ? "flex" : "none";
+  $("cr-d").value = CR_D; $("cr-h").value = CR_H;
+  $("cr-d").max = $("cr-h").max = hoyISO();
+  $("cr-d").setAttribute("aria-label", "Desde"); $("cr-h").setAttribute("aria-label", "Hasta");
   var ops = (CR && CR.operadores) || [];
   $("cr-cond").innerHTML = '<option value="">👤 Todos los conductores</option>' + ops.map(function(o){ return '<option' + (o === CR_C ? " selected" : "") + '>' + esc(o) + '</option>'; }).join("");
 }
@@ -27118,7 +27124,7 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
 <style id="estilo-ca386">
 #ca-cuerpo{--ca-azul:var(--tm-navy2,#14306b);--ca-comp:var(--tm-verde-marca,#8fd46a);--ca-suave:var(--tm-cielo,#e3f1ff);--ca-barra:color-mix(in srgb,var(--tm-navy2,#14306b) 25%,var(--tm-tarjeta,#fff))}
 #pantalla-cierre.ca-on #cr-cond{display:none}
-.ca-fr{display:grid;grid-template-columns:120px repeat(6,minmax(0,1fr));background:var(--tm-tarjeta,#fff);border:1px solid var(--tm-linea,#e1e6ee);border-radius:var(--tm-radio,14px);box-shadow:0 1px 2px rgba(20,48,107,.05),0 8px 24px rgba(20,48,107,.05);margin:4px 0 14px;overflow:hidden}
+.ca-fr{display:grid;grid-template-columns:120px repeat(7,minmax(0,1fr));background:var(--tm-tarjeta,#fff);border:1px solid var(--tm-linea,#e1e6ee);border-radius:var(--tm-radio,14px);box-shadow:0 1px 2px rgba(20,48,107,.05),0 8px 24px rgba(20,48,107,.05);margin:4px 0 14px;overflow:hidden}
 .ca-k{padding:14px 14px 12px;cursor:pointer;border-left:1px solid var(--tm-linea2,#eef1f5);position:relative;transition:background .15s;min-width:0}
 .ca-k:first-child{border-left:0;display:flex;flex-direction:column;justify-content:center}
 .ca-k:hover{background:var(--tm-hover,#f7f9fc)}
@@ -27170,7 +27176,7 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
 .ca-pcs{display:grid;gap:8px}.ca-pc{background:var(--tm-tarjeta,#fff);border:1px solid var(--tm-linea,#e3e8ef);border-radius:12px;padding:10px 12px}.ca-pc1{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.ca-pc1 small,.ca-pc2 small{display:block;color:var(--tm-gris,#6b7a90);font-size:12px}.ca-pc2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 10px;margin-top:8px;font-size:14px}.ca-pc2 small.k{text-transform:uppercase;letter-spacing:.04em;font-size:10.5px}.ca-pct{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:14px}
 #ca-cuerpo .cr-fila.ca-pulso{animation:caPulso 1.3s ease-in-out 2}@keyframes caPulso{0%,100%{box-shadow:none}50%{box-shadow:0 0 0 3px var(--tm-warn,#d99a00)}}
 @media (prefers-reduced-motion:reduce){#ca-cuerpo *{transition:none!important}#ca-cuerpo .ca-c,#ca-cuerpo .ca-fr,#ca-cuerpo .fd{opacity:1!important;transform:none!important}#ca-cuerpo .bx,#ca-cuerpo .hz{transform:none!important}#ca-cuerpo .ln,#ca-cuerpo .rgd{stroke-dashoffset:0!important}}
-@media (max-width:900px){.ca-fr{grid-template-columns:110px repeat(6,minmax(150px,1fr));overflow-x:auto}.ca-g2,.ca-g11{grid-template-columns:1fr}.ca-n{font-size:22px}}
+@media (max-width:900px){.ca-fr{grid-template-columns:110px repeat(7,minmax(150px,1fr));overflow-x:auto}.ca-g2,.ca-g11{grid-template-columns:1fr}.ca-n{font-size:22px}}
 </style>
 <script>
 /* ═══ api 3.86a · Cierre y análisis de rutas ═══ */
@@ -27239,8 +27245,10 @@ function caCambio_(v){ if(v === null || v === undefined || !isFinite(v)) return 
 
 /* ── la franja: cada cifra es lo más importante de su parte; tocarla la abre ── */
 function caFranja_(){ var K = CA.d.kpi, P = CA.parte, mejor = K.com.mejor;
+  var F = K.combustible;
   var it = [
-    ["rec", "kg", "Lo recogido", caNum_(K.rec.kg, 0, "kg"), CA.d.meses[10].pocos ? caMes_(CA.d.mesAnterior, true) + " tiene pocos datos" : caCambio_(K.rec.cambio) + "vs " + caMes_(CA.d.mesAnterior, true) + " al mismo día"],
+    ["fuel", "ruta", "Gasto de combustible", F ? caNum_(F.monto, 2, "B/.") : "—", F ? caF_(F.litros, 1) + " L · " + F.cargas + " cargas" : "pendiente de actualizar la API"],
+    ["rec", "kg", "Lo recogido", caNum_(K.rec.periodoKg, 0, "kg"), "del período seleccionado"],
     ["cli", "ok", "Por cliente", caNum_(K.cli.atendidos, 0, "de " + K.cli.planeados), (K.cli.sinHacer ? caPill_(K.cli.sinHacer + " sin hacer", "r") : caPill_("todas hechas", "v")) + "clientes atendidos"],
     ["tie", "reloj", "Tiempos", caNum_(K.tie.kgh || 0, 1, "kg/h"), caH_(K.tie.horasPorRuta) + " por ruta"],
     ["gps", "ruta", "GPS de la ruta", caNum_(K.gps.km, 0, "km"), (K.gps.excesos ? caPill_(K.gps.excesos + " excesos", "a") : "") + "odómetro · GPS " + caF_(K.gps.kmGps) + " km"],
@@ -27272,6 +27280,12 @@ function caComparar_(){ var d = CA.d, M = d.meses, act = M[M.length - 1], ant = 
 
 /* ── las partes ── */
 var CA_PARTES = {
+ fuel: function(){ var F = CA.d.kpi.combustible;
+   return '<div class="ca-c"><div class="ca-et">Gasto de combustible · período seleccionado</div>' + (!F ? '<div class="ca-nota">Pendiente de actualizar la API de combustible.</div>' :
+     '<div class="ca-nota">Cargas registradas en el período. El importe corresponde a compras de combustible.</div>' +
+     caTabla_(["Vehículo", "Gasto B/.", "Litros", "Cargas"], F.vehiculos.map(function(v){ return [esc(v.vehiculo), caF_(v.monto, 2), caF_(v.litros, 2), v.cargas]; }).concat([["<b>Total</b>", "<b>" + caF_(F.monto, 2) + "</b>", caF_(F.litros, 2), F.cargas]])) +
+     (!F.cargas ? '<div class="ca-nota">Sin cargas registradas en este período.</div>' : '')) + '</div>';
+ },
  res: function(){ return '<div class="ca-g ca-g2"><div class="ca-c"><div class="ca-et">' + caIc_("kg") + 'Kilos recogidos · comparado</div>' + caComparar_() + '</div><div class="ca-g" style="margin:0"><div class="ca-c" style="cursor:pointer" onclick="caIr_(\'rec\')"><div class="ca-et">' + caIc_("dona") + 'Por tipo de desecho<span class="r">›</span></div>' + caTipo_(120) + '</div>' + caAtencion_() + '</div></div>' +
    '<div class="ca-c"><div class="ca-et">' + caIc_("bar") + 'Kilos por día<span class="r">toque un día para ver su jornada</span></div><div style="margin-top:10px" onclick="var t=event.target.closest(\'[data-ir]\');if(t)caVerDia_(t.getAttribute(\'data-ir\'))">' + caDiasBarras_(1100, 180) + '</div></div>'; },
  rec: function(){ var D = CA.d.dias.slice().reverse(), top = CA.d.dias.slice().sort(function(a, b){ return b.kg - a.kg; }).slice(0, 4), mx = Math.max.apply(null, D.map(function(x){ return x.kg; }).concat([1]));
@@ -27336,7 +27350,7 @@ function caPintar_(soloComp){
 }
 function caContar_(){ var red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; document.querySelectorAll("#ca-cuerpo .ca-cn").forEach(function(el){ var fin = +el.dataset.v, d = +el.dataset.d, t0 = null; if(red) return; (function p(ts){ if(!t0) t0 = ts; var k = Math.min(1, (ts - t0) / 1100), e = 1 - Math.pow(1 - k, 3); el.textContent = caF_(fin * e, d); if(k < 1) requestAnimationFrame(p); })(performance.now()); }); }
 function caCR_(){ var d = CA.d, k = d.cierre; return { ok: true, hoy: d.hoy, desde: d.desde, hasta: d.hasta, anterior: {}, conductor: "", numeros: k.numeros, rutas: k.rutas, tiempos: k.tiempos, clientes: k.clientesT, conductores: k.conductoresT, llama: k.llama, operadores: k.operadores, base: k.base, google: k.google }; }
-function caSub_(){ var s = $("cr-sub"); if(!s || !CA.d) return; var n = { res: "Resumen", rec: "Lo recogido", cli: "Por cliente", tie: "Tiempos", gps: "GPS de la ruta", com: "Comparar conductores", car: "Carga de trabajo" }[CA.parte];
+function caSub_(){ var s = $("cr-sub"); if(!s || !CA.d) return; var n = { res: "Resumen", rec: "Lo recogido", cli: "Por cliente", tie: "Tiempos", gps: "GPS de la ruta", com: "Comparar conductores", car: "Carga de trabajo", fuel: "Combustible" }[CA.parte];
   s.textContent = n + " · " + (CA.d.desde === CA.d.hasta ? caDia_(CA.d.desde) : "del " + caDia_(CA.d.desde) + " al " + caDia_(CA.d.hasta)); }
 function caIr_(p){ CA.parte = p; if(CR_TAB === "rec" || CR_TAB === "cli" || CR_TAB === "res") CR_TAB = "tl"; caPintar_(); caSub_(); try{ var q = $("pantalla-cierre"); if(q) q.scrollIntoView({ block: "start", behavior: "smooth" }); }catch(e){} }
 
@@ -27377,13 +27391,22 @@ crCargar_ = (function(o){ return function(){
   if(!vistaLogistica_()) return;
   var sec = $("pantalla-cierre"); if(sec) sec.classList.add("ca-on");
   if(!$("ca-cuerpo")){ var cr = $("cr-cuerpo"); if(!cr) return o.apply(this, arguments); cr.insertAdjacentHTML("beforebegin", '<div id="ca-cuerpo"></div><div id="ca-guarda" style="display:none"></div>'); $("ca-guarda").appendChild(cr); }
-  if(CA.vuelo) return; var r = crRango_(); CA.vuelo = true;
+  var r = crRango_();
+  if(CR_P === "rango"){
+    CR_D = $("cr-d").value; CR_H = $("cr-h").value;
+    if(!CR_D || !CR_H){ toast("Selecciona las dos fechas del rango."); return; }
+    if(CR_D > CR_H){ toast("La fecha desde debe ser anterior o igual a hasta."); return; }
+    if(CR_H > hoyISO()){ toast("El cierre permite fechas hasta hoy."); return; }
+    r = [CR_D, CR_H];
+  }
+  var solicitud = (CA.solicitud || 0) + 1; CA.solicitud = solicitud; CA.vuelo = true;
   if(!CA.d) $("ca-cuerpo").innerHTML = '<div class="pl-vacio">Juntando el cierre y el análisis…</div>';
   google.script.run.withSuccessHandler(function(x){
+    if(solicitud !== CA.solicitud) return;
     CA.vuelo = false;
     if(!x || !x.ok){ caGuardar_(); $("ca-cuerpo").innerHTML = '<div class="pl-vacio">' + esc((x && x.error) || "No se pudo consultar") + '</div>'; return; }
     CA.d = x; CR = caCR_(); try{ crPintarCab_(); }catch(e){} caPintar_(); caSub_();
-  }).withFailureHandler(function(){ CA.vuelo = false; caGuardar_(); $("ca-cuerpo").innerHTML = '<div class="pl-vacio">Sin conexión. <button class="ini-lnk" onclick="crCargar_()">Reintentar</button></div>'; }).api_cierreAnalisis(PIN, r[0], r[1]);
+  }).withFailureHandler(function(){ if(solicitud !== CA.solicitud) return; CA.vuelo = false; caGuardar_(); $("ca-cuerpo").innerHTML = '<div class="pl-vacio">Sin conexión. <button class="ini-lnk" onclick="crCargar_()">Reintentar</button></div>'; }).api_cierreAnalisis(PIN, r[0], r[1]);
 }; })(crCargar_);
 crPintarCab_ = (function(o){ return function(){ var r = o.apply(this, arguments); var h = document.querySelector("#pantalla-cierre .cr-tt h1"); if(h) h.textContent = "Cierre y análisis de rutas"; caSub_(); return r; }; })(crPintarCab_);
 CR_P = "mes";
@@ -28012,4 +28035,5 @@ window.addEventListener('resize',p399Alto_);
 </body>
 
 </html>
+
 
