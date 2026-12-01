@@ -99,6 +99,7 @@
 .rq-cam>div.ya::before{background:var(--warn)}.rq-cam>div.no{color:var(--muted)}.rq-cam>div.no::before{background:var(--line)}.rq-cam>div.r::before{background:var(--bad)}
 .rq-cam small{display:block;color:var(--muted);font-size:12px}
 @media(max-width:700px){.pq-pt .g4{grid-template-columns:1fr 1fr}.rq-ln{grid-template-columns:minmax(0,1fr) 60px 70px 34px}}
+.rep-filtro{margin-bottom:14px}.rep-modos{margin-bottom:12px}.rep-filtro form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.rep-filtro label{display:flex;flex-direction:column;gap:5px;max-width:100%;font-size:13px;font-weight:700}.rep-filtro .small{margin-top:10px}.rep-filtro input{min-width:0}@media(max-width:500px){.rep-filtro form label{flex:1;min-width:125px}.rep-filtro form button{width:100%}}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=5">
 <script src="aurora-interna.js?v=5" data-modulo="planta"></script>
@@ -118,6 +119,7 @@
    salieron, número del contador repetido.
    ════════════════════════════════════════════════════════════════ */
 var PER = 'anio', MES_REP = '';
+var REP_MODO = 'mes', REP_DESDE = '', REP_HASTA = '';
 function B() { return MK.base || {}; }
 function D(v) { return MK.dinero(v); }
 function kg(v, d) { return MK.num(v, d == null ? 0 : d) + ' kg'; }
@@ -519,14 +521,41 @@ function guardarBio(btn) {
 }
 
 /* ═══════════ REPORTE MENSUAL (libro de control) ═══════════ */
+function reporteFechas() {
+  if(REP_MODO === 'rango') return [REP_DESDE, REP_HASTA];
+  var p = MES_REP.split('-'), fin = new Date(Date.UTC(Number(p[0]),Number(p[1]),0)).getUTCDate();
+  return [MES_REP + '-01', MES_REP + '-' + fin];
+}
+function reporteModo(modo) {
+  if(modo === 'rango' && (!REP_DESDE || !REP_HASTA)) { var r = reporteFechas(); REP_DESDE=r[0]; REP_HASTA=r[1]; }
+  REP_MODO=modo; MK.repintar();
+}
+function reporteAplicar(event) {
+  if(event) event.preventDefault();
+  var d=MK.val('rep-desde'), h=MK.val('rep-hasta');
+  if(!reporteFechaValida(d) || !reporteFechaValida(h)) { MK.aviso('Selecciona las dos fechas del rango.'); return false; }
+  if(d>h) { MK.aviso('La fecha desde debe ser anterior o igual a hasta.'); return false; }
+  REP_DESDE=d; REP_HASTA=h; REP_MODO='rango'; MK.repintar(); return false;
+}
+function reporteFechaValida(f) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(f) && !isNaN(Date.parse(f+'T12:00:00Z')) && new Date(f+'T12:00:00Z').toISOString().slice(0,10)===f;
+}
+function reporteControles() {
+  var h='<div class="card noimp rep-filtro"><div class="rep-modos">'+MK.chips([['mes','Mes'],['rango','Rango de fechas']],REP_MODO,'reporteModo')+'</div>';
+  if(REP_MODO==='mes') return h+'<label>Mes del reporte<input class="in" aria-label="Mes del reporte" type="month" value="'+MES_REP+'" onchange="mesRep(this.value)"></label></div>';
+  return h+'<form onsubmit="return reporteAplicar(event)"><label>Desde<input class="in" id="rep-desde" aria-label="Desde" type="date" required value="'+REP_DESDE+'"></label><label>Hasta<input class="in" id="rep-hasta" aria-label="Hasta" type="date" required value="'+REP_HASTA+'"></label><button class="btn pri" type="submit">Ver reporte</button></form><div class="small muted">El reporte muestra el período aplicado. Pulsa Ver reporte después de cambiar las fechas.</div></div>';
+}
+
 function vReporte() {
   var b = B(), r = b.receta, m = b.margen;
   if (!MES_REP) { var ult = ((b.tratamiento || {}).ciclos || []).filter(function (c) { return !c.anulado; })[0]; MES_REP = ult ? ult.fecha.slice(0, 7) : MK.hoy.slice(0, 7); }
   var meses = (b.balance || []).map(function (x) { return x.mes; }).slice(-6);
   if (meses.indexOf(MES_REP) < 0) meses.push(MES_REP);
-  var C = ((b.tratamiento || {}).ciclos || []).filter(function (c) { return c.fecha.slice(0, 7) === MES_REP && !c.anulado && !c.esPrueba; }).sort(function (x, y) { return x.numero - y.numero; });
-  var A = ((b.actas || {}).actas || []).filter(function (a) { return a.fecha.slice(0, 7) === MES_REP; });
-  var S = ((b.salidas || {}).salidas || []).filter(function (s) { return s.fecha.slice(0, 7) === MES_REP; });
+  var fechas = reporteFechas(), enPeriodo = function(f){ return f && f >= fechas[0] && f <= fechas[1]; };
+  var periodoTexto = REP_MODO === 'mes' ? MK.mesNombre(MES_REP) : fdm(fechas[0]) + ' al ' + fdm(fechas[1]);
+  var C = ((b.tratamiento || {}).ciclos || []).filter(function (c) { return enPeriodo(c.fecha) && !c.anulado && !c.esPrueba; }).sort(function (x, y) { return x.numero - y.numero; });
+  var A = ((b.actas || {}).actas || []).filter(function (a) { return enPeriodo(a.fecha); });
+  var S = ((b.salidas || {}).salidas || []).filter(function (s) { return enPeriodo(s.fecha); });
   var bio = (b.bio || []).filter(function (x) { return x.mes === MES_REP; })[0];
   var todosC = ((b.tratamiento || {}).ciclos || []).filter(function (c) { return !c.anulado; }).map(function (c) { return c.numero; }).sort(function (x, y) { return x - y; });
   var nums = C.map(function (c) { return c.numero; }), saltos = [];
@@ -538,36 +567,40 @@ function vReporte() {
   var sinRec = S.filter(function (s) { return !s.reciboEmas; });
   var dif = S.filter(function (s) { return s.kgEmas && s.kgPlanta; });
   var difMax = dif.reduce(function (mx, s) { return Math.max(mx, Math.abs((s.kgEmas - s.kgPlanta) / s.kgPlanta * 100)); }, 0);
-  var mtoMes = ((b.mantenimiento || {}).servicios || []).filter(function (s) { return s.fecha.slice(0, 7) === MES_REP; });
+  var mtoMes = ((b.mantenimiento || {}).servicios || []).filter(function (s) { return enPeriodo(s.fecha); });
+  var bioRango = (b.bio || []).filter(function(x){ return enPeriodo(x.fecha); });
+  var bioEstado = REP_MODO === 'mes' ? [MES_REP < b.bioDesde ? 'gris' : bio ? (bio.resultado === 'CONFORME' ? 'ok' : bio.resultado === 'PENDIENTE' ? 'warn' : 'bad') : 'bad', 'Verificación biológica', MES_REP < b.bioDesde ? 'antes del protocolo (solo cinta)' : bio ? bio.resultado.toLowerCase() + ' · ciclo ' + bio.cicloId : 'no hecha'] :
+    [bioRango.some(function(x){return x.resultado === 'NO CONFORME';}) ? 'bad' : bioRango.some(function(x){return x.resultado !== 'CONFORME';}) ? 'warn' : bioRango.length ? 'ok' : 'gris', 'Verificación biológica en el período', bioRango.length ? bioRango.map(function(x){return x.fecha + ' · ' + x.resultado.toLowerCase() + ' · ciclo ' + x.cicloId;}).join(' · ') : 'sin pruebas registradas en el período'];
   var sem = [
-    [C.length ? (receta === C.length ? 'ok' : 'bad') : 'gris', 'Receta cumplida', C.length ? receta + ' de ' + C.length + ' ciclos a ' + r.temperatura + ' °C y ' + r.minutos + ' min' : 'sin ciclos en el mes'],
+    [C.length ? (receta === C.length ? 'ok' : 'bad') : 'gris', 'Receta cumplida', C.length ? receta + ' de ' + C.length + ' ciclos a ' + r.temperatura + ' °C y ' + r.minutos + ' min' : 'sin ciclos en el período'],
     [C.length ? (fuera.length ? 'bad' : 'ok') : 'gris', 'Carga dentro del margen', C.length ? (fuera.length ? fuera.length + ' ciclo(s) pasan de ' + (r.capacidadKg + m) + ' kg' : 'todos hasta ' + (r.capacidadKg + m) + ' kg') : '—'],
     [C.length ? (cinta === C.length && !cintaMal ? 'ok' : 'bad') : 'gris', 'Indicador químico', C.length ? (cinta === C.length ? (cintaMal ? cintaMal + ' no conforme(s)' : 'conforme en todos') : 'sin anotar en ' + (C.length - cinta) + ' de ' + C.length + ' ciclos') : '—'],
-    [MES_REP < b.bioDesde ? 'gris' : bio ? (bio.resultado === 'CONFORME' ? 'ok' : bio.resultado === 'PENDIENTE' ? 'warn' : 'bad') : 'bad', 'Verificación biológica', MES_REP < b.bioDesde ? 'antes del protocolo (solo cinta)' : bio ? bio.resultado.toLowerCase() + ' · ciclo ' + bio.cicloId : 'no hecha'],
+    bioEstado,
     [C.length ? (conSal.length === C.length ? 'ok' : 'warn') : 'gris', 'Cuarentena antes del despacho', C.length ? conSal.length + ' de ' + C.length + ' ciclos despachados' + (conSal.length ? ' → ' + Array.from(new Set(conSal.map(function (c) { return c.salida; }))).join(', ') : '') : '—'],
-    [S.length ? (sinRec.length ? 'bad' : 'ok') : 'gris', 'Recibo del relleno', S.length ? (sinRec.length ? sinRec.length + ' despacho(s) sin recibo' : S.map(function (s) { return 'EMAS ' + s.reciboEmas; }).join(' · ')) : 'sin despachos en el mes'],
+    [S.length ? (sinRec.length ? 'bad' : 'ok') : 'gris', 'Recibo del relleno', S.length ? (sinRec.length ? sinRec.length + ' despacho(s) sin recibo' : S.map(function (s) { return 'EMAS ' + s.reciboEmas; }).join(' · ')) : 'sin despachos en el período'],
     [dif.length ? (difMax > 5 ? 'warn' : 'ok') : 'gris', 'Peso de salida contra relleno', dif.length ? 'diferencia máxima ' + MK.num(difMax, 1) + ' %' : '—'],
     [nums.length ? (saltos.length ? 'warn' : 'ok') : 'gris', 'Contador sin saltos', nums.length ? (saltos.length ? 'faltan: ' + saltos.join(', ') : nums[0] + (nums.length > 1 ? ' → ' + nums[nums.length - 1] : '')) : '—'],
-    [mtoMes.length ? 'ok' : 'warn', 'Mantenimiento', mtoMes.length ? mtoMes.length + ' servicio(s): ' + mtoMes.map(function (x) { return x.equipo + ' · ' + x.tipo; }).join(', ') : 'sin registros en el mes']
+    [mtoMes.length ? 'ok' : 'warn', 'Mantenimiento', mtoMes.length ? mtoMes.length + ' servicio(s): ' + mtoMes.map(function (x) { return x.equipo + ' · ' + x.tipo; }).join(', ') : 'sin registros en el período']
   ];
   var col = { ok: 'var(--ok)', bad: 'var(--bad)', warn: 'var(--amber)', gris: 'var(--gris)' }, ico = { ok: 'check', bad: 'x', warn: 'alerta', gris: 'circulo' };
   var rec = A.reduce(function (s, a) { return s + a.kgTotal; }, 0), tra = C.reduce(function (s, c) { return s + (c.sinPeso ? 0 : c.kgEntrada); }, 0), des = S.reduce(function (s, x) { return s + x.kgPlanta; }, 0);
-  var t = (b.tratamiento || {}).totales || {};
-  var h = MK.cabeza('Reporte mensual · ' + MK.mesNombre(MES_REP), 'El libro de control: cada punto del protocolo con los registros del mes. Sale del sistema, no se escribe a mano.',
-    MK.chips(meses.map(function (x) { return [x, MK.mesNombre(x).split(' ')[0].replace(/^./, function (z) { return z.toUpperCase(); })]; }), MES_REP, 'mesRep') + '<button class="btn pri noimp" onclick="window.print()">' + MK.ic('imprimir', 16) + 'PDF del mes</button>');
+  var t = {kgEntrado:rec, actas:A.length, kgTratado:tra, ciclos:C.length, porTratar:rec-tra};
+  var h = MK.cabeza((REP_MODO === 'mes' ? 'Reporte mensual · ' : 'Reporte de planta · ') + periodoTexto, 'Libro de control del período: ' + fdm(fechas[0]) + ' al ' + fdm(fechas[1]) + '. Actas por fecha de recepción, ciclos por fecha de tratamiento y despachos por fecha de salida.',
+    '<button class="btn pri noimp" onclick="window.print()">' + MK.ic('imprimir', 16) + 'PDF del período</button>');
+  h += reporteControles();
   h += '<div class="small muted" style="text-align:right;margin:-6px 0 8px;font-weight:700;letter-spacing:.3px">' + MK.esc(b.formularioReporte || 'F-PLA-03 · VERSIÓN 1 / OCT-26') + ' · Reporte mensual de planta</div>';
   h += '<div class="sem">' + sem.map(function (s) { return '<div class="s"><span class="d" style="background:' + col[s[0]] + '">' + MK.ic(ico[s[0]], 15) + '</span><b>' + MK.esc(s[1]) + '</b><span>' + MK.esc(s[2]) + '</span></div>'; }).join('') + '</div>';
   h += '<div class="card" style="margin-bottom:14px"><h3>Cadena de custodia</h3><div class="cadena"><div><span class="t1">Recibido</span><b class="num">' + kg(rec) + '</b><span>' + A.length + ' actas</span></div>' +
     '<div><span class="t1">Tratado</span><b class="num">' + kg(tra) + '</b><span>' + (nums.length ? 'ciclos ' + nums[0] + '–' + nums[nums.length - 1] : 'sin ciclos') + '</span></div>' +
     '<div><span class="t1">Despachado</span><b class="num">' + kg(des) + '</b><span>' + (S.length ? S.map(function (s) { return s.salidaId + (s.reciboEmas ? ' · recibo ' + s.reciboEmas : ''); }).join(' · ') : 'sin despachos') + '</span></div></div></div>';
-  h += '<div class="card"><h3>El balance general</h3><div class="small muted" style="margin-bottom:8px">desde que hay registros</div>' + MK.kpis([
+  h += '<div class="card"><h3>Balance del período</h3><div class="small muted" style="margin-bottom:8px">' + MK.esc(periodoTexto) + ' · entradas y salidas registradas</div>' + MK.kpis([
     { e: 'Recibido en actas', v: kg(t.kgEntrado), s: t.actas + ' actas' }, { e: 'Tratado en ciclos', v: kg(t.kgTratado), s: t.ciclos + ' ciclos' },
-    { e: 'Diferencia', v: kg(t.porTratar), s: t.porTratar < 0 ? 'más tratado que recibido' : 'por tratar', c: t.porTratar < -100 ? 'bad' : '' },
-    { e: 'Despachado', v: kg(((b.salidas || {}).totales || {}).kgPlanta), s: ((b.salidas || {}).totales || {}).salidas + ' viajes' }]) +
-    (t.porTratar < -100 ? '<div class="nota">Para que cuadre faltan registros de entrada (actas de meses anteriores o la cuarentena acumulada que se desalojó). Hasta cargarlos, este número se muestra pero no se usa para alertas.</div>' : '') + '</div>';
+    { e: 'Diferencia', v: kg(t.porTratar), s: 'recibido menos tratado en el período' },
+    { e: 'Despachado', v: kg(des), s: S.length + ' viajes' }]) +
+    '<div class="nota">El material tratado o despachado puede proceder de entradas anteriores. La diferencia del período no representa el inventario acumulado.</div>' + '</div>';
   return h;
 }
-function mesRep(m) { MES_REP = m; MK.repintar(); }
+function mesRep(m) { if(!/^\d{4}-\d{2}$/.test(m) || !reporteFechaValida(m+'-01')) return; MES_REP = m; REP_MODO='mes'; MK.repintar(); }
 
 /* ═══════════ PEDIR UN PAGO ═══════════ */
 /* ═══════════ FICHA Y PLAN DEL EQUIPO (api 3.5.3) ═══════════
@@ -816,3 +849,4 @@ MK.iniciar({
 </script>
 </body>
 </html>
+
