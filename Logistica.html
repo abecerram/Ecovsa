@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 
 <link rel="stylesheet" href="estilos-operaciones.css">
+<link rel="stylesheet" href="clientes-empresa.css">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
 <script src="puente.js?v=logistica"></script>
 <script src="tema.js"></script>
@@ -21359,22 +21360,24 @@ function c44HtmlEmpresa_(){
   var E = C44.empF && C44.empF.empresa && C44.empF.empresa.clave === C44.emp ? C44.empF.empresa : null, por = {};
   if(E) E.sedes.forEach(function(s){ por[s.id] = s; });
   var nom = todas[0].empresa, at = todas.filter(function(c){ var k = c44Svc_(c); return k === "sincontacto" || (k !== "fuera" && k !== "suspendido" && (c.urg === "atrasado" || c.urg === "vencido") && !c44Prog_(c)); });
+  var estados = { activo: ["activa", "activas"], suspendido: ["suspendida", "suspendidas"] };
   var cuenta = {}; todas.forEach(function(c){ var k = c44Svc_(c); cuenta[k] = (cuenta[k] || 0) + 1; });
   var kgMes = E ? E.sedes.reduce(function(a, s){ return a + (s.kgMes || 0); }, 0) : null, sob = E ? E.sedes.filter(function(s){ return s.planKg && s.kgMes > s.planKg; }) : [];
   var ruc = todas.map(function(c){ return c.ruc; }).filter(Boolean)[0] || "";
-  var h = nav + '<div class="c44-cab"><div class="c44-mig g">Empresa · ' + todas.length + ' sucursales</div><div class="c44-tt"><h2>' + esc(nom) + '</h2>' + (at.length ? '<span class="c44-ch ro">' + at.length + ' por atender</span>' : '<span class="c44-ch ve">Todas al día</span>') + '</div>' +
-    '<div class="c44-sub">' + (ruc ? 'RUC ' + esc(ruc) + ' · ' : '') + todas.map(function(c){ return esc(c.zona || "—"); }).filter(function(z, i, a){ return a.indexOf(z) === i; }).join(", ") + '</div>' +
+  var h = nav + '<div class="ce44"><div class="c44-cab ce44-cab"><div class="ce44-enc"><div><div class="c44-mig g">Empresa</div><div class="c44-tt"><h2>' + esc(nom) + '</h2>' + (at.length ? '<span class="c44-ch ro">' + at.length + ' por atender</span>' : '<span class="c44-ch ve">Todas al día</span>') + '</div>' +
+    '<div class="c44-sub">' + (ruc ? 'RUC ' + esc(ruc) + ' · ' : '') + todas.map(function(c){ return esc(c.zona || "—"); }).filter(function(z, i, a){ return a.indexOf(z) === i; }).join(", ") + '</div></div>' +
+    '<button type="button" class="c44-btn ce44-descarga" data-ce44-descarga aria-haspopup="dialog">' + c44Ic_("doc", 17) + ' Recibos de la empresa</button></div>' +
     '<div class="c44-acc"><button class="c44-btn v" onclick="dlgRutaC2_(c44EmpTodas_(C44.emp).filter(function(c){return c.activo;}).map(function(c){return c.id;}))">' + c44Ic_("mas", 14) + ' Varias sedes a una ruta</button>' +
     '<button class="c44-btn" onclick="c44RenEmp_()">' + c44Ic_("edit", 14) + ' Cambiar el nombre</button><button class="c44-btn" onclick="c44SumarSede_()">' + c44Ic_("unir", 14) + ' Unir otra sede</button></div></div>';
-  h += '<section class="c44-sec"><h3>La empresa en números</h3><div class="c44-k">' +
-    [[todas.length, "sucursales", Object.keys(cuenta).map(function(k){ return cuenta[k] + " " + C44_SVC[k][0].toLowerCase(); }).join(" · ")], [at.length, "por atender", at.slice(0, 3).map(c44Nom_).join(", ") || "ninguna", at.length ? "ro" : ""],
+  h += '<section class="c44-sec ce44-resumen" aria-label="Resumen de la empresa"><div class="c44-k">' +
+    [[todas.length, "sucursales", Object.keys(cuenta).map(function(k){ return cuenta[k] + " " + (estados[k] ? estados[k][cuenta[k] > 1 ? 1 : 0] : C44_SVC[k][0].toLowerCase()); }).join(" · ")], [at.length, "por atender", at.slice(0, 3).map(c44Nom_).join(", ") || "ninguna", at.length ? "ro" : ""],
      [kgMes === null ? "…" : nIni_(kgMes, 1) + " kg", "este mes", "todas las sedes"], [E ? sob.length + " de " + todas.length : "…", "con sobrepeso este mes", sob.map(function(s){ return s.sucursal; }).join(", ") || "ninguna", sob.length ? "am" : ""]]
     .map(function(x){ return '<div class="' + (x[3] || "") + '"><b>' + x[0] + '</b><span>' + x[1] + '</span><small>' + esc(x[2]) + '</small></div>'; }).join("") + '</div></section>';
-  h += '<section class="c44-sec"><h3>Sus sucursales</h3><div class="c44-tw"><table class="c44-t"><thead><tr><th>Sucursal</th><th>Servicio</th><th>Frecuencia</th><th>Visitas</th><th>Última</th><th>Próxima</th><th>Kg por visita</th><th>Kg este mes</th></tr></thead><tbody>' +
+  h += '<section class="c44-sec ce44-sedes"><h3>Sucursales</h3><div class="c44-tw"><table class="c44-t"><thead><tr><th scope="col">Sucursal</th><th>Servicio</th><th>Frecuencia</th><th>Visitas</th><th>Última</th><th>Próxima</th><th>Kg por visita</th><th>Kg este mes</th></tr></thead><tbody>' +
     todas.map(function(c){ var k = c44Svc_(c), v = c44Vis_(c), s = por[c.id];
-      return '<tr onclick="c44Sede_(' + c.id + ')"><td><b>' + esc(c44Nom_(c)) + '</b><small>' + esc(c.zona || "—") + '</small></td><td><span class="c44-ch s ' + C44_SVC[k][1] + '"><i></i>' + C44_SVC[k][0] + '</span></td><td><b class="fq">' + esc(c.frecuencia || "—") + '</b></td>' +
+      return '<tr onclick="if(!event.target.closest(\'button\')) c44Sede_(' + c.id + ')"><td><button type="button" class="ce44-sede" onclick="c44Sede_(' + c.id + ')"><span><b>' + esc(c44Nom_(c)) + '</b><small>' + esc(c.zona || "—") + '</small></span><span aria-hidden="true">›</span></button></td><td><span class="c44-ch s ' + C44_SVC[k][1] + '"><i></i>' + C44_SVC[k][0] + '</span></td><td><b class="fq">' + esc(c.frecuencia || "—") + '</b></td>' +
         '<td><span class="c44-ch ' + v[1] + '">' + v[0] + '</span></td><td>' + c44Corta_(c.ultima) + '</td><td>' + (c.proxima ? c44Corta_(c.proxima) : "—") + '</td><td>' + (c.kgVisita ? nIni_(c.kgVisita, 1) : "—") + '</td>' +
-        '<td>' + (s ? nIni_(s.kgMes, 1) + (s.planKg ? ' <small class="' + (s.kgMes > s.planKg ? "ro" : "") + '">de ' + nIni_(s.planKg, 0) + '</small>' : '') : "…") + '</td></tr>'; }).join("") + '</tbody></table></div></section>';
+        '<td>' + (s ? nIni_(s.kgMes, 1) + (s.planKg ? ' <small class="' + (s.kgMes > s.planKg ? "ro" : "") + '">de ' + nIni_(s.planKg, 0) + '</small>' : '') : "…") + '</td></tr>'; }).join("") + '</tbody></table></div></section></div>';
   return h;
 }
 
@@ -28007,6 +28010,7 @@ window.addEventListener('resize',p399Alto_);
 <script src="recibos-canales3107.js?v=3113"></script>
 <script src="recibos-ficha.js"></script>
 <script src="recibos-lote.js?v=3115"></script>
+<script src="recibos-empresa.js"></script>
 <script>
 (function(mostrarOriginal){
   mostrarTab = function(tab){
