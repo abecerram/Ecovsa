@@ -19607,12 +19607,16 @@ function e41IrP_(i){ var p = E41.d.paradas[i]; if(!p) return; var t = E41.dia ? 
 function e41Vx_(v){ E41.vx = v; document.querySelectorAll("#e41-cuerpo .m2-vx button").forEach(function(b){ b.classList.toggle("on", b.textContent === "×" + v); }); }
 function e41Pausa_(){ E41.jug = false; var b = $("e41-play"); if(b) b.textContent = "▶"; }
 function e41Parar_(){ e41Pausa_(); if(E41.tm){ clearInterval(E41.tm); E41.tm = null; } }
+function e41VistaActiva_(){
+  var cuerpo = $("e41-cuerpo");
+  return !!(cuerpo && $("e41-t") && cuerpo.closest("#pantalla-estudio.activa, #pantalla-cierre.activa #ca-slot-gps"));
+}
 function e41Play_(){
-  var T = E41.d && E41.d.traza; if(!T || !T.length) return;
+  var T = E41.d && E41.d.traza; if(!T || !T.length || !e41VistaActiva_()) return;
   E41.jug = !E41.jug; $("e41-play").textContent = E41.jug ? "❚❚" : "▶";
   if(E41.jug && E41.t >= T[T.length - 1][0]) e41Poner_(T[0][0]);
   if(!E41.tm) E41.tm = setInterval(function(){
-    if(!$("pantalla-estudio") || !$("pantalla-estudio").classList.contains("activa")){ e41Parar_(); return; }
+    if(!e41VistaActiva_()){ e41Parar_(); return; }
     if(!E41.jug) return;
     var fin = E41.d.traza[E41.d.traza.length - 1][0], t = E41.t + E41.vx * 0.1;
     if(t >= fin){ t = fin; e41Pausa_(); }
