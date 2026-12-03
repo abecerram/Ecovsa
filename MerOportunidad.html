@@ -162,6 +162,24 @@
 .enl-nota{font-size:12.5px;color:var(--muted);margin-top:10px}
 .ban.am{border-left-color:var(--amber);background:#fffbef}
 .ban.okv{border-left-color:var(--ok);background:#f4fbf0}
+
+/* api 3.122 · corregir una propuesta firmada */
+.cf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.cf-col{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}.cf-col h3{margin:0 0 8px;font-size:13px}
+.cf-col.v1{background:#f6f8fb}.cf-col.v2{border-color:#9fcf86;background:#f6fbf3;box-shadow:inset 0 0 0 1px #bfe3a8}
+.cf-fila{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line2);font-size:13px}.cf-fila:last-of-type{border-bottom:0}
+.cf-fila span{color:var(--muted)}.cf-fila b{text-align:right;font-weight:700}
+.cf-notas{font-size:12.5px;color:#3d4a60;background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:8px;line-height:1.45;white-space:pre-line}
+.cf-cambios{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;min-height:26px}
+.cf-chip{background:#fff8e6;border:1px solid #f0d58a;color:#6b4e00;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}
+.cf-chip.sube{background:#fdecea;border-color:#f3c2c4;color:#8c1d22}.cf-chip.baja{background:#eaf6e4;border-color:#bfe3b3;color:#1e5a2a}
+.cf-vacio{font-size:12.5px;color:var(--muted)}
+.cf-auto{margin-top:12px;border:1px solid #bfe5cc;background:#f3fbf5;border-radius:12px;padding:10px 12px;font-size:13px}.cf-auto>b{display:block;margin-bottom:4px}
+.cf-auto div{display:flex;gap:8px;padding:2px 0}.cf-auto i{font-style:normal;color:#2f9e44;font-weight:900}.cf-auto span b{display:inline}
+.cf-hist{width:100%;border-collapse:collapse;margin-top:8px}.cf-hist td,.cf-hist th{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+.cf-hist th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.cf-tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:800}.cf-tag.f{background:#eaf6e4;color:#1e5a2a}.cf-tag.p{background:#fff3cd;color:#6b4e00}
+@media(max-width:700px){.cf-grid{grid-template-columns:1fr}}
 .ban .acc{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
 .cli-banco{display:flex;flex-direction:column;gap:6px;background:#fff8e6;border:1px solid #f1d48a;border-radius:10px;padding:9px 10px;font-size:12.5px}
 /* api 3.9 · bandeja temporal y revisión con los datos al lado */
@@ -627,11 +645,19 @@
   function pintarBans() {
     var h = '';
     if (GER) h += '<div class="ban gris">' + IC('ojo', 18) + '<div class="bx"><b>Modo consulta</b><p>Estás viendo la ficha como gerencia. La edición corresponde a mercadeo.</p></div></div>';
-    else if (cerrada() && (OP.estado === 'Firmado' || SUP)) {
+    else if (cerrada() && (OP.estado === 'Firmado' || SUP || puedeCorregir())) {
       h += '<div class="ban ok">' + IC('check', 18) + '<div class="bx"><b>El cliente ya firmó · está en «' + E(OP.estado) + '»</b><p>' +
-        (SUP ? (REABIERTA ? 'La reabriste: tus cambios se guardan como supervisión. Cuídalo: lo que dice ya está firmado por el cliente.' : 'Ya no se modifica, pero como supervisión puedes reabrirla si hay un error.')
+        (puedeCorregir() ? 'Ya no se modifica. Si algo no se contempló en el acuerdo, corrígelo aquí: se crea la versión ' + (numVersiones() + 1) + ' de la propuesta y la firmada queda guardada.'
+          : SUP ? (REABIERTA ? 'La reabriste: tus cambios se guardan como supervisión. Cuídalo: lo que dice ya está firmado por el cliente.' : 'Ya no se modifica, pero como supervisión puedes reabrirla si hay un error.')
           : 'Ya no se modifica. Si hay un error, pídele a supervisión que la reabra.') + '</p></div>' +
-        (SUP && !REABIERTA ? '<button class="btn" data-a="reabrir-ficha">' + IC('lapiz', 15) + ' Reabrir</button>' : '') + '</div>';
+        (SUP && !REABIERTA ? '<button class="btn" data-a="reabrir-ficha">' + IC('lapiz', 15) + ' Reabrir</button>' : '') +
+        (puedeCorregir() ? '<button class="btn pri" data-a="corregir-firmada">' + IC('lapiz', 15) + ' Corregir propuesta firmada</button>' : '') + '</div>';
+    }
+    /* api 3.122 · si ya hay una versión nueva de la propuesta firmada, se avisa en qué va */
+    if (!GER && numVersiones() > 1) {
+      var uv = D.versiones[0];
+      h += '<div class="ban am">' + IC('renovar', 18) + '<div class="bx"><b>Versión ' + E(uv.n) + ' de la propuesta · ' + (uv.estado === 'firmada' ? 'firmada' : 'espera la firma del cliente') + '</b><p>La versión anterior firmada está guardada. Cuenta, facturación, Logística y Cobros ya tienen los datos nuevos; cada área fue avisada.</p></div>' +
+        '<button class="btn pri" data-a="ver-versiones">Ver versiones</button></div>';
     }
     var rE = (D.enlace && D.enlace.respuesta) || '';
     if (OP.estado === 'Rechazado' && rE !== 'rechazo') h += '<div class="ban bad">' + IC('alerta', 18) + '<div class="bx"><b>Oportunidad perdida</b><p>Motivo: ' + E(OP['motivo perdida'] || 'sin motivo') + (OP['fecha cierre'] ? ' · ' + MK.fechaCorta(OP['fecha cierre']) : '') + '</p></div></div>';
@@ -1732,6 +1758,8 @@
       case 'copiar-enlace': copiar(enlaceFormulario(), 'Enlace copiado. Pégalo en el WhatsApp del cliente.'); break;
       case 'ver-propuesta': verPropuesta(); break;
       case 'envio-propuesta': hojaEnvioPropuesta(); break;
+      case 'corregir-firmada': hojaCorregirFirmada(); break;
+      case 'ver-versiones': hojaVersiones(); break;
       case 'pedir-inspeccion': hojaInspeccion(); break;
       case 'usar-rec': usarRecomendacion(); break;
       case 'nota-quitar': NOTAS.splice(+i, 1); notaEditada(); pintarNotas(); break;
@@ -1851,6 +1879,70 @@
       (etapa === 'Firmado' ? '<div class="aviso az" style="margin-top:10px">Se gana cuando el cliente firma. Sube el ' + (unica() ? 'documento firmado' : 'contrato firmado') + ' en Documentos. Al quedar en «Firmado» la ficha se cierra a la edición y las tareas pendientes se cierran solas.</div>' : '') +
       aviso + '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="et-ok">Mover</button></div>');
     $('et-ok').onclick = function () { var b = this; MK.ocupado(b, true); mover(etapa).then(function (ok) { MK.ocupado(b, false); if (ok) MK.cerrarHoja(); }); };
+  }
+  /* ═══ api 3.122 · Corregir una propuesta ya firmada (versión nueva de la misma propuesta) ═══
+     El servidor dice si se puede (D.puedeCorregirPropuesta) y guarda las versiones (D.versiones, la más nueva primero).
+     Crear la versión actualiza solo la cuenta y la facturación, Logística y Cobros, el documento para el cliente y la actividad,
+     y avisa a Gerencia, Logística y Cobros. Mercadeo corrige directo; lo ya facturado u operado antes del inicio no cambia. */
+  function numVersiones() { return D && Array.isArray(D.versiones) ? D.versiones.length : 0; }
+  function puedeCorregir() { return !!(D && !GER && cerrada() && D.puedeCorregirPropuesta === true); }
+  function bsV(n) { return 'B/. ' + Number(n || 0).toFixed(2); }
+  function fVer(f) { return f ? MK.fechaCorta(String(f).slice(0, 10)) : '—'; }
+  function hojaCorregirFirmada() {
+    var vig = (D.versiones || [])[0] || { n: 1, precio: Number(OP['costo visita'] || 0), frecuencia: OP.frecuencia || '', fechaPropuesta: OP['fecha propuesta'] || '', inicio: OP['inicio servicio'] || '', notas: OP.notasPropuesta || '', firmada: OP['fecha cierre'] || '' };
+    var frecs = (D.frecuencias && D.frecuencias.length ? D.frecuencias : ['Semanal', 'Quincenal', 'Mensual']);
+    var fila = function (k, x) { return '<div class="cf-fila"><span>' + k + '</span><b>' + x + '</b></div>'; };
+    MK.hoja('<h2>Corregir la propuesta firmada</h2><p class="small muted">' + E(OP.empresa) + ' · ' + E(COD) + '. Se crea la <b>versión ' + (numVersiones() + 1) + '</b>; la versión ' + E(vig.n) + ' queda guardada como firmada. Nada se borra.</p>' +
+      '<div class="cf-grid"><div class="cf-col v1"><h3>Versión ' + E(vig.n) + ' · firmada' + (vig.firmada ? ' el ' + E(fVer(vig.firmada)) : '') + '</h3>' +
+      fila('Precio por visita', bsV(vig.precio)) + fila('Frecuencia', E(vig.frecuencia || '—')) + fila('Fecha de la propuesta', E(fVer(vig.fechaPropuesta))) + fila('Inicio del servicio', E(fVer(vig.inicio))) +
+      '<div class="cf-notas">' + E(vig.notas || 'Sin notas.') + '</div></div>' +
+      '<div class="cf-col v2"><h3>Versión ' + (numVersiones() + 1) + ' · nueva</h3>' +
+      '<label class="lb" for="cf-precio">PRECIO POR VISITA (B/.)</label><input class="in" id="cf-precio" type="number" step="0.01" min="0" value="' + E(vig.precio) + '">' +
+      '<label class="lb" for="cf-frec">FRECUENCIA</label><select class="sel" id="cf-frec">' + frecs.map(function (f) { return '<option' + (String(f) === String(vig.frecuencia) ? ' selected' : '') + '>' + E(f) + '</option>'; }).join('') + '</select>' +
+      '<label class="lb" for="cf-fp">FECHA DE LA PROPUESTA</label><input class="in" id="cf-fp" type="date" value="' + E(String(vig.fechaPropuesta || '').slice(0, 10)) + '">' +
+      '<label class="lb" for="cf-ini">INICIO DEL SERVICIO</label><input class="in" id="cf-ini" type="date" value="' + E(String(vig.inicio || '').slice(0, 10)) + '">' +
+      '<label class="lb" for="cf-notas">NOTAS DE LA PROPUESTA</label><textarea class="in" id="cf-notas" rows="4">' + E(vig.notas || '') + '</textarea></div></div>' +
+      '<label class="lb" for="cf-motivo">QUÉ NO SE CONTEMPLÓ EN EL ACUERDO (OBLIGATORIO)</label><input class="in" id="cf-motivo" autocomplete="off" placeholder="Ej.: faltó incluir la segunda sede y el precio acordado en la reunión">' +
+      '<div class="cf-cambios" id="cf-cambios"><span class="cf-vacio">Todavía no cambiaste nada.</span></div>' +
+      '<div class="cf-auto"><b>Al crear la versión se actualiza solo, y cada área recibe el aviso:</b>' +
+      '<div><i>✓</i><span><b>Cuenta y facturación</b>: precio, servicios y fechas nuevos, desde el inicio del servicio. Lo anterior no se altera.</span></div>' +
+      '<div><i>✓</i><span><b>Logística</b>: frecuencia, sedes, kilos y fecha de inicio (para las rutas).</span></div>' +
+      '<div><i>✓</i><span><b>Cobros</b>: precio, facturación y vigencia.</span></div>' +
+      '<div><i>✓</i><span><b>Documento para el cliente</b>: propuesta con las notas nuevas, lista para enviar y que la firme otra vez.</span></div>' +
+      '<div><i>✓</i><span><b>Actividad del cliente</b> y aviso a Gerencia.</span></div></div>' +
+      '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="cf-crear" disabled>Crear versión ' + (numVersiones() + 1) + '</button></div>', { ancha: true });
+    var q = function (i) { return document.getElementById(i); };
+    function leer() { return { precio: Number(q('cf-precio').value || 0), frecuencia: q('cf-frec').value, fechaPropuesta: q('cf-fp').value, inicio: q('cf-ini').value, notas: q('cf-notas').value.trim(), motivo: q('cf-motivo').value.trim() }; }
+    function igual(a, b) { return String(a == null ? '' : a).slice(0, 10) === String(b == null ? '' : b).slice(0, 10); }
+    function actualizar() {
+      var n = leer(), c = [];
+      if (n.precio !== Number(vig.precio)) { var pc = vig.precio ? Math.round((n.precio - vig.precio) / vig.precio * 100) : 0; c.push('<span class="cf-chip ' + (pc > 0 ? 'sube' : 'baja') + '">Precio ' + bsV(vig.precio) + ' → ' + bsV(n.precio) + (vig.precio ? ' (' + (pc > 0 ? '+' : '') + pc + ' %)' : '') + '</span>'); }
+      if (n.frecuencia !== String(vig.frecuencia)) c.push('<span class="cf-chip">Frecuencia ' + E(vig.frecuencia) + ' → ' + E(n.frecuencia) + '</span>');
+      if (!igual(n.fechaPropuesta, vig.fechaPropuesta)) c.push('<span class="cf-chip">Fecha de la propuesta ' + E(fVer(vig.fechaPropuesta)) + ' → ' + E(fVer(n.fechaPropuesta)) + '</span>');
+      if (!igual(n.inicio, vig.inicio)) c.push('<span class="cf-chip">Inicio ' + E(fVer(vig.inicio)) + ' → ' + E(fVer(n.inicio)) + '</span>');
+      if (n.notas !== String(vig.notas || '').trim()) c.push('<span class="cf-chip">Notas de la propuesta cambiadas</span>');
+      q('cf-cambios').innerHTML = c.length ? c.join('') : '<span class="cf-vacio">Todavía no cambiaste nada.</span>';
+      q('cf-crear').disabled = !(c.length && n.motivo.length >= 5 && n.precio > 0);
+    }
+    ['cf-precio', 'cf-frec', 'cf-fp', 'cf-ini', 'cf-notas', 'cf-motivo'].forEach(function (id) { q(id).addEventListener('input', actualizar); q(id).addEventListener('change', actualizar); });
+    q('cf-crear').onclick = function () {
+      var b = this; MK.ocupado(b, true, 'Creando…');
+      MK.api('api_crmCorregirPropuesta', MK.pin, COD, leer()).then(function (r) {
+        MK.ocupado(b, false);
+        if (!r || !r.ok) { MK.aviso((r && r.error) || 'No se pudo crear la versión.'); return; }
+        MK.cerrarHoja(); MK.aviso('Versión ' + (r.version || numVersiones() + 1) + ' creada. Se avisó a Gerencia, Logística y Cobros.');
+        MK.cambio({ tipo: 'propuesta', ref: COD }); cargar();
+      }, function (e) { MK.ocupado(b, false); MK.aviso(e.message || 'Sin conexión.'); });
+    };
+  }
+  function hojaVersiones() {
+    var V = D.versiones || []; if (!V.length) return;
+    MK.hoja('<h2>Versiones de la propuesta</h2><p class="small muted">Así sale en «Propuestas y contratos» de ' + E(OP.empresa) + ': es la misma propuesta (' + E(COD) + '), con ' + V.length + ' versiones.</p>' +
+      '<table class="cf-hist"><tr><th>Versión</th><th>Estado</th><th>Qué dice</th></tr>' + V.map(function (x, i) {
+        var rep = i > 0 && x.estado === 'firmada';
+        return '<tr><td><b>' + E(COD) + ' · v' + E(x.n) + '</b><br><span class="small muted">' + E(fVer(x.fecha)) + (x.usuario ? ' · ' + E(x.usuario) : '') + '</span></td><td><span class="cf-tag ' + (x.estado === 'firmada' ? 'f' : 'p') + '">' + (rep ? 'Firmada · reemplazada' : x.estado === 'firmada' ? 'Firmada' : 'Por firmar') + '</span></td>' +
+          '<td><b>' + bsV(x.precio) + '</b> por visita · ' + E(x.frecuencia || '') + ' · inicio ' + E(fVer(x.inicio)) + (x.motivo ? '<br><span class="small muted">Motivo: ' + E(x.motivo) + '</span>' : '') + '</td></tr>';
+      }).join('') + '</table><div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cerrar</button></div>', { ancha: true });
   }
   function hojaReabrir() {
     var abiertas = ETAPAS.slice(0, 6);
