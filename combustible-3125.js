@@ -22,8 +22,8 @@
     return '<button type="button" class="pl-btn" data-fuel="' + accion + '" data-valor="' + esc(valor) + '"' + presionado + '>' + esc(texto) + '</button>';
   }
 
-  function metricas(datos) {
-    return '<dl class="fu3125-metricas">' + datos.map(([t,v]) => '<div><dt>' + t + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
+  function metricas(datos,clase='') {
+    return '<dl class="fu3125-metricas '+clase+'">' + datos.map(([t,v]) => '<div><dt>' + t + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
   }
 
   function balance(r) {
@@ -110,6 +110,11 @@
   }
 
   function compras(dato, f) {
+    const costo=dato.costoRutaPromedio;
+    const promedio=costo?.promedio;
+    const nota=promedio==null?'Sin rutas con datos suficientes en este período.':
+      'Promedio de '+costo.rutasCalculables+' rutas calculables. '+costo.rutasExcluidas+' fuera por falta de datos.';
+    const valorCosto=(promedio==null?'—':dinero(promedio))+'<small class="fu3127-nota">'+esc(nota)+'</small>';
     const lista = dato.compras;
     const dias = agrupar(lista,'fecha').reverse();
     const serie = dias.map(([fecha,filas]) => [dia(fecha),suma(filas,medida)]);
@@ -123,7 +128,8 @@
     const historico = historial.length ? '<section class="fu3125-detalle"><div class="fu3125-cab"><h3>Cargas · ' + esc(historial[0].vehiculo) + '</h3>' +
       boton('cerrar-placa','','Cerrar detalle') + '</div>' + caTabla_(['Fecha','Estación','Odómetro','Litros','Importe','Precio/L'],
         historial.map(c=>[esc(dia(c.fecha)),esc(c.estacion||'—'),c.km?km(c.km):'—',litros(c.litros),dinero(c.monto),c.litros>0?dinero(c.monto/c.litros):'—'])) + '</section>' : '';
-    return metricas([['Importe',dinero(f.monto)],['Litros comprados',litros(f.litros)],['Cargas',f.cargas],['Precio por litro',f.litros>0?dinero(f.monto/f.litros):'—']]) +
+    return metricas([['Importe',dinero(f.monto)],['Litros comprados',litros(f.litros)],['Cargas',f.cargas],['Precio por litro',f.litros>0?dinero(f.monto/f.litros):'—'],['Costo estimado por ruta',valorCosto]],'fu3127-compras') +
+      '<p class="ca-nota">Promedio de rutas cerradas con cobertura completa. Cada costo usa litros estimados y el precio ponderado del vehículo en las cargas que cierran sus ciclos de referencia; estas cargas pueden estar fuera del rango.</p>' +
       '<div class="fu3125-dos"><section><div class="fu3125-cab"><h3>Días con carga</h3><div class="fu3125-acciones">' +
       boton('medida','monto','Gasto',medida==='monto') + boton('medida','litros','Litros',medida==='litros') + '</div></div><div class="fu3125-barras">' +
       (barras || '<p class="ca-nota">Sin cargas registradas en este período.</p>') +
