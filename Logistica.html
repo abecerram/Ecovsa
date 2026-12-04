@@ -15,6 +15,7 @@
 
 <link rel="stylesheet" href="estilos-operaciones.css">
 <link rel="stylesheet" href="clientes-empresa.css">
+<link rel="stylesheet" href="mapa-visitas.css?v=1">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
 <script src="puente.js?v=logistica"></script>
 <script src="tema.js"></script>
@@ -9782,6 +9783,7 @@ if(typeof cfCerrar_==="function") cfCerrar_();
 /* salir del catálogo por cualquier otro lado limpia la marca: si no, el
    botón seguiría prometiendo un editor del que ya nadie venía */
 if(tab !== "clientes" && tab !== "ruta") VENGO_DE_RUTA = false;
+if(tab !== "mapadia" && INI_TAB === "mapadia") window.MapaVisitasDia?.salir();
 
 
 document.querySelectorAll(".pantalla").forEach(function(p){p.classList.remove("activa");});
@@ -13830,12 +13832,18 @@ function mdPintar_(){
       ? esc(fechaLargaIni_(MD.fecha)) + ' · ' + MD.rutas.length + (MD.rutas.length === 1 ? ' ruta' : ' rutas') + ' publicada' + (MD.rutas.length === 1 ? '' : 's') + ' · el avance sale de los recibos cerrados'
       : (MD.clientes.length + MD.sinUbicacion.length) + ' clientes activos · ' + MD.clientes.length + ' con ubicación') + '</div></div><span class="sp"></span>' +
     '<div class="mp-tg"><button class="' + (v === "hoy" ? "on" : "") + '" onclick="MD_V=\'hoy\';mdPintar_()">Rutas</button><button class="' + (v === "cli" ? "on" : "") + '" onclick="MD_V=\'cli\';mdPintar_()">Clientes' + (MD.propuestas.length ? ' · ' + MD.propuestas.length : '') + '</button></div>' +
-    (v === "hoy" ? '<button class="pl-btn" onclick="mdDiaMas_(-1)">◀</button><input type="date" class="pl-btn" style="padding:6px 8px" value="' + MD.fecha + '" onchange="if(this.value)mdCargar_(this.value)"><button class="pl-btn" onclick="mdDiaMas_(1)">▶</button>' : '') +
+    (v === "hoy" ? '<button class="pl-btn" aria-label="Día anterior" onclick="mdDiaMas_(-1)">◀</button><input type="date" aria-label="Fecha de las rutas" class="pl-btn" style="padding:6px 8px" value="' + MD.fecha + '" onchange="if(this.value)mdCargar_(this.value)"><button class="pl-btn" aria-label="Día siguiente" onclick="mdDiaMas_(1)">▶</button>' : '') +
     '<button class="pl-btn" onclick="mdCargar_()" title="Actualizar">⟳</button></div>';
   if(v === "hoy") h += mdHoyHtml_(esHoy); else h += mdCliHtml_();
+  window.MapaVisitasDia?.prepararRepintado();
   $("md-cuerpo").innerHTML = h;
+  window.MapaVisitasDia?.montar();
   if(typeof mkIconos_ === "function"){ try{ mkIconos_($("pantalla-mapadia")); }catch(e){} }
-  setTimeout(function(){ if(v === "hoy") mdMapaHoy_(); else mdMapaCli_(); }, 30);
+  var plano = $("md-mapa");
+  if(plano) setTimeout(function(){
+    if(plano !== $("md-mapa") || !$("pantalla-mapadia").classList.contains("activa")) return;
+    if(v === "hoy") mdMapaHoy_(); else mdMapaCli_();
+  }, 30);
 }
 function mdHoyHtml_(esHoy){
   var R = MD.rutas;
@@ -13890,11 +13898,13 @@ function mdMapaHoy_(){
       if(x.tipo === "planta"){ L.marker(q, { icon: L.divIcon({ className: "", html: '<div class="mp-pl">PLANTA</div>', iconSize: [70, 26], iconAnchor: [35, 13] }) }).addTo(MD_MAP).bindTooltip(esc(x.d.nombre) + ' · recibe ' + esc(x.d.desde) + '–' + esc(x.d.hasta)); return; }
       var p = x.p, e = p.hecha ? "hecha" : (mdAtrasada_(p) ? "tarde" : "pend");
       var sty = e === "pend" ? 'border-color:' + r.color + ';color:' + r.color : (e === "hecha" ? 'box-shadow:0 0 0 2px ' + r.color + ',0 2px 6px rgba(10,30,60,.35)' : '');
-      L.marker(q, { icon: m36Ic_('<div class="mp-n ' + e + '" style="' + sty + '">' + (p.hecha ? '✓' : x.i + 1) + '</div>', 26) }).addTo(MD_MAP)
-        .bindTooltip(esc(p.nombre) + (p.hecha ? ' · hecha ' + esc(p.horaHecha || "") : (e === "tarde" ? ' · atrasada, sin recibo' : (p.horaPlan ? ' · plan ' + esc(p.horaPlan) : ' · pendiente'))));
+      var marca = L.marker(q, { icon: m36Ic_('<div class="mp-n ' + e + '" style="' + sty + '">' + (p.hecha ? '✓' : x.i + 1) + '</div>', 26) }).addTo(MD_MAP);
+      window.MapaVisitasDia?.registrar(marca, r, k, p, x.i);
+      marca.bindTooltip(esc(p.nombre) + (p.hecha ? ' · hecha ' + esc(p.horaHecha || "") : (e === "tarde" ? ' · atrasada, sin recibo' : (p.horaPlan ? ' · plan ' + esc(p.horaPlan) : ' · pendiente'))));
     });
   });
   if(pts.length > 1) MD_MAP.fitBounds(pts, { padding: [30, 30] }); else MD_MAP.setView(B || [8.99, -79.52], 11);
+  window.MapaVisitasDia?.mapaDibujado(MD_MAP);
 }
 function mdCliHtml_(){
   var zon = []; MD.clientes.concat(MD.sinUbicacion).forEach(function(c){ if(c.zona && zon.indexOf(c.zona) < 0) zon.push(c.zona); }); zon.sort();
@@ -28040,6 +28050,7 @@ window.addEventListener('resize',p399Alto_);
 
 <!-- 3.119a · Actividades recibidas en Mi día de Logística -->
 <script id="js-3119a-agenda" src="agenda-logistica3119a.js?v=3119a"></script>
+<script src="mapa-visitas.js?v=1"></script>
 </body>
 
 </html>
