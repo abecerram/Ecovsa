@@ -82,7 +82,7 @@
         '<p class="ca-nota">Sin cierres de ciclos confirmados en este período.</p>') + '</details>';
   }
 
-  function consumo(dato) {
+  function consumoAnterior3128(dato) {
     if (!dato.resumen) return consumoAnterior(dato);
     const rutas=dato.rutas,s=dato.resumen;
     const cobertura=e=>e&&e.kmCubiertos>0?caF_(e.cobertura,1)+'% de los km'+(e.completa?'':' · parcial'):'Sin cobertura';
@@ -107,6 +107,36 @@
       detalleRuta(rutas.find(r=>r.rutaId===seleccion),dato)+
       '<details><summary>Ciclos de tanque por vehículo</summary><p class="ca-nota">Rendimiento = diferencia de odómetro ÷ litros repuestos en la carga de cierre. Se incluyen cargas anteriores o posteriores al filtro necesarias para cerrar los ciclos. Sus litros completos no se atribuyen al consumo del período.</p>'+
       (ciclos.length?caTabla_(['Vehículo','Inicio','Cierre','Distancia','Litros al cierre','Rendimiento del ciclo','Estado'],ciclos):'<p class="ca-nota">Sin ciclos que intersecten este período.</p>')+'</details>';
+  }
+
+  function consumo(dato) {
+    if(!dato.recorridos)return consumoAnterior3128(dato);
+    const s=dato.resumen,i=dato.integridadRecorridos;
+    const valor=v=>v===null?'—':litros(v),importe=v=>v===null?'—':dinero(v);
+    const filas=dato.recorridos.map(r=>{
+      const rutas=r.rutas.map(x=>'<div class="fu3128-item"><b>'+esc('Ruta '+x.rutaId)+'</b> · '+esc(x.estado)+
+        '<p>'+esc([x.salida,x.llegada].filter(Boolean).join('–')||'Sin horas de jornada')+' · '+(x.km===null?'Sin km':km(x.km))+'</p>'+
+        '<p>'+(x.medicion?'Medido: '+litros(x.medicion.litros)+' · '+esc(x.medicion.referencia):x.estimacion?.litros!=null?'Estimado: '+litros(x.estimacion.litros):esc(x.estimacion?.motivo||'Sin consumo atribuible a esta ruta'))+'</p>'+
+        '<p>Costo estimado de ruta: '+importe(x.costoEstimado?.monto??null)+'</p>'+
+        (x.detalleDisponible?boton('ruta',x.rutaId,'Ver detalle de ruta',seleccion===x.rutaId):'')+'</div>').join('');
+      const jornadas=r.jornadas.map(j=>'<div class="fu3128-item"><b>'+esc('Jornada '+j.jornadaId)+'</b> · '+(j.cerrada?'Cerrada':'Abierta')+
+        '<p>'+esc([j.salida,j.llegada].filter(Boolean).join('–'))+' · '+(j.km===null?'Sin km':km(j.km))+' · Estimado: '+valor(j.estimacion.litros)+'</p><p>'+esc(j.estimacion.motivo||'Estimación por kilómetros entre cargas completas')+'</p></div>').join('');
+      const identidad='<div class="fu3128-origen"><details><summary>'+esc(r.titulo)+'</summary><p>'+esc(r.conductor||'Sin conductor')+'</p>'+rutas+jornadas+'</details></div>';
+      const consumo=r.litros===null?'—':litros(r.litros)+' '+caPill_(r.origen==='medido'?'Medido':r.conjunto?'Estimado conjunto':'Estimado',r.origen==='medido'?'v':'i');
+      const estados=[...new Set(r.rutas.map(x=>x.estado))].join(' / ');
+      const estado=(estados?estados+' · ':'')+(r.jornadas.length?(r.cobertura===null?'Cobertura no determinable':caF_(r.cobertura,1)+'% de km conocidos'+(r.completa?'':' · parcial')):'Sin jornada')+
+        (r.motivos.length?' · '+r.motivos.join(' · '):'');
+      return [esc(dia(r.fecha)),esc(r.vehiculo),identidad,r.km===null?'—':km(r.km),consumo,
+        r.rendimiento===null?'—':caF_(r.rendimiento,2)+' km/L',importe(r.costoEstimado)+(r.costoEstimado!==null&&r.conjunto?'<small class="fu3127-nota">Del conjunto</small>':'')+(r.costoEstimado!==null&&r.origen==='medido'?'<small class="fu3127-nota">Sobre consumo estimado</small>':''),'<div class="fu3128-estado">'+esc(estado)+'</div>'];
+    });
+    const ciclos=dato.ciclos.map(c=>[esc(c.vehiculo),esc(dia(c.desde)),esc(dia(c.hasta)),c.km===null?'—':km(c.km),valor(c.litros),c.rendimiento===null?'—':caF_(c.rendimiento,2)+' km/L',esc(c.motivo||'Carga completa por regla operativa')]);
+    return metricas([['Recorrido registrado',s.jornadas?km(s.km):'—'],['Consumo estimado',valor(s.litrosEstimados)],['Rendimiento entre cargas',s.rendimientoCiclos===null?'—':caF_(s.rendimientoCiclos,2)+' km/L'],['Cobertura por km',s.km?caF_(s.cobertura,1)+'%':'—']])+
+      '<h3>Recorridos · consumo, rendimiento y costo</h3><p class="ca-nota">'+i.rutas+' rutas publicadas y '+i.jornadas+' jornadas en '+i.filas+' filas. '+i.jornadasSinRuta+' jornadas sin ruta asociada; '+i.rutasSinJornada+' rutas sin jornada.</p>'+
+      '<p class="ca-nota">Cada conjunto se muestra una sola vez. Abre la identificación para ver sus rutas y jornadas. Las estimaciones por kilómetros se distinguen de las mediciones directas; las compras se consultan por separado.</p>'+
+      (filas.length?caTabla_(['Fecha','Vehículo','Ruta / recorrido','Kilómetros','Consumo','Rendimiento','Costo estimado','Estado y cobertura'],filas):'<p class="ca-nota">Sin rutas ni jornadas registradas en este período.</p>')+
+      detalleRuta(dato.rutas.find(r=>r.rutaId===seleccion),dato)+
+      '<details><summary>Ciclos de referencia por vehículo</summary><p class="ca-nota">Datos de referencia: sus litros completos no se suman de nuevo a los recorridos.</p>'+
+      (ciclos.length?caTabla_(['Vehículo','Inicio','Cierre','Distancia','Litros al cierre','Rendimiento','Estado'],ciclos):'<p class="ca-nota">Sin ciclos de referencia.</p>')+'</details>';
   }
 
   function compras(dato, f) {
