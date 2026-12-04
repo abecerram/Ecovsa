@@ -49,13 +49,15 @@
     return '<section class="fu3125-detalle"><div class="fu3125-cab"><h3>' + esc(r.vehiculo || r.rutaId) + ' · ' + esc(dia(r.fecha)) + '</h3>' +
       '<div class="fu3125-acciones">' + accion + boton('cerrar-ruta', '', 'Cerrar ruta') + '</div></div>' +
       '<p class="ca-nota">' + esc([r.conductor, r.salida && r.llegada && r.salida + '–' + r.llegada, r.fuenteKm].filter(Boolean).join(' · ')) + '</p>' +
-      metricas([['Recorrido',r.km===null?'—':km(r.km)],['Consumo medido',medicion?litros(medicion.litros):'—'],
-        ['Meta de rendimiento',medicion?.meta?caF_(medicion.meta,2)+' km/L':'—'],['Litros esperados',r.esperado===null?'—':litros(r.esperado)]]) +
+      metricas([['Recorrido',r.km===null?'—':km(r.km)],['Consumo medido',medicion?litros(medicion.litros):'Sin medición directa'],
+        ['Consumo estimado',r.estimacion?.litros!=null?litros(r.estimacion.litros):'—'],['Cobertura estimada',r.estimacion?caF_(r.estimacion.cobertura,1)+'%':'—']]) +
+      (r.estimacion?'<p class="ca-nota">'+esc(r.estimacion.motivo || 'Estimación por km entre cargas completas; no es una medición directa de esta ruta.')+'</p>':'') +
+      (r.estimacion?.ciclos?.length?'<p class="ca-nota">Ciclos de referencia: '+r.estimacion.ciclos.map(c=>esc(dia(c.desde)+' a '+dia(c.hasta))+' · '+caF_(c.rendimiento,2)+' km/L'+(c.tipo==='referencia'?' (referencia anterior)':'')).join(' · ')+'</p>':'') +
       (medicion ? '<p class="ca-nota">Fuente: ' + esc(medicion.referencia) + ' · registrado por ' + esc(medicion.por) + '</p>' : '') +
       (editando && dato.puedeMedir ? form(r) : '') + '</section>';
   }
 
-  function consumo(dato) {
+  function consumoAnterior(dato) {
     const rutas = dato.rutas, medidos = rutas.filter(r => r.medicion && r.km !== null);
     const recorrido = suma(rutas,'km'), kmMedidos = suma(medidos,'km');
     const usados = medidos.reduce((s,r) => s + r.medicion.litros, 0);
@@ -78,6 +80,33 @@
       '<details><summary>Ciclos de tanque por vehículo</summary><p class="ca-nota">El ciclo requiere dos llenados completos confirmados dentro del rango. Incluye las cargas parciales entre ambos llenados.</p>' +
       (ciclos.length ? caTabla_(['Vehículo','Inicio','Cierre','Distancia','Consumo','Rendimiento','Medición'],ciclos) :
         '<p class="ca-nota">Sin cierres de ciclos confirmados en este período.</p>') + '</details>';
+  }
+
+  function consumo(dato) {
+    if (!dato.resumen) return consumoAnterior(dato);
+    const rutas=dato.rutas,s=dato.resumen;
+    const cobertura=e=>e&&e.kmCubiertos>0?caF_(e.cobertura,1)+'% de los km'+(e.completa?'':' · parcial'):'Sin cobertura';
+    const filas=rutas.map(r=>{
+      const e=r.estimacion,med=r.medicion;
+      return [boton('ruta',r.rutaId,[r.conductor,r.salida].filter(Boolean).join(' · ')||r.rutaId,seleccion===r.rutaId),esc(dia(r.fecha)),esc(r.vehiculo||'—'),r.km===null?'—':km(r.km),
+        med?litros(med.litros)+' '+caPill_('Medido','v'):e?.litros!=null?litros(e.litros)+' '+caPill_('Estimado','i'):'—',
+        r.rendimiento===null?'—':caF_(r.rendimiento,2)+' km/L'+(!med?' <small>estimado</small>':''),
+        med?esc(med.referencia):e?.litros!=null?esc(cobertura(e)+(e.kmReferencia>0?' · usa ciclo anterior como referencia':'')):esc(e?.motivo||'Sin datos válidos')];
+    });
+    const diarios=dato.dias.map(d=>[esc(dia(d.fecha)),esc(d.vehiculo),km(d.km),d.litros===null?'—':litros(d.litros),d.km?caF_(d.kmCubiertos/d.km*100,1)+'%':'—',esc(d.motivos.join(' · ')||(d.kmReferencia?'Último ciclo válido como referencia · estimado':'Ciclo que cubre el tramo · estimado'))]);
+    const ciclos=dato.ciclos.map(c=>[esc(c.vehiculo),esc(dia(c.desde)),esc(dia(c.hasta)),c.km===null?'—':km(c.km),c.litros===null?'—':litros(c.litros),c.rendimiento===null?'—':caF_(c.rendimiento,2)+' km/L',esc(c.motivo||'Carga completa por regla operativa')]);
+    const medidos=rutas.filter(r=>r.medicion),litrosMedidos=medidos.reduce((a,r)=>a+r.medicion.litros,0);
+    return metricas([['Recorrido registrado',s.jornadas?km(s.km):'—'],['Consumo estimado',s.litrosEstimados===null?'—':litros(s.litrosEstimados)],
+      ['Rendimiento entre cargas',s.rendimientoCiclos===null?'—':caF_(s.rendimientoCiclos,2)+' km/L'],['Cobertura por km',s.km?caF_(s.cobertura,1)+'%':'—']])+
+      '<p class="ca-nota">Cada carga deja el tanque lleno. El consumo es estimado por kilómetros usando el ciclo correspondiente o el último ciclo válido de referencia; las compras del período se consultan por separado.</p>'+
+      '<p class="ca-nota">'+km(s.kmCubiertos)+' con referencia de '+km(s.km)+' · '+s.jornadasConEstimacion+' de '+s.jornadas+' jornadas con estimación · '+s.ciclosValidos+' ciclos válidos'+(s.ciclosDescartados?' · '+s.ciclosDescartados+' para revisar':'')+'.'+(s.kmReferencia?' '+km(s.kmReferencia)+' estimados usando un ciclo anterior.':'')+(s.litrosEstimados===null?' No hay un ciclo válido aplicable a estas jornadas.':'')+'</p>'+
+      (medidos.length?'<p class="ca-nota">Mediciones directas de rutas: '+litros(litrosMedidos)+' en '+medidos.length+' rutas. Se muestran como mediciones y no se suman otra vez al consumo diario estimado.</p>':'')+
+      '<h3>Consumo diario estimado</h3>'+(diarios.length?caTabla_(['Fecha','Vehículo','Recorrido','Consumo estimado','Cobertura km','Referencia'],diarios):'<p class="ca-nota">Sin jornadas cerradas en este período.</p>')+
+      '<div class="fu3125-cab"><h3>Rendimiento por ruta</h3><span class="ca-nota">Mediciones y estimaciones identificadas por separado</span></div>'+
+      (filas.length?caTabla_(['Ruta','Fecha','Vehículo','Recorrido','Consumo','Rendimiento','Origen y cobertura'],filas):'<p class="ca-nota">Sin rutas cerradas en este período.</p>')+
+      detalleRuta(rutas.find(r=>r.rutaId===seleccion),dato)+
+      '<details><summary>Ciclos de tanque por vehículo</summary><p class="ca-nota">Rendimiento = diferencia de odómetro ÷ litros repuestos en la carga de cierre. Se incluyen cargas anteriores o posteriores al filtro necesarias para cerrar los ciclos. Sus litros completos no se atribuyen al consumo del período.</p>'+
+      (ciclos.length?caTabla_(['Vehículo','Inicio','Cierre','Distancia','Litros al cierre','Rendimiento del ciclo','Estado'],ciclos):'<p class="ca-nota">Sin ciclos que intersecten este período.</p>')+'</details>';
   }
 
   function compras(dato, f) {
