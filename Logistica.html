@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="estilos-operaciones.css">
 <link rel="stylesheet" href="clientes-empresa.css">
 <link rel="stylesheet" href="mapa-visitas.css?v=1">
+<link rel="stylesheet" href="mapa-clientes.css?v=1">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
 <script src="puente.js?v=logistica"></script>
 <script src="tema.js"></script>
@@ -9783,7 +9784,10 @@ if(typeof cfCerrar_==="function") cfCerrar_();
 /* salir del catálogo por cualquier otro lado limpia la marca: si no, el
    botón seguiría prometiendo un editor del que ya nadie venía */
 if(tab !== "clientes" && tab !== "ruta") VENGO_DE_RUTA = false;
-if(tab !== "mapadia" && INI_TAB === "mapadia") window.MapaVisitasDia?.salir();
+if(tab !== "mapadia" && INI_TAB === "mapadia"){
+  window.MapaVisitasDia?.salir();
+  window.MapaClientesDia?.salir();
+}
 
 
 document.querySelectorAll(".pantalla").forEach(function(p){p.classList.remove("activa");});
@@ -13838,6 +13842,7 @@ function mdPintar_(){
   window.MapaVisitasDia?.prepararRepintado();
   $("md-cuerpo").innerHTML = h;
   window.MapaVisitasDia?.montar();
+  window.MapaClientesDia?.montar();
   if(typeof mkIconos_ === "function"){ try{ mkIconos_($("pantalla-mapadia")); }catch(e){} }
   var plano = $("md-mapa");
   if(plano) setTimeout(function(){
@@ -13918,7 +13923,7 @@ function mdCliHtml_(){
   h += '<div class="mt-card"><h3>Cómo están</h3><div class="md-cnt">' + Object.keys(MD_EC).map(function(k){ return '<span><i style="background:' + MD_EC[k][0] + '"></i>' + MD_EC[k][1] + '</span><b>' + (cnt[k] || 0) + '</b>'; }).join("") + '</div>' +
     '<div class="md-nota">Toca un punto para ver su última y su próxima visita, abrir su ficha o meterlo en la ruta de un día.</div></div>' +
     '<div class="mt-card"><h3>Sin ubicación o mal escrita<span class="sp"></span><small>' + sin.length + '</small></h3>' +
-    (sin.length ? sin.slice(0, 14).map(function(c){ return '<div class="md-sin"><b>' + esc(c.nombre) + (c.mal ? '<span class="mt-sub" style="display:block;font-weight:600;color:var(--tm-bad,#c0392b)">coordenada fuera de Panamá: ' + esc(c.lat) + ', ' + esc(c.lng) + '</span>' : '<span class="mt-sub" style="display:block;font-weight:600">' + esc((c.zona || "").toLowerCase()) + '</span>') + '</b><button class="mt-b" onclick="mdUbicar_(' + c.id + ')">' + (c.mal ? 'Corregir' : 'Ubicarlo') + '</button></div>'; }).join("") + (sin.length > 14 ? '<div class="md-nota">y ' + (sin.length - 14) + ' más</div>' : '') : '<div class="md-nota">Todos tienen su punto en el mapa ✓</div>') + '</div></div></div>';
+    (sin.length ? sin.map(function(c){ return '<div class="md-sin"><b>' + esc(c.nombre) + (c.mal ? '<span class="mt-sub" style="display:block;font-weight:600;color:var(--tm-bad,#c0392b)">coordenada fuera de Panamá: ' + esc(c.lat) + ', ' + esc(c.lng) + '</span>' : '<span class="mt-sub" style="display:block;font-weight:600">' + esc((c.zona || "").toLowerCase()) + '</span>') + '</b><button class="mt-b" onclick="mdUbicar_(' + c.id + ')">' + (c.mal ? 'Corregir' : 'Ubicarlo') + '</button></div>'; }).join("") : '<div class="md-nota">Todos tienen su punto en el mapa ✓</div>') + '</div></div></div>';
   return h;
 }
 function mdMapaCli_(){
@@ -13930,10 +13935,14 @@ function mdMapaCli_(){
   (MD.destinos || []).forEach(function(d){ L.marker([d.lat, d.lng], { icon: L.divIcon({ className: "", html: '<div class="mp-pl">PLANTA</div>', iconSize: [70, 26], iconAnchor: [35, 13] }) }).addTo(MD_MAP).bindTooltip(esc(d.nombre)); });
   MD.clientes.forEach(function(c){
     if(MD_Z && c.zona !== MD_Z) return; pts.push([c.lat, c.lng]);
-    L.marker([c.lat, c.lng], { icon: m36Ic_('<div class="mp-c" style="width:15px;height:15px;background:' + MD_EC[c.estado][0] + '"></div>', 15) }).addTo(MD_MAP).on("click", function(){ mdPopCli_(c); });
+    var color = MD_EC[c.estado]?.[0] || "#98A3B3";
+    var marca = L.marker([c.lat, c.lng], { autoPanOnFocus: false, icon: m36Ic_('<div class="mp-c" style="width:15px;height:15px;background:' + color + '"></div>', 15) }).addTo(MD_MAP);
+    if(window.MapaClientesDia) window.MapaClientesDia.registrar(marca, c);
+    else marca.on("click", function(){ mdPopCli_(c); });
   });
   var metro = pts.filter(function(q){ return q[1] > -79.95 && q[1] < -79.25; });
   if(pts.length) MD_MAP.fitBounds(!MD_Z && metro.length > 5 ? metro : pts, { padding: [30, 30] }); else MD_MAP.setView([8.99, -79.52], 11);
+  window.MapaClientesDia?.dibujado(MD_MAP);
 }
 function mdPopCli_(c){
   var sig = plHabilDespues_(hoyISO());
@@ -28051,6 +28060,7 @@ window.addEventListener('resize',p399Alto_);
 <!-- 3.119a · Actividades recibidas en Mi día de Logística -->
 <script id="js-3119a-agenda" src="agenda-logistica3119a.js?v=3119a"></script>
 <script src="mapa-visitas.js?v=1"></script>
+<script src="mapa-clientes.js?v=1"></script>
 </body>
 
 </html>
