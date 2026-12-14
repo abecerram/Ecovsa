@@ -82,6 +82,10 @@ function bloqueMovil(i){var s=movil;if(!s||s.i!==i)return '';var m=elegido(s),h=
  if(s.error&&!s.ready&&!s.esperando)h+='<button type="button" class="p9-lk" onclick="rc107Reintentar()">Reintentar conexión</button>';
  return h+'</div>';
 }
+w.addEventListener('ecovsa:recibos-actualizados',function(){
+ if(!movil || !movil.esperando || !vigente(movil)) return;
+ clearTimeout(movil.timer); iniciarMovil(movil);
+});
 function vigente(s){return movil===s&&document.getElementById('cf-ok')===s.raiz;}
 async function iniciarMovil(s){
  if(!vigente(s)||s.cargando)return;if((w.COLA||[]).some(function(x){return x.registroId===s.parada.registroId;})){s.esperando=true;dibujar(s);clearTimeout(s.timer);s.timer=setTimeout(function(){iniciarMovil(s);},1800);return;}

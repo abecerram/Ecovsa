@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="mapa-clientes.css?v=1">
 <link rel="stylesheet" href="combustible-3125.css?v=3128">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
-<script src="puente.js?v=logistica"></script>
+<script src="puente.js?v=recibos-pendientes1"></script>
 <script src="tema.js"></script>
 <script src="archivos.js"></script>
 <style>
@@ -1674,6 +1674,15 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 .cf-strip .dc{font-size:10.5px;color:var(--ini-gris);font-weight:600;margin-top:6px}
 /* confirmación */
 .cf-ok,.en-ok{background:#fff}
+.cf-ok[data-estado=local] {--ini-verde:#885109}
+.cf-ok[data-estado=revision] {--ini-verde:#a12b35}
+.cf-ok[data-estado=enviando] {--ini-verde:#154980}
+.cf-ok[data-estado=listo] {--ini-verde:#146344}
+@media(prefers-reduced-motion:no-preference){
+  .cf-ok .top{transition:background-color .24s ease}
+  .cf-ok[data-estado=enviando] .ci{animation:recibo-giro 1.3s linear infinite}
+  @keyframes recibo-giro {to{transform:rotate(360deg)}}
+}
 .cf-ok{position:fixed;inset:0;z-index:4500;overflow-y:auto}
 .cf-ok .top,.en-ok .top{background:var(--ini-verde);color:#fff;padding:22px 16px 18px;text-align:center}
 .cf-ok .ci,.en-ok .ci{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--ini-verde);display:grid;place-items:center;font-size:30px;font-weight:900;margin:0 auto 8px}
@@ -3269,7 +3278,7 @@ function arrancar(){
 
 PIN=leerLocal(K_PIN,""); CLIENTES=leerLocal(K_CLI,[]); RUTA=leerLocal(K_PAR,RUTA);
 
-USUARIO=leerLocal(K_USR,USUARIO); COLA=leerLocal(K_COLA,[]); JORNADA=leerLocal(K_JOR,null);
+USUARIO=leerLocal(K_USR,USUARIO); retomarPendientes_(); JORNADA=leerLocal(K_JOR,null);
 
 if(!RUTA.fecha) RUTA.fecha=hoyISO();
 
@@ -3342,7 +3351,9 @@ if(mia.estadoRuta) RUTA.cierre={motivo:mia.motivoCierre||"", hora:mia.cerradaEn|
 guardarLocal(K_PAR,RUTA);
 }
 
+retomarPendientes_();
 if(d.hechas) fusionarHechas(d.hechas);
+programarRecibos_(500);
 
 if(d.jornada) { JORNADA=d.jornada; guardarLocal(K_JOR,JORNADA); }
 
@@ -3419,10 +3430,13 @@ $("hub-cant-clientes").textContent = CLIENTES.length + " activos";
 }
 
 function pintarSync(){
+if(recibosSync) estadoReciboVisible_();
 var s=$("semaforo"), txt=$("txt-sync"); if(!s||!txt) return;
 var pend = COLA.length + ((typeof PUENTE_EST!=="undefined" && PUENTE_EST.cola) || 0);
 var mal = typeof PUENTE_EST!=="undefined" && (PUENTE_EST.estado==="error" || PUENTE_EST.estado==="reintento");
-if(!enLinea){ s.className="semaforo off"; txt.textContent="Sin señal"; }
+if(recibosSync && (recibosSync.lecturaFallida || COLA.some(function(x){return recibosSync.revisar.has(x.registroId);}))){s.className="semaforo off";txt.textContent="Revisar recibos";}
+else if(!enLinea || navigator.onLine===false){ s.className="semaforo off"; txt.textContent=COLA.length ? COLA.length+" sin subir" : "Sin señal"; }
+else if(recibosSync && recibosSync.vuelo){s.className="semaforo pend";txt.textContent="Sincronizando";}
 else if(pend){ s.className="semaforo pend"; txt.textContent=pend+" por enviar"; }
 else if(mal){ s.className="semaforo pend"; txt.textContent="Reintentando"; }
 else { s.className="semaforo"; txt.textContent="Conectado"; }
@@ -3478,10 +3492,10 @@ function rutaTerminada_(r, hechasIds){
   if(!P.length) return !!(enTablero && RUTA.plantaHecha);
   return P.every(function(p){
     var q = enTablero ? (RUTA.paradas || []).find(function(x){ return x.clienteId === p.clienteId; }) : null;
-    return (q && pAtendida_(q)) || !!(hechasIds && hechasIds[p.clienteId]);
+    return (q && pAtendida_(q)) || !!(hechasIds && (hechasIds[p.clienteId] || hechasIds[r.rutaId+"|"+p.clienteId]));
   });
 }
-function hechasIds_(hechas){ var m = {}; (hechas || []).forEach(function(h){ if(h && h.clienteId) m[h.clienteId] = 1; }); return m; }
+function hechasIds_(hechas){ var m = {}; (hechas || []).forEach(function(h){ if(h && h.clienteId) m[h.rutaId ? h.rutaId+"|"+h.clienteId : h.clienteId] = 1; }); return m; }
 function elegirRutaDelDia_(rs, hechas){
   rs = rs || []; if(rs.length < 2) return rs[0];
   var H = hechasIds_(hechas);
@@ -4010,7 +4024,16 @@ var PUENTE_EST = { estado: "vivo", cola: 0 };
 document.addEventListener("puente:estado", function(e){ PUENTE_EST = e.detail || PUENTE_EST; pintarSync(); });
 function tocarSemaforo(){
   var pend = COLA.length + (PUENTE_EST.cola || 0);
-  if(!enLinea){ toast("Sin señal · lo guardado se envía solo al volver la conexión"); return; }
+  if(recibosSync.lecturaFallida){toast("No se pudo leer la cola. Revisa el almacenamiento.");return;}
+  if(recibosSync.revisar.size){
+    var enRevision=COLA.filter(function(x){return recibosSync.revisar.has(x.registroId);});
+    if(enRevision.length){
+      preguntar({titulo:"Recibos por revisar",texto:enRevision.map(function(x){return esc(x.recibo||x.registroId)+" · "+esc(x.fecha);}).join("<br>")+"<br>Hay datos diferentes para el mismo registro. Consulta a Logística antes de reenviar.",
+        boton:"Comprobar de nuevo",alAceptar:function(){sincronizar(true);}});
+      return;
+    }
+  }
+  if(navigator.onLine===false){ toast("Sin señal · lo guardado se envía solo al volver la conexión"); return; }
   if(pend){ sincronizar(true); try{ if(window.PUENTE) PUENTE.procesarCola(); }catch(e){} return; }
   if(esSupervisor() && window.PUENTE && PUENTE.panel){ PUENTE.panel(); return; }
   toast("Todo enviado ✓");
@@ -4861,7 +4884,8 @@ function pintarCierre_(){
       '<div><b>' + cargasHoy + '</b><span>cargas comb.</span></div><div><b>' + nuevas + '</b><span>fallas nuevas</span></div></div></div>' +
     '<div class="jv-pie">' + (falta ? '<button class="jv-btn gris" disabled>' + falta + '</button>' : '<button class="jv-btn" onclick="cerrarJornadaConRevision_()">🏁 Cerrar jornada</button>') + '</div>';
 }
-function cerrarJornadaConRevision_(){
+function cerrarJornadaConRevision_(aceptado){
+  if(aceptado!==true && avisoCierreRecibos_(function(){cerrarJornadaConRevision_(true);})) return;
   var kmF = num(JV.km);
   if(!(kmF >= num(JORNADA.kmInicio))){ toast("Revisa el odómetro final"); return; }
   if(!JV.revLocal){ JV.revLocal = "REV" + Date.now().toString(36).toUpperCase(); jvGuardar_(); }
@@ -7115,7 +7139,7 @@ function p7Tipos_(bio, cb, pun, cp, ana, ca){
   return [["#C0392B", "Bio", bio, cb, "b"], ["#F5B301", "Punzo", pun, cp, "r"], ["#8E24AA", "Anatomo", ana, ca, "r"]]
     .filter(function(x){ return num(x[2]) > 0 || num(x[3]) > 0; });
 }
-function p7Kg_(v){ return (Math.round(num(v) * 10) / 10).toFixed(1); }
+function p7Kg_(v){ return (Math.round((num(v) + Number.EPSILON) * 100) / 100).toFixed(2).replace(/0$/, ""); }
 /* api 3.8: «Bioinfeccioso · 6 bolsas»; sin la cantidad si no se contó (antes decía «Bio 0b») */
 function p7Et_(x, corto){
   var n = num(x[3]), nom = corto ? x[1] : ({ Bio: "Bioinfeccioso", Punzo: "Punzocortante", Anatomo: "Anatomopatológico" }[x[1]] || x[1]);
@@ -7153,9 +7177,10 @@ guardarRecoleccionDirecta = function(i){
   }
 };
 function cfSync_(p){
-  var enCola = (COLA || []).some(function(x){ return x.registroId === p.registroId; });
-  return enCola ? '<i class="p" id="cf-sync">⏳ por subir</i>' : '<i id="cf-sync">☁ guardado</i>';
+  var t=reciboEstado_(p);
+  return '<i aria-live="polite" data-registro="'+esc(p.registroId||"")+'" class="'+(t==="Confirmado por ECOVSA"?"":"p")+'" id="cf-sync">'+esc(t)+'</i>';
 }
+
 function cfConfirmar_(i){
   cfCerrar_();
   var p = RUTA.paradas[i]; if(!p) return;
@@ -7173,7 +7198,7 @@ function cfConfirmar_(i){
       '<div class="f">' + (p.firma ? '<i>✍ firmado' + ((p.contacto || c.contacto) ? ' · ' + esc(p.contacto || c.contacto) : '') + '</i>' : '<i class="p">sin firma</i>') + dig + cfSync_(p) + '</div></div></div>' +
     '<button class="cf-b" onclick="cfVer_(\'' + esc(p.recibo || "").replace(/'/g, "\\'") + '\',' + i + ')">👁 Ver el recibo completo</button>' +
     '<button class="cf-b v" onclick="cfCerrar_()">◀ Volver a la ruta</button></div>';
-  document.body.appendChild(d);
+  document.body.appendChild(d); estadoReciboVisible_();
   CF_T = setInterval(function(){ var s = $("cf-sync"); if(!s || !$("cf-ok")){ clearInterval(CF_T); return; } var n = document.createElement("div"); n.innerHTML = cfSync_(p); s.replaceWith(n.firstChild); }, 2500);
 }
 function cfVer_(folio, i){
@@ -7736,9 +7761,8 @@ mandarReciboDigital_ = function(){};
 var _guardarRec9_ = guardarRecoleccionDirecta;
 guardarRecoleccionDirecta = function(i){
   var p = RUTA.paradas[i]; if(p && !p.clave) p.clave = p9Clave_();
-  var cola = COLA;
-  if(cola && p){ cola.push = function(r){ if(r && !r.clave) r.clave = p.clave; return Array.prototype.push.apply(this, arguments); }; }
-  try{ _guardarRec9_(i); } finally { if(cola) delete cola.push; }
+  return _guardarRec9_(i);
+
 };
 
 /* ── El PDF del recibo oficial, dibujado con jsPDF ── */
@@ -8191,6 +8215,9 @@ function borrarFirma(i){
 /* GUARDAR RECOLECCIÓN */
 
 function guardarRecoleccionDirecta(i){
+if(!RUTA.paradas[i] || pAtendida_(RUTA.paradas[i])) return;
+retomarPendientes_();
+if(pAtendida_(RUTA.paradas[i])){renderParadas();sincronizar(true);return;}
 
 var p = RUTA.paradas[i];
 
@@ -8222,21 +8249,17 @@ p.recibo = generarFolioSugerido();
 
 }
 
-p.estadoParada = "completada";
 
-p.enviado = true;
-
-try{ mandarReciboDigital_(p, c, kgTotal); }catch(e){}
-
-/* Se cierra la que se acabó y se abre la siguiente que falta: un toque
-   menos por parada, y la ruta se va encadenando sola. */
-ABIERTA = siguientePendiente(i + 1);
 
 p.registroId = p.registroId || uid();
 
 var reg = {
 
 registroId: p.registroId,
+clave: p.clave || "",
+clienteId: p.clienteId,
+rutaId: RUTA.rutaId || "",
+jornadaId: JORNADA && !JORNADA.cerrada && (!JORNADA.fecha || JORNADA.fecha===RUTA.fecha) ? JORNADA.jornadaId || "" : "",
 
 cliente: c.nombre,
 
@@ -8264,7 +8287,7 @@ manifiesto: p.manifiesto || "",
 
 obs: p.obs || "",
 
-responsable: RUTA.conductor || (USUARIO && USUARIO.nombre) || "Josue Urriola",
+responsable: RUTA.conductor || (USUARIO && USUARIO.nombre) || "",
 
 contactoAtiende: p.contacto || c.contacto || "",
 
@@ -8284,19 +8307,21 @@ entregas: entregasDe_(p, c)
 
 };
 
+if(window.ecoPesosVoz) window.ecoPesosVoz._adjunta(reg);
+if(!ponerPendiente_(reg)){
+  preguntar({titulo:"El recibo no quedó guardado",texto:"Conserva esta pantalla y revisa el espacio disponible. La parada sigue abierta. Vuelve a intentarlo después de verificar el almacenamiento.",boton:"Entendido"});
+  return;
+}
 COLA.push(reg);
-
-guardarLocal(K_COLA, COLA);
-
-guardarEnHistorialRecibos(reg, c);
-
-guardarLocal(K_PAR, RUTA);
-
+p.estadoParada="completada";
+try{ mandarReciboDigital_(p,c,kgTotal); }catch(e){}
+ABIERTA=siguientePendiente(i+1);
+guardarLocal(K_PAR,RUTA);
+guardarEnHistorialRecibos(reg,c);
 pintarSync();
-
 renderParadas();
+toast("Guardado en el dispositivo");
 
-toast("✓ Recolección enviada");
 
 sincronizar(false);
 
@@ -8548,41 +8573,173 @@ window.location.href = mailto;
 
 }
 
+/* La copia persistente es la fuente de pendientes. Un envío nunca borra
+   recibos que llegaron a la cola mientras se esperaba la respuesta. */
+var recibosSync = { prefijo:"ecovsa_recibo_pendiente:", vuelo:null, demora:4000,
+  timer:null, revisar:new Set(), aviso:"", lecturaFallida:false };
+
+function titularRecibos_(){
+  return String(USUARIO && (USUARIO.usuario || USUARIO.nombre) || "").trim().toLowerCase();
+}
+function clavePendiente_(reg){
+  return recibosSync.prefijo + encodeURIComponent(titularRecibos_()) + ":" + reg.registroId;
+}
+function leerPendientes_(){
+  var yo=titularRecibos_(), lista=[];
+  if(!yo) return [];
+  try{
+    // Los recibos de versiones previas siguen en su cola original hasta el acuse.
+    var previos=JSON.parse(localStorage.getItem(K_COLA) || "[]");
+    if(!Array.isArray(previos)) throw Error("Cola ilegible");
+    previos.forEach(function(x){
+      if(!x || !x.registroId) throw Error("Falta identificación");
+      if(String(x.responsable||"").trim().toLowerCase()===String(USUARIO.nombre||"").trim().toLowerCase()) lista.push(x);
+    });
+    var pref=recibosSync.prefijo+encodeURIComponent(yo)+":";
+    Object.keys(localStorage).forEach(function(k){
+      if(k.indexOf(pref)!==0) return;
+      var reg=JSON.parse(localStorage.getItem(k));
+      if(!reg || !reg.registroId || k!==clavePendiente_(reg)) throw Error("Recibo ilegible");
+      lista.push(reg);
+    });
+    recibosSync.lecturaFallida=false;
+    return lista;
+  }catch(e){
+    recibosSync.lecturaFallida=true;
+    return COLA || [];
+  }
+}
+function retomarPendientes_(){
+  COLA=leerPendientes_();
+  if(!RUTA || !RUTA.rutaId) return;
+  COLA.forEach(function(reg){
+    if(reg.rutaId!==RUTA.rutaId || reg.fecha!==RUTA.fecha) return;
+    var p=(RUTA.paradas||[]).find(function(x){return String(x.clienteId)===String(reg.clienteId);});
+    if(!p || (p.registroId && p.registroId!==reg.registroId)) return;
+    ["registroId","horaInicio","horaFinal","kgBolsas","kgPunzo","kgAnatomo","cantBolsas","cantPunzo",
+     "cantAnatomo","recibo","firma","clave","obs","manifiesto"].forEach(function(k){p[k]=reg[k];});
+    p.estadoParada="completada";
+  });
+}
+function ponerPendiente_(reg){
+  if(!titularRecibos_() || recibosSync.lecturaFallida) return false;
+  var key=clavePendiente_(reg);
+  try{
+    var raw=JSON.stringify(reg);
+    if(localStorage.getItem(key)!==null) return false;
+    localStorage.setItem(key,raw);
+    return localStorage.getItem(key)===raw;
+  }catch(e){ return false; }
+}
+function reciboEstado_(p){
+  if(recibosSync.lecturaFallida) return "Revisar almacenamiento";
+  if(!COLA.some(function(x){return x.registroId===p.registroId;})) return "Confirmado por ECOVSA";
+  if(recibosSync.revisar.has(p.registroId)) return "Requiere revisión · datos en conflicto";
+  if(recibosSync.vuelo && recibosSync.vuelo.ids.has(p.registroId)) return "Sincronizando…";
+  return recibosSync.aviso || "Guardado en el dispositivo · pendiente";
+}
+function estadoReciboVisible_(){
+  var etiqueta=$("cf-sync");
+  if(etiqueta && etiqueta.dataset.registro){
+    var ref={registroId:etiqueta.dataset.registro};
+    etiqueta.textContent=reciboEstado_(ref);
+    etiqueta.className=etiqueta.textContent==="Confirmado por ECOVSA"?"":"p";
+    var d=$("cf-ok"), fase=etiqueta.textContent==="Confirmado por ECOVSA"?"listo":
+      recibosSync.lecturaFallida || recibosSync.revisar.has(ref.registroId)?"revision":
+      recibosSync.vuelo && recibosSync.vuelo.ids.has(ref.registroId)?"enviando":"local";
+    if(d && d.dataset.estado!==fase){
+      d.dataset.estado=fase;
+      d.querySelector(".top b").textContent=({listo:"Recibo confirmado por ECOVSA",revision:"Recibo por revisar",enviando:"Sincronizando recibo",local:"Recibo guardado en el dispositivo"})[fase];
+      d.querySelector(".top .ci").textContent=({listo:"✓",revision:"!",enviando:"↻",local:"◷"})[fase];
+    }
+  }
+}
+function descontarRecibos_(lote,ok){
+  if(!ok.size) return;
+  var antes=localStorage.getItem(K_COLA), viejos=JSON.parse(antes||"[]");
+  var quedan=viejos.filter(function(x){return !(ok.has(x.registroId) && lote.some(function(y){return JSON.stringify(y)===JSON.stringify(x);}));});
+  if(quedan.length!==viejos.length){
+    localStorage.setItem(K_COLA,JSON.stringify(quedan)); MEM_STORE[K_COLA]=quedan;
+  }
+  lote.forEach(function(x){
+    if(!ok.has(x.registroId)) return;
+    var k=clavePendiente_(x);
+    if(localStorage.getItem(k)===JSON.stringify(x)) localStorage.removeItem(k);
+  });
+}
+function programarRecibos_(espera){
+  clearTimeout(recibosSync.timer);
+  if(!PIN || navigator.onLine===false || !COLA.some(function(r){return !recibosSync.revisar.has(r.registroId);})) return;
+  recibosSync.timer=setTimeout(function(){sincronizar(false);},espera);
+}
 function sincronizar(manual){
-
-if(esMercadeoLogistica_()) return;
-if(!COLA.length){ if(manual) toast("Todo sincronizado"); return; }
-
-if(manual) toast("Enviando recolecciones...");
-
-google.script.run
-
-.withSuccessHandler(function(r){
-
-if(r&&r.ok){
-
-var ok=new Set([].concat(r.guardados||[], r.duplicados||[]));
-
-COLA=COLA.filter(function(x){return !ok.has(x.registroId);});
-
-guardarLocal(K_COLA,COLA); pintarSync(); toast("Sincronizado con ECOVSA ✓");
-if(r.rutas){ RUTA_REFRESCO_T = Date.now(); aplicarRutaServidor_(r.rutas, RUTA.fecha); }
-
+  var st=recibosSync;
+  if(!PIN || esMercadeoLogistica_() || st.vuelo) return;
+  clearTimeout(st.timer);
+  COLA=leerPendientes_();
+  if(st.lecturaFallida){ pintarSync();toast("Revisa el almacenamiento del dispositivo");return; }
+  if(!COLA.length){ if(manual) toast("Todo sincronizado");return; }
+  if(navigator.onLine===false){ pintarSync();return; }
+  if(manual) st.revisar.clear();
+  var lote=COLA.filter(function(x){return !st.revisar.has(x.registroId);}).slice(0,12);
+  if(!lote.length){ pintarSync();return; }
+  var contexto={ids:new Set(lote.map(function(x){return x.registroId;})),cuenta:titularRecibos_(),pin:PIN,
+    ruta:RUTA && RUTA.rutaId,fecha:RUTA && RUTA.fecha};
+  st.vuelo=contexto; st.aviso=""; pintarSync();
+  function terminar(r){
+    if(st.vuelo!==contexto) return;
+    st.vuelo=null;
+    if(contexto.pin!==PIN || contexto.cuenta!==titularRecibos_()) return;
+    var ok=new Set(), conflicto=new Set(), espera=0;
+    if(r && r.ok===true && Array.isArray(r.guardados) && Array.isArray(r.duplicados)){
+      if(Array.isArray(r.conflictos)) r.conflictos.forEach(function(id){
+        if(contexto.ids.has(id)){conflicto.add(id);st.revisar.add(id);}
+      });
+      r.guardados.concat(r.duplicados).forEach(function(id){
+        if(contexto.ids.has(id) && !conflicto.has(id)) ok.add(id);
+      });
+    }
+    try{descontarRecibos_(lote,ok);}catch(e){ok.clear();}
+    COLA=leerPendientes_();
+    var incompleto=Array.from(contexto.ids).some(function(id){return !conflicto.has(id) && (!ok.has(id) || COLA.some(function(x){return x.registroId===id;}));});
+    if(incompleto){
+      espera=st.demora; st.demora=Math.min(120000,espera*2);
+      st.aviso="Guardado en el dispositivo · reintentando";
+      if(manual || espera===4000) toast("Sin confirmación. El recibo sigue en el dispositivo.");
+    }else{
+      st.demora=4000;st.aviso="";
+      if(conflicto.size) toast("Recibo en conflicto. Conservamos la copia para revisión.");
+      else if(!COLA.length) toast("Recepción confirmada por ECOVSA ✓");
+    }
+    programarRecibos_(espera);
+    pintarSync();
+    if(ok.size) window.dispatchEvent(new Event("ecovsa:recibos-actualizados"));
+    if(r && r.ok && r.rutas && RUTA && contexto.ruta===RUTA.rutaId && contexto.fecha===RUTA.fecha){
+      RUTA_REFRESCO_T=Date.now(); aplicarRutaServidor_(r.rutas,contexto.fecha);
+    }
+  }
+  try{
+    google.script.run.withSuccessHandler(terminar).withFailureHandler(function(){terminar(null);})
+      .api_guardarLote(PIN,lote,(!esSupervisor() && contexto.ruta)?contexto.fecha:"");
+  }catch(e){terminar(null);}
+}
+function avisoCierreRecibos_(continuar){
+  COLA=leerPendientes_();
+  if(!COLA.length && !recibosSync.lecturaFallida) return false;
+  preguntar({titulo:"Falta confirmar recibos",texto:recibosSync.lecturaFallida?"No pudimos leer el almacenamiento. Revisa el dispositivo antes de terminar.":(COLA.length===1?"Hay un recibo pendiente":("Hay "+COLA.length+" recibos pendientes"))+" en este dispositivo. Puedes cerrar la jornada y revisar los envíos al volver a tener señal.",
+    boton:"Cerrar con pendientes", alAceptar:continuar});
+  return true;
 }
 
-})
-
-.api_guardarLote(PIN,COLA,(!esSupervisor() && RUTA && RUTA.rutaId) ? RUTA.fecha : "");
-
-}
 
 function fusionarHechas(hechas){
 
 if(!hechas||!hechas.length)return;
 
 hechas.forEach(function(h){
-
+if(h.rutaId && h.rutaId!==RUTA.rutaId) return;
 var p=RUTA.paradas.find(function(q){return q.clienteId===h.clienteId;});
+if(p && p.registroId && h.registroId && p.registroId!==h.registroId) return;
 
 if(p){ p.estadoParada="completada";
   /* api 3.8: lo que el teléfono no tenga, lo trae el servidor (cambio de celular o datos borrados) */
@@ -9310,7 +9467,8 @@ guardarLocal(K_JOR,JORNADA); guardarLocal(K_PAR,RUTA); renderJornada(); toast("I
 
 }
 
-function cerrarJornada(){
+function cerrarJornada(aceptado){
+if(aceptado!==true && avisoCierreRecibos_(function(){cerrarJornada(true);})) return;
 
 var km=($("km-final").value||"").trim();
 
@@ -9859,7 +10017,12 @@ return dias[d.getDay()]+" "+d.getDate()+" "+mes[d.getMonth()];
 function cerrarSesion(){
   conUrlApp(function(u){
     PIN=""; MEM_STORE={};
-    try{ localStorage.clear(); }catch(e){}
+    clearTimeout(recibosSync.timer); recibosSync.vuelo=null;
+    try{
+      Object.keys(localStorage).forEach(function(k){
+        if(k!==K_COLA && k.indexOf(recibosSync.prefijo)!==0) localStorage.removeItem(k);
+      });
+    }catch(e){}
     irA(u);
   });
 }
@@ -9943,8 +10106,8 @@ var RECIBO_VISTA = "";        // folio que se está viendo en pantalla
 function guardarEnHistorialRecibos(reg, c){
   try{
     var h = leerLocal(K_RECIBOS, []);
-    h = h.filter(function(r){ return r.recibo !== reg.recibo; });
-    h.unshift({ recibo: reg.recibo, cliente: reg.cliente, fecha: reg.fecha,
+    h = h.filter(function(r){ return r.registroId !== reg.registroId; });
+    h.unshift({ registroId:reg.registroId, recibo: reg.recibo, cliente: reg.cliente, fecha: reg.fecha,
                 horaInicio: reg.horaInicio, horaFinal: reg.horaFinal,
                 totalKg: Math.round((num(reg.kgBolsas)+num(reg.kgAnatomo)+num(reg.kgPunzo))*100)/100,
                 direccion: (c && c.direccion) || "" });
@@ -14916,7 +15079,7 @@ p9Bloque_ = function(i){
   var k = p.registroId || p.recibo, listo = !!P9.pdf[k];
   var whatsappApp = window.APP38 && APP38.tiene("compartirArchivo");
   var h = '<div class="p9-box" id="p9-box">';
-  if(p38EnCola_(p) && (!whatsappApp || m !== "whatsapp")) h += '<div class="p38-sube">⏳ El recibo todavía no sube (sin señal). Puedes enviarlo: el enlace abre en cuanto suba.</div>';
+  if(p38EnCola_(p) && (!whatsappApp || m !== "whatsapp")) h += '<div class="p38-sube">⏳ El recibo sigue pendiente. El enlace estará disponible al confirmarse la recepción.</div>';
   ["whatsapp", "correo"].forEach(function(canal){
     if(m !== canal && m !== "ambos") return;
     var D = p9Destino_(i, canal), ed = P9.dest["_ed|" + canal], ok = canal === "correo" ? p9CorreoOk_(D.valor) : !!(D.otro ? p9TelNorm_(D.valor) : D.valor);
@@ -24002,10 +24165,9 @@ function numeroHablado(v){
   }
 
   /* ── (A) las pesadas viajan con el recibo ── */
-  function adjunta_(){
-    if(typeof COLA === "undefined" || !COLA || !COLA.length || typeof RUTA === "undefined" || !RUTA || !RUTA.paradas) return;
-    var cambio = false;
-    COLA.forEach(function(reg){
+  function adjunta_(registro){
+    if(!registro || !RUTA || !RUTA.paradas) return;
+    [registro].forEach(function(reg){
       if(!reg || reg.pesadas) return;
       var p = RUTA.paradas.filter(function(x){ return x && x.registroId && x.registroId === reg.registroId; })[0]; if(!p) return;
       var o = {}, hay = false;
@@ -24015,18 +24177,11 @@ function numeroHablado(v){
         var sum = nums.reduce(function(a, b){ return a + b; }, 0);
         if(nums.length && Math.abs(sum - num_(reg[par[1]])) < 0.011){ o[par[0]] = nums; hay = true; }
       });
-      if(hay){ var js = JSON.stringify(o); if(js.length <= 1500){ reg.pesadas = js; cambio = true; } }
+      if(hay){ var js = JSON.stringify(o); if(js.length <= 1500){ reg.pesadas = js; } }
     });
-    if(cambio){ try{ guardarLocal(K_COLA, COLA); }catch(e){} }
   }
-  function envuelve_(){
-    if(typeof window.sincronizar !== "function" || window.sincronizar.__pesadas) return;
-    var o = window.sincronizar;
-    var f = function(){ try{ adjunta_(); }catch(e){} return o.apply(this, arguments); };
-    f.__pesadas = true; window.sincronizar = f;
-  }
+  function instala_(){ engancha_(); }
 
-  function instala_(){ engancha_(); envuelve_(); }
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", instala_); else instala_();
   document.addEventListener("visibilitychange", function(){ if(document.hidden && V.fase !== "quieto") detener_(); });
   window.ecoPesosVoz = { parseVoz: parseVoz, numeroHablado: numeroHablado, estado: function(){ return { on: V.on, fase: V.fase, estado: V.estado }; }, _adjunta: adjunta_ };
@@ -28032,7 +28187,7 @@ p399Ampliar_=(function(original){return function(){
 window.addEventListener('resize',p399Alto_);
 
 </script>
-<script src="recibos-canales3107.js?v=3113"></script>
+<script src="recibos-canales3107.js?v=confirmacion1"></script>
 <script src="recibos-ficha.js"></script>
 <script src="recibos-lote.js?v=3115"></script>
 <script src="recibos-empresa.js"></script>
