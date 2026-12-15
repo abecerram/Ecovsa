@@ -1941,7 +1941,118 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 <script src="aurora-interna.js?v=5" data-modulo="campo"></script>
 
 <link id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
-</head>
+<style>
+
+.rt-app,.rt-app *{box-sizing:border-box}
+.rt-app{--ink:#112f58;--mut:#617690;--rule:#dde6ef;--sea:#007960;color:var(--ink);font:14px/1.4 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.rt-app button,.rt-app select,.rt-app input,.rt-back{border:0;background:none;color:inherit;font:inherit;text-align:left;box-shadow:none;margin:0;cursor:pointer;min-width:0;height:auto;width:auto;padding:0;letter-spacing:normal;text-transform:none}
+.rt-app button:focus-visible{outline:3px solid #3e97ec;outline-offset:-2px}
+.rt-app small{color:var(--mut);font-size:12px}
+.rt-app b{font-weight:650}
+.rt-tabs,.rt-title,.rt-side-top,.rt-tools,.rt-caption,.rt-foot,.rt-line,.rt-modal-top,.rt-actions,.rt-route>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rt-tabs{justify-content:start;gap:24px;margin:0 0 15px;border-bottom:1px solid #d7e1ee}
+.rt-tabs button,.rt-back{padding:10px 0 12px;color:#58708b;font-weight:600;font-size:14px;border-radius:0}
+.rt-tabs button.on{color:#14376e;box-shadow:inset 0 -3px #088567}
+.rt-tabs button:last-child,.rt-back{margin-left:auto;color:#1753a4;font-size:13px}
+.rt-grid{display:grid;grid-template-columns:254px minmax(0,1fr);gap:17px;align-items:start}
+#rt-side,#rt-work,.rt-alt{background:white;box-shadow:0 4px 18px #112e5709;border:1px solid var(--rule);border-radius:17px;overflow:hidden}
+.rt-side-top{padding:13px 15px;border-bottom:1px solid var(--rule)}
+.rt-side-top select{font-size:12px;background:#edf3fa;border-radius:7px;padding:6px;font-weight:600;max-width:55%;text-transform:capitalize}
+#rt-rail{overflow:auto;max-height:clamp(420px,calc(100dvh - 311px),820px);position:relative;padding:6px;scrollbar-width:thin}
+#rt-rail .rt-route{padding:12px;border-radius:10px;width:100%;display:block;border:1px solid transparent;border-bottom-color:#eef2f6;transition:background .14s}
+#rt-rail .rt-route:hover,.rt-app .rt-visit:hover{background:#f4f8fc}
+#rt-rail .rt-route.chosen{background:#eef6ff;border:1px solid #9abbe5;box-shadow:inset 3px 0 0 #1755a5}
+.rt-route div:first-child{font-size:14px;text-transform:capitalize;margin-bottom:3px}
+.rt-route div:first-child span{font-size:12px;font-weight:600}
+.rt-state{display:inline-flex;gap:6px;align-items:center;font-weight:600;font-size:11px;line-height:1.35;border-radius:7px;padding:4px 8px;white-space:nowrap;text-transform:none;letter-spacing:0}
+.rt-route .rt-state{margin-top:7px}
+.rt-state:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.rt-app .red{--c:#b62732;--b:#ffebed}.rt-app .blue{--c:#1a59aa;--b:#e5f1ff}.rt-app .green{--c:#05705a;--b:#e1f6ee}.rt-app .gold{--c:#93510b;--b:#fff1d6}
+.rt-app .rt-state{color:var(--c);background:var(--b)}
+.rt-title{padding:17px 22px 13px}
+.rt-title h2,.rt-modal-top h2{display:flex;align-items:center;gap:12px;font-size:21px;color:inherit;margin:2px 0;letter-spacing:-.025em;line-height:1.25;flex-wrap:wrap}
+.rt-title h2:first-letter{text-transform:uppercase}
+#rt-check,#rt-approve{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#123868;color:white;font-weight:600;border-radius:10px;padding:11px 16px;transition:background .2s}
+#rt-check:hover,#rt-approve:hover{background:#0f5480}
+.rt-numbers{display:grid;grid-template-columns:repeat(6,1fr);margin:0 22px;background:#f4f8fc;border:1px solid #e4ebf4;border-radius:12px;padding:12px 0}
+.rt-numbers div{padding:0 14px;border-right:1px solid var(--rule)}
+.rt-numbers div:last-child{border:0;color:var(--sea)}
+.rt-numbers b{display:block;font-size:clamp(15px,1.28vw,22px);white-space:nowrap}
+.rt-chart{margin:15px 22px 8px}
+.rt-caption b{display:flex;align-items:center;gap:6px}
+.rt-scale{position:relative;margin:0 20px 0 18px}
+.rt-track{position:absolute;top:22px;height:5px;background:#d5e5f5;border-radius:5px}
+.rt-track:before,.rt-track:after{content:"";position:absolute;top:-3px;width:11px;height:11px;background:#153760;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #8daacb}
+.rt-track:after{right:-4px}
+.rt-tick{position:absolute;bottom:0;color:#5d7491;font-size:11px;transform:translateX(-50%)}
+.rt-tick:before{content:"";position:absolute;left:50%;bottom:17px;width:1px;height:9px;background:#ceddeb}
+.rt-scale .rt-point{position:absolute;isolation:isolate;transform:translateX(-50%);color:var(--c);font-weight:700;font-size:12px;animation:rtin .23s ease-out}
+.rt-point span{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:var(--b);border:1px solid var(--c);box-shadow:0 0 0 3px white}
+.rt-point:before{content:"";position:absolute;width:1px;bottom:50%;height:calc(100% + 4px);max-height:30px;background:#b9d0eb;z-index:-1}
+.rt-point:hover span,.rt-point.focus span{color:white;background:var(--c);box-shadow:0 0 0 4px var(--b);transform:scale(1.1)}
+.rt-tools{padding:13px 22px;flex-wrap:wrap}
+.rt-tools b{margin-right:auto}
+.rt-tools input,.rt-tools button{border:1px solid var(--rule);border-radius:8px;font-size:12px;padding:7px 10px;color:var(--ink);background:#fff}
+.rt-tools button[aria-pressed=true]{background:#e9f2ff;border-color:#2767ad}
+#rt-rows{position:relative;overflow:auto;max-height:clamp(225px,calc(100dvh - 625px),530px);scrollbar-width:thin;scroll-padding-top:36px}
+#rt-rows .rt-th,#rt-rows .rt-visit{display:grid;align-items:center;grid-template-columns:1.4fr 1.1fr .68fr .85fr .55fr 1fr;gap:9px;padding:10px 22px;width:100%;border-radius:0;font-size:13px;border-bottom:1px solid #ebf0f6}
+#rt-rows .rt-th{position:sticky;top:0;background:#edf4fa;text-transform:uppercase;font-size:10.5px;letter-spacing:.05em;color:#4f6988;font-weight:700;z-index:1}
+.rt-visit span:first-child{display:flex;gap:9px;align-items:center;min-width:0}
+.rt-visit span:first-child b{overflow-wrap:anywhere}
+.rt-visit i{font:600 12px/24px "Segoe UI",sans-serif;background:#edf3fa;border-radius:7px;min-width:24px;text-align:center}
+.rt-visit .rt-state{justify-self:start}
+#rt-rows .rt-visit.rt-selected,.rt-more{background:#f1f7ff;box-shadow:inset 3px 0 #1b5dad}
+.rt-selected i{background:#1b5dad;color:white}
+.rt-more{padding:8px 22px 12px 55px;color:#446384;font-size:13px;line-height:1.7;animation:rtin .18s ease-out}
+.rt-more b{color:#124184}
+.rt-foot{padding:12px 22px;font-size:12px;color:#556f8b;border-top:1px solid var(--rule);flex-wrap:wrap}
+.rt-alt{padding:18px;overflow:auto}
+.rt-empty{padding:32px;text-align:center;color:var(--mut)}
+#rt-dialog{border:0;padding:0;width:min(570px,95vw);max-height:91dvh;position:fixed;inset:0;background:white;border-radius:20px;margin:auto;overflow:hidden;box-shadow:0 24px 70px #07193736}
+#rt-dialog[open]{display:flex;flex-direction:column;animation:rtin .22s ease-out}
+#rt-dialog::backdrop{background:#12274268;backdrop-filter:blur(4px)}
+.rt-modal-top{background:#143462;color:white;padding:19px 22px}
+.rt-modal-top small{color:#b8daff;font-size:11px;letter-spacing:.07em}
+#rt-x{font-size:25px;border-radius:50%;background:#ffffff20;width:34px;text-align:center}
+.rt-modal-body{padding:12px 22px 18px;overflow:auto;overscroll-behavior:contain}
+.rt-line{border-bottom:1px solid var(--rule);padding:9px 0;font-size:14px}
+.rt-warning{background:#fff5e5;color:#753f0a;font-size:13px;line-height:1.5;margin:12px 0;border-radius:10px;padding:13px 15px}
+.rt-warning button,.rt-modal-body summary{color:#174c94;font-weight:600;cursor:pointer;font-size:13px;margin-top:9px}
+.rt-actions{padding:15px 22px;border-top:1px solid var(--rule)}
+.rt-actions small{max-width:50%}
+@keyframes rtin{from{opacity:.35;translate:0 4px}}
+@media(prefers-reduced-motion:reduce){.rt-app *{animation:none!important}}
+.rt-point:before{left:50%;height:var(--lane);max-height:none}
+.rt-point span{isolation:isolate}
+#ca-cuerpo button.rt-alerta{width:100%;background:transparent;border:0;border-bottom:1px solid #e6eef7;text-align:left;color:inherit;font-family:inherit;cursor:pointer}
+#ca-cuerpo button.rt-alerta:hover{background:#f2f6fb}
+.rt-roja .n{background:#ffeaec;color:#b72932}.rt-ambar .n{background:#fff2db;color:#96530c}.rt-azul .n{background:#e5f1ff;color:#1a59aa}
+.rt-title h2{display:block}
+.rt-title h2 .rt-state{vertical-align:middle;margin-left:6px}
+@media(max-width:650px){
+html,body{overflow-x:clip!important}
+.rt-app .rt-tabs{flex-wrap:wrap;gap:10px}
+.rt-tabs button:last-child{margin:0}
+.rt-title{padding:14px}
+.rt-numbers{margin-inline:10px}
+.rt-tools{padding-inline:12px}
+#rt-rows .rt-th{display:none}
+#rt-rows .rt-visit{min-width:0;grid-template-columns:1.4fr 1fr 1fr;padding:12px;gap:6px}
+#rt-rows .rt-visit>span:nth-child(5):after{content:" bolsas"}
+#rt-rows .rt-visit>span:nth-child(2){grid-area:2/1}
+#rt-rows .rt-visit>span:nth-child(3){grid-area:2/2}
+#rt-rows .rt-visit>span:last-child{grid-area:1/3}
+.rt-more{min-width:0;padding-left:14px}
+.rt-actions{padding:12px}.rt-actions small{max-width:100%}
+.rt-visit span:first-child{gap:4px}
+.rt-title h2{font-size:16px}
+}
+@media(max-width:1240px){.rt-grid{grid-template-columns:208px minmax(0,1fr);gap:10px}.rt-numbers div{padding:0 7px}.rt-numbers small{font-size:11px}.rt-route small{font-size:10px}.rt-side-top{padding:10px}.rt-side-top b{font-size:12px}#rt-rows .rt-th,#rt-rows .rt-visit{grid-template-columns:1.2fr 1fr .6fr .8fr .55fr 1fr;padding-inline:10px}.rt-visit .rt-state{font-size:10px}}
+@media(max-width:1020px){.rt-grid{display:block}#rt-side{margin-bottom:10px}.rt-side-top{padding:5px 16px}#rt-rail{display:flex;overflow:auto;max-height:145px}#rt-rail .rt-route{min-width:180px}.rt-tabs{overflow:auto;gap:14px}.rt-tabs button{white-space:nowrap;font-size:12px}.rt-numbers{grid-template-columns:repeat(3,1fr);row-gap:9px}.rt-title,.rt-foot{flex-wrap:wrap}.rt-title h2{font-size:17px}.rt-chart{overflow:auto}.rt-scale{min-width:520px}.rt-caption small{display:none}#rt-rows{max-height:440px}#rt-rows .rt-th,#rt-rows .rt-visit{min-width:700px}.rt-more{min-width:700px}.rt-actions{flex-wrap:wrap}}
+
+
+.cc-tiempo{margin:14px 0;scroll-margin-top:80px}.rt-app .rt-foot button{font-weight:600;color:#194c88;padding:6px}.rt-app .rt-foot button:hover{text-decoration:underline}.rt-app .rt-foot[hidden]{display:none}.rt-app button:disabled{opacity:.6;cursor:wait}.rt-app .rt-alt{overflow-x:auto}
+</style></head>
 
 <body>
 <style>
@@ -6609,6 +6720,7 @@ function crTip_(e, rid, i){
 }
 function crTipX_(){ var t = $("cr-tip"); if(t) t.style.display = "none"; }
 function crAbrir_(rid){
+  var t=document.querySelector("#ca-cuerpo .cc-tiempo");if(t && t.abrirRuta(rid))return;
   CR_SEL = rid;
   if(esEscritorio_()){ crPintar_(); var d = $("cr-det"); if(d) d.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   else abrirHojaIni_(crDetalle_(CR.rutas.find(function(r){ return r.rutaId === rid; })));
@@ -27520,6 +27632,215 @@ var CA_PARTES = {
 
 /* ── pintar, mover las pantallas existentes y animar ── */
 function caGuardar_(){ var g = $("ca-guarda"); if(!g) return; ["cr-cuerpo", "e41-cuerpo", "c41-cuerpo"].forEach(function(id){ var e = $(id); if(e && e.parentNode !== g && e.closest("#ca-cuerpo")) g.appendChild(e); }); }
+function montarTiempos2B(panel,q,cr){
+const $=s=>panel.querySelector(s),all=s=>[...panel.querySelectorAll(s)];
+const m=s=>s?+s.slice(0,2)*60+Number(s.slice(3)):null;
+const fmt=n=>n==null?'—':String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const kg=n=>(n/100).toLocaleString('es-PA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fecha=(v,long=false)=>new Date(v+'T12:00').toLocaleDateString('es-ES',{weekday:long?'long':'short',month:long?'long':'short',day:'numeric'}).replaceAll('.','');
+const sum=r=>r.reduce((s,v)=>s+v.peso,0);
+const e=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const metric=(l,x)=>'<div><small>'+l+'</small><b>'+x+'</b></div>';
+const rutas=q.rutas;
+const plan=r=>cr.rutas.find(t=>t.rutaId===r.id&&t.fecha===r.dia);
+for(const r of rutas){
+ r.docs=r.pts.flatMap(p=>p.recibos);
+ r.visitas=r.pts.filter(p=>p.inicio);r.inc=r.pts.filter(p=>p.incidencias.length);
+ const previsto=plan(r);
+ for(const p of r.pts){
+  const punto=previsto?.paradas.find(t=>String(t.clienteId)===p.sede&&Number(t.n)===p.n);
+  p.horario=punto?.hDesde||'';p.fuera=punto?.fuera;p.plan=punto?.horaPlan||p.plan;
+  p.prom=punto?.prom;
+ }
+}
+let actual=0,punto=null,tab=0,solo=false,busca="",estado="todas";
+const check=r=>r.aprobada?'Aprobada':r.alertas.length?'Por revisar':'Sin diferencias';
+const tono=r=>r.aprobada?'green':r.bruto>r.peso?'red':r.alertas.length?'gold':'blue';
+const estadoHtml=r=>'<span class="rt-state '+tono(r)+'">'+check(r)+'</span>';
+const icono=(p)=>'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
+const iconClock=icono('M12 2a10 10 0 1 0 .01 0 M12 6v6l4 2'),iconCheck=icono('M12 2 3 6v6q1 6 9 10 8-4 9-10V6z M8 12l3 3 5-6');
+function lista(){
+ const rs=rutas.filter(r=>estado==='todas'||estado===check(r));
+ return '<div class="rt-side-top"><b>Rutas · '+rs.length+'</b><select aria-label="Estado de revisión" id="rfilter">'+['todas','Por revisar','Sin diferencias','Aprobada'].map(t=>'<option '+(estado===t?'selected':'')+'>'+t+'</option>').join('')+'</select></div><div id="rt-rail">'+rs.map(r=>'<button data-ruta="'+r.i+'" class="rt-route '+tono(r)+(actual===r.i?' chosen':'')+'"><div><b>'+fecha(r.dia)+'</b><span>'+e(r.placa)+'</span></div><div><small>'+(r.j?r.j.inicio+' – '+r.j.fin:'Sin jornada')+'</small><small>'+r.conRecibo+'/'+r.pts.length+' paradas</small></div>'+estadoHtml(r)+'</button>').join('')+(rs.length?'':'<p>Sin rutas en este estado.</p>')+'</div>';
+}
+function dibujo(r){
+ if(!r.visitas.length)return '<div class="rt-empty">Faltan horas registradas para dibujar este recorrido.</div>';
+ const inicio=Math.min(...r.visitas.map(p=>m(p.inicio)),m(r.j?.inicio)??1440),fin=Math.max(...r.visitas.map(p=>m(p.fin)),m(r.j?.fin)??0);
+ const a=Math.floor(inicio/30)*30,b=Math.max(a+60,Math.ceil(fin/30)*30),left=n=>100*(n-a)/(b-a),step=b-a>360?90:b-a>180?60:30;
+ let marcas='',vis='',niveles=[];
+ for(let n=a;n<=b;n+=step)marcas+='<span class="rt-tick" style="left:'+left(n)+'%">'+fmt(n)+'</span>';
+ const gap=(b-a)*0.065;
+ for(const p of r.visitas){
+ const x=m(p.inicio),y=m(p.fin);let l=niveles.findIndex(z=>x>=z+gap);if(l<0)l=niveles.length;niveles[l]=y;
+ vis+='<button class="rt-point '+(p.avisos.includes('Repetido')?'red':p.avisos.includes('Cruce de horas')?'gold':'blue')+(p.n===punto?' focus':'')+'" data-parada="'+p.n+'" title="'+e(p.nombre)+' · '+p.inicio+' – '+p.fin+'" style="left:'+left(x)+'%;top:'+(12+l*31)+'px;--lane:'+(l*31)+'px"><span>'+p.n+'</span></button>';
+ }
+ return '<div class="rt-scale" style="height:'+(niveles.length*31+42)+'px"><div class="rt-track" style="left:'+left(inicio)+'%;width:'+(left(fin)-left(inicio))+'%"></div>'+marcas+vis+'</div>';
+}
+function filas(r){
+ const pts=r.pts.filter(p=>(!solo||p.avisos.length)&&(!busca||[p.nombre,p.recibos[0]?.folio,p.n].join(' ').toLowerCase().includes(busca.toLowerCase())));
+ return '<div class="rt-th"><span>Parada</span><span>Llegada → salida</span><span>En sitio</span><span>Peso</span><span>Bolsas</span><span>Registro</span></div>'+pts.map(p=>{
+ const d=p.recibos[0],inc=p.incidencias[0],sel=p.n===punto,v=p.avisos[0];
+ const tipos=d?d.partes.map((z,i)=>z?['Bioinfeccioso','Punzocortante','Anatomopatológico'][i]+' '+kg(z)+' kg':'').filter(Boolean).join(' · '):'';
+ return '<button class="rt-visit '+(sel?'rt-selected':'')+'" data-parada="'+p.n+'" aria-expanded="'+sel+'"><span><i>'+p.n+'</i><b>'+e(p.nombre)+'</b></span><span>'+(p.inicio?p.inicio+' → '+(p.fin||'—'):'—')+'</span><span>'+(p.inicio&&p.fin&&p.fin>=p.inicio?(m(p.fin)-m(p.inicio))+' min':'—')+'</span><b>'+(d&&p.recibos.every(x=>x.peso!==null)?kg(sum(p.recibos))+' kg':'—')+'</b><span>'+e(p.bolsas??'—')+'</span><span class="rt-state '+(v==='Repetido'?'red':v?'gold':'green')+'">'+(v||'Con recibo')+'</span></button>'+
+ (sel?'<div class="rt-more">'+(d?p.recibos.map(v=>'<b>'+e(v.folio)+'</b> · '+(v===d?tipos:v.partes.map((z,i)=>z?['Bioinfeccioso','Punzocortante','Anatomopatológico'][i]+' '+kg(z)+' kg':'').filter(Boolean).join(' · '))).join('<br>')+'<br>'+e(d.placa)+' · '+(p.prom?'Promedio '+e(p.prom)+' min · ':'')+(p.horario||p.plan?(p.fuera?'Fuera de horario':'A tiempo'):'Sin horario previsto')+(p.avisos.length>1?' · '+e(p.avisos.slice(1).join(' · ')):''):inc?e(inc.id)+' · '+e(inc.estado):'Sin recibo vinculado. Revisar los pendientes de la tablet. '+e(p.cambios.join(' · ')))+'</div>':'')
+ }).join('')+(pts.length?'':'<div class="rt-empty">Sin coincidencias para este filtro.</div>');
+}
+function detalle(){
+ const r=rutas[actual],j=r.j;
+ $('#rt-work').innerHTML='<div class="rt-title"><div><small>'+e(r.equipo)+' · '+e(r.placa)+(j&&j.placa!==r.placa?' prevista · '+e(j.placa)+' registrada':'')+'</small><h2>'+fecha(r.dia,true)+' '+estadoHtml(r)+'</h2></div><button id="rt-check">'+iconCheck+(r.aprobada?'Ver visto bueno':'Revisar y conciliar')+'</button></div>'+
+ '<div class="rt-numbers">'+metric('Salida',j?.inicio||'—')+metric('Primera parada',r.visitas[0]?.inicio||'—')+metric('Regreso',j?.fin||'—')+metric('Recorrido',j&&j.km?e(j.km)+' km':'—')+metric('Con recibo',r.conRecibo+' / '+r.pts.length)+metric('Peso de control',kg(r.peso)+' kg')+'</div>'+
+ '<div class="rt-chart"><div class="rt-caption"><b>'+iconClock+' Horas de llegada</b><small>Selecciona un número para ver la parada</small></div>'+dibujo(r)+'</div>'+
+ '<div class="rt-tools"><b>Paradas en orden de llegada</b><input type="search" placeholder="Sede o recibo" aria-label="Buscar sede o recibo" id="rt-find"><button id="rt-solo" aria-pressed="'+solo+'">'+(solo?'Ver todas':'Con avisos')+'</button></div><div id="rt-rows">'+filas(r)+'</div><div class="rt-foot"><button data-accion="mapa">Ver recorrido en el mapa</button><button data-accion="revision">Jornada y revisión</button><button data-accion="plan">Abrir en el planificador</button></div>';
+ const orig=plan(r);
+ if(!orig) $('.rt-foot').hidden=true;
+ else {
+  $('[data-accion="mapa"]').onclick=()=>crMapa_(orig.rutaId);
+  $('[data-accion="revision"]').onclick=()=>crJornada_(orig.rutaId);
+  $('[data-accion="plan"]').onclick=()=>editarRutaProgramada(orig.rutaId,orig.fecha,orig.conductor,orig.vehiculo);
+ }
+ $('#rt-find').value=busca;
+ $('#rt-find').oninput=ev=>{busca=ev.target.value;$('#rt-rows').innerHTML=filas(r)};
+ $('#rt-solo').onclick=()=>{solo=!solo;busca='';detalle()};
+ $('#rt-check').onclick=()=>revisar(r);
+}
+function seleccionar(n){
+ punto=n;const r=rutas[actual];busca='';solo=false;detalle();
+ const el=$('.rt-selected');if(el)$('#rt-rows').scrollTop=el.offsetTop-36;
+ const pt=$('.rt-point.focus');if(pt)$('.rt-chart').scrollLeft=pt.offsetLeft-$('.rt-chart').clientWidth/2;
+}
+function elegir(i,n){
+ actual=i;busca='';solo=false;punto=n||rutas[i].visitas[0]?.n||rutas[i].pts[0].n;
+ for(const b of all('[data-ruta]'))b.classList.toggle('chosen',+b.dataset.ruta===i);
+ seleccionar(punto)
+}
+function revisar(r){
+ const d=$('#rt-dialog'),j=r.j;
+ const msg=r.aprobada?'Visto bueno registrado':r.alertas.length?'Quedan diferencias por aclarar':'Los registros coinciden';
+ d.innerHTML='<div class="rt-modal-top"><div><small>CONCILIACIÓN · '+e(r.placa)+' · '+fecha(r.dia)+'</small><h2>'+msg+'</h2></div><button id="rt-x" aria-label="Cerrar">×</button></div>'+
+ '<div class="rt-modal-body">'+[['Paradas previstas',r.pts.length],['Paradas con recibo',r.conRecibo],['Incidencias',r.inc.length],['Suma de recibos en origen',kg(r.bruto)+' kg'],['Peso contando cada registro una vez',kg(r.peso)+' kg'],['Jornada declarada',j?kg(j.declarado)+' kg':'Por verificar'],['Recibos con acta vinculada',kg(r.acta)+' kg']].map(v=>'<div class="rt-line"><span>'+v[0]+'</span><b>'+v[1]+'</b></div>').join('')+
+ (r.acta<r.peso?'<p>'+kg(r.peso-r.acta)+' kg sin acta. Pueden seguir en acopio. Se hace seguimiento por separado.</p>':'')+
+ r.alertas.map(z=>'<div class="rt-warning"><b>'+e(z.a)+'</b><div>'+e(z.b)+'</div>'+(z.n?'<button data-ir="'+z.n+'">Ver parada '+z.n+' →</button>':'')+'</div>').join('')+
+ '<details><summary>Consultar recibos y actas</summary>'+r.docs.map(v=>'<div class="rt-line"><span>'+e(v.folio)+' · '+kg(v.peso)+' kg</span><b>'+e(v.acta||'Sin acta')+'</b></div>').join('')+'</details></div>'+
+ '<div class="rt-actions"><small>'+(r.anterior?(r.aprobada?'Aprobó ':'Revisar de nuevo · Aprobación anterior de ')+e(r.anterior.nombre)+' · '+e(r.anterior.revision):q.puedeAprobar?'Revisión de supervisión':'Solo consulta')+'</small><button id="rt-approve">'+(r.aprobada||!q.puedeAprobar?'Volver':r.alertas.length?'Mantener pendiente':'Dar visto bueno')+'</button></div>';
+ if(!d.open)d.showModal();d.querySelector('.rt-modal-body').scrollTop=0;
+ d.querySelector('#rt-x').onclick=()=>d.close();
+ d.querySelector('#rt-approve').onclick=()=>{
+ if(r.alertas.length||r.aprobada||!q.puedeAprobar){d.close();return}
+ const boton=d.querySelector('#rt-approve');
+ boton.disabled=true;boton.textContent='Guardando…';
+ const fallo=msg=>{
+   if(!panel.isConnected)return;
+   boton.disabled=false;boton.textContent='Actualizar';
+   boton.onclick=()=>{d.close();crCargar_()};
+   d.querySelector('.rt-actions small').textContent=msg||'Sin confirmación. Actualiza para verificar el estado.';
+ };
+ google.script.run.withFailureHandler(()=>fallo()).withSuccessHandler(x=>{
+   if(!panel.isConnected)return;
+   if(!x?.ok||!x.anterior){fallo(x?.error);return}
+   r.aprobada=true;r.anterior=x.anterior;
+   estado='todas';vista(0);
+   if(actual===r.i)revisar(r);
+   else toast('Visto bueno guardado.');
+ }).api_aprobarConciliacion(PIN,r.dia,r.id,r.firma);
+ };
+}
+function vista(k=0){
+ tab=k;
+ panel.innerHTML='<div class="rt-app"><div class="rt-tabs">'+['Línea de tiempo','Análisis de tiempos','Lista'].map((v,i)=>'<button data-tab="'+i+'" class="'+(k===i?'on':'')+'">'+v+'</button>').join('')+'<button data-resumen>Ver indicadores ↗</button></div>'+
+ (k===0?'<div class="rt-grid"><div id="rt-side">'+lista()+'</div><div id="rt-work"></div></div>':'<div class="rt-alt">'+(k===1?crAnalisis_():crLista_())+'</div>')+'</div><dialog id="rt-dialog" class="rt-app" aria-label="Revisar y conciliar"></dialog>';
+ if(!k){
+  const visibles=all('[data-ruta]');
+  if(!visibles.length){$('#rt-work').innerHTML='<div class="rt-empty">Sin rutas en este estado.</div>';return}
+  if(!visibles.some(el=>+el.dataset.ruta===actual)){actual=Number(visibles[0].dataset.ruta);punto=null}
+  elegir(actual,punto);
+  const el=$('.chosen');if(el){$('#rt-rail').scrollTop=el.offsetTop-90;$('#rt-rail').scrollLeft=el.offsetLeft-15}
+ }
+ if(k===2){
+   const cab=$('.rt-alt tr');if(cab)cab.insertAdjacentHTML('beforeend','<th>Conciliación</th>');
+   all('.rt-alt tr.cl').forEach((row,i)=>{
+    const r=rutas.find(r=>r.id===cr.rutas[i]?.rutaId&&r.dia===cr.rutas[i]?.fecha);
+    const td=row.insertCell();if(!r){td.textContent='Sin cruce';return}
+    row.removeAttribute('onclick');row.dataset.abrir=r.i;
+    td.innerHTML=estadoHtml(r);
+   });
+ }
+}
+panel.onclick=ev=>{
+ if(ev.target===$('#rt-dialog')){$('#rt-dialog').close();return}
+ const b=ev.target.closest('[data-tab],[data-ruta],[data-parada],[data-ir],[data-abrir],[data-resumen]');if(!b)return;
+ const v=b.dataset;
+ if(v.tab!=null)vista(+v.tab);
+ else if(v.ruta!=null)elegir(+v.ruta);
+ else if(v.parada!=null)seleccionar(+v.parada);
+ else if(v.ir){$('#rt-dialog').close();seleccionar(+v.ir)}
+ else if(v.abrir!=null){estado='todas';actual=+v.abrir;punto=null;vista()}
+ else if('resumen' in v)caIr_('res');
+};
+panel.onchange=ev=>{if(ev.target.id==='rfilter'){estado=ev.target.value;vista(0)}};
+panel.abrirRuta=function(id,n){
+ const r=rutas.find(r=>r.id===id);if(!r)return false;
+ estado='todas';actual=r.i;punto=n||null;vista();panel.scrollIntoView({block:'start'});return true;
+};
+vista();
+}
+function alertasTiempos2B(c){
+ const q=CA.d?.control;if(!q?.ok||!q.rutas.length)return;
+ const entrar=(ruta,numero)=>{
+   caIr_('tie');
+   const panel=document.querySelector('#ca-cuerpo .cc-tiempo');
+   if(!panel)return;
+   if(ruta)panel.abrirRuta(ruta.id,numero);
+   else panel.scrollIntoView({block:'start'});
+ };
+ const r=q.rutas.find(r=>r.bruto!==r.peso),s=q.resumen;
+ const anadir=(box,n,titulo,tipo,pista,clase)=>{
+   if(!n)return;
+   const boton=document.createElement('button');boton.type='button';boton.className='ca-ai rt-alerta '+clase;
+   boton.innerHTML='<div class="n"></div><div><b></b><small></small></div><span style="margin-left:auto">›</span>';
+   boton.querySelector('.n').textContent=n;
+   boton.querySelector('b').textContent=titulo;
+   boton.querySelector('small').textContent=pista;
+   boton.onclick=()=>{
+    const ruta=q.rutas.find(t=>t.pts.some(tipo));
+    entrar(ruta,ruta?.pts.find(tipo)?.n);
+   };
+   box.appendChild(boton);
+ };
+ const indicador=c.querySelector('.ca-fr .ca-k[onclick*="cli"] .ca-s .ca-p');
+ if(indicador&&s.incidencias+s.sinEvidencia)indicador.textContent=(s.incidencias+s.sinEvidencia)+' sin recibo';
+ const seccion=c.querySelector('.ca-c.at');
+ if(CA.parte==='res'&&seccion){
+   for(const el of seccion.querySelectorAll('.ca-ai'))if(/paradas? sin hacer/i.test(el.textContent))el.remove();
+   if(s.duplicados||s.incidencias||s.sinEvidencia)seccion.querySelector('.ca-nota')?.remove();
+   anadir(seccion,s.duplicados,'Registro repetido',p=>p.recibos.some(x=>x.copias>1),'Consultar recibos y kilos de control','rt-roja');
+   anadir(seccion,s.sinEvidencia,'Sin evidencia vinculada',p=>p.estado==='Sin evidencia','Ver la primera parada pendiente','rt-ambar');
+   anadir(seccion,s.incidencias,'Con incidencia',p=>p.incidencias.length&&!p.recibos.length,'Consultar la incidencia de la parada','rt-azul');
+   const link=document.createElement('button');link.type='button';link.className='rt-back';link.textContent='Revisar las rutas del período →';link.onclick=()=>entrar();seccion.appendChild(link);
+ }
+ if(CA.parte==='rec'&&r){
+  const link=document.createElement('button');link.type='button';link.className='rt-back';
+  link.textContent='Hay registros repetidos · '+(s.bruto/100).toFixed(2)+' kg en origen · '+(s.peso/100).toFixed(2)+' kg de control · Revisar →';
+  link.onclick=()=>entrar(r,r.pts.find(p=>p.recibos.some(x=>x.copias>1))?.n);
+  c.querySelector('.ca-fr').after(link);
+ }
+}
+
+function activarTiempos2B(c){
+ const q=CA.d?.control,slot=c.querySelector('#ca-slot-tie');
+ if(!slot)return;
+ if(!q?.ok||!q.rutas.length||CR.rutas.some(t=>!q.rutas.some(r=>r.id===t.rutaId&&r.dia===t.fecha))){
+   if(CR.rutas.length)slot.insertAdjacentHTML('afterbegin','<div class="ca-nota">La conciliación no está disponible para este conjunto de rutas. Se muestra el detalle habitual.</div>');
+   return;
+ }
+ const nueva=document.createElement('div');nueva.className='cc-tiempo';
+ try{
+   montarTiempos2B(nueva,q,CR);
+   slot.parentElement.hidden=true;
+   c.querySelector('.ca-fr').after(nueva);
+ }catch(error){console.warn('No se pudo mostrar la revisión de rutas',error)}
+}
+
+
 function caPintar_(soloComp){
   var c = $("ca-cuerpo"); if(!c || !CA.d) return;
   if(soloComp){ var p = c.querySelector(".ca-c"); if(p && CA.parte === "res"){ c.classList.remove("go"); p.innerHTML = '<div class="ca-et">' + caIc_("kg") + 'Kilos recogidos · comparado</div>' + caComparar_(); void c.offsetWidth; requestAnimationFrame(function(){ c.classList.add("go"); }); return; } }
@@ -27527,6 +27848,7 @@ function caPintar_(soloComp){
   c.innerHTML = caFranja_() + CA_PARTES[CA.parte]();
   c.querySelectorAll(".ca-c").forEach(function(x, i){ x.style.transitionDelay = (i * 0.05).toFixed(2) + "s"; });
   if(CA.parte === "tie"){ var s = $("ca-slot-tie"), cr = $("cr-cuerpo"); if(s && cr){ s.appendChild(cr); cr.style.display = ""; CR = caCR_(); try{ crPintarCab_(); crPintar_(); }catch(e){ console.warn(e); } caSub_(); } }
+  alertasTiempos2B(c); if(CA.parte === "tie") activarTiempos2B(c);
   if(CA.parte === "gps"){ var s2 = $("ca-slot-gps"), e = $("e41-cuerpo"); if(s2 && e){ s2.appendChild(e); try{ e41Cargar_(); }catch(x){ console.warn(x); } } }
   if(CA.parte === "com"){ var s3 = $("ca-slot-com"), k = $("c41-cuerpo"); if(s3 && k){ s3.appendChild(k); try{ c41Cargar_(); }catch(x){ console.warn(x); } } }
   void c.offsetWidth; requestAnimationFrame(function(){ c.classList.add("go"); caContar_(); });
