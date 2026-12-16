@@ -6003,7 +6003,7 @@ function plCargar_(f, conservar, refrescar){
       alAceptar: function(){ ED.sucio = false; plCargar_(f, conservar); } });
     return;
   }
-  PL_F = f || PL_F || plHabilDespues_(hoyISO());
+  PL_F = f || PL_F || hoyISO();
   if(PL_VUELO && !refrescar) return;
   var vuelo = {}; PL_VUELO = vuelo;
   if(!conservar){ $("pl-cuerpo").innerHTML = '<div class="pl-vacio">Abriendo el ' + esc(nombreDia_(PL_F)) + '…</div>'; }
@@ -10065,7 +10065,7 @@ document.querySelectorAll(".pantalla").forEach(function(p){p.classList.remove("a
 
 $("pantalla-"+tab).classList.add("activa");
 INI_TAB = tab;
-if(esSupervisor()){ cerrarMenuSup_(); pintarMenuSup_(); if(tab==="hub") cargarInicio_(); if(tab==="cli2") cargarC2_(); else cerrarFullC2_(); if(tab==="cierre") crCargar_(); if(tab==="dfin") dfCargar_(); if(tab==="fumigacion" && window.FU){ FU.pin = PIN; FU.iniciar($("fu-cuerpo")); } if(tab==="flota") flCargar_(); if(tab==="mto") mtCargar_(); if(tab==="asis") asCargar_(); if(tab==="plan") plCargar_(PL_F || plHabilDespues_(hoyISO()), !!(ED && ED.sucio && ED.fecha === PL_F)); }
+if(esSupervisor()){ cerrarMenuSup_(); pintarMenuSup_(); if(tab==="hub") cargarInicio_(); if(tab==="cli2") cargarC2_(); else cerrarFullC2_(); if(tab==="cierre") crCargar_(); if(tab==="dfin") dfCargar_(); if(tab==="fumigacion" && window.FU){ FU.pin = PIN; FU.iniciar($("fu-cuerpo")); } if(tab==="flota") flCargar_(); if(tab==="mto") mtCargar_(); if(tab==="asis") asCargar_(); if(tab==="plan") plCargar_(PL_F || hoyISO(), !!(ED && ED.sucio && ED.fecha === PL_F)); }
 
 if(tab==="paradas") renderParadas();
 
@@ -20129,7 +20129,7 @@ function p42Calc_(r, S){
 /* ════════ LA SEMANA ════════ */
 function p42Cargar_(f){
   var c = $("pl42"); if(!c) return;
-  if(f) P42.ref = f; if(!P42.ref) P42.ref = PL_F || plHabilDespues_(hoyISO());
+  if(f) P42.ref = f; if(!P42.ref) P42.ref = PL_F || hoyISO();
   if(!P42.d) c.innerHTML = '<div class="pl-vacio">Abriendo la semana…</div>';
   if(P42.vuelo) return; P42.vuelo = true;
   google.script.run.withSuccessHandler(function(r){
@@ -20141,7 +20141,7 @@ function p42Cargar_(f){
 function p42Vista_(v){
   P42.vista = v; try{ localStorage.setItem("eco_pl42_v", v); }catch(e){}
   p42Cab_();
-  if(v === "semana"){ p42Cargar_(PL_F); } else { plCargar_(PL_F || (P42.d && P42.d.dias.filter(function(d){ return !d.pasado; })[0] || {}).fecha || plHabilDespues_(hoyISO())); }
+  if(v === "semana"){ p42Cargar_(PL_F); } else { plCargar_(PL_F || (P42.d && P42.d.dias.filter(function(d){ return !d.pasado; })[0] || {}).fecha || hoyISO()); }
 }
 /* la cabecera común: Semana | Día, las flechas, ⚙ */
 function p42Cab_(){
@@ -20615,7 +20615,7 @@ function p43Aviso_(t, ok){
 /* ════════ LA SEMANA: mover al instante, refrescar sin parpadeo ════════ */
 p42Cargar_ = function(f, silencio){
   var c = $("pl42"); if(!c) return;
-  if(f) P42.ref = f; if(!P42.ref) P42.ref = PL_F || plHabilDespues_(hoyISO());
+  if(f) P42.ref = f; if(!P42.ref) P42.ref = PL_F || hoyISO();
   if(!silencio){ if(!P42.d || P42.d.lunes > P42.ref || P42.d.sabado < P42.ref){ if(P42.d) p43Cargando_(true); else c.innerHTML = p43Esqueleto_(); } }
   var vuelo = {}; P42.vuelo = vuelo;
   google.script.run.withSuccessHandler(function(r){
@@ -21070,7 +21070,7 @@ p42Vista_ = function(v){
     p42Cab_();
     if(v === "semana"){ if(P42.d && !P42.vuelo) p42Pintar_(true); p42Cargar_(PL_F, !!P42.d); }
     else if(v === "mes"){ if(P43.mes) p43Mes_(true); p43MesCargar_((PL_F || hoyISO()).slice(0, 7), !!P43.mes); }
-    else { if(PL && ED) p43Dia_(); plCargar_(PL_F || (P42.d && P42.d.dias.filter(function(d){ return !d.pasado; })[0] || {}).fecha || plHabilDespues_(hoyISO()), !!(ED && ED.sucio)); }
+    else { if(PL && ED) p43Dia_(); plCargar_(PL_F || (P42.d && P42.d.dias.filter(function(d){ return !d.pasado; })[0] || {}).fecha || hoyISO(), !!(ED && ED.sucio)); }
   }, 140);
 };
 p42Flecha_ = function(n){
@@ -28541,6 +28541,10 @@ window.addEventListener('resize',p399Alto_);
 <script src="mapa-visitas.js?v=1"></script>
 <script src="mapa-clientes.js?v=1"></script>
 <script src="combustible-3125.js?v=3128"></script>
+
+<!-- 3.133 · Eco, el agente de Logística (fase 1): reemplaza al asistente de rutas; maqueta v2 aprobada por Álvaro el 16 dic. -->
+<link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3133">
+<script id="js-3133" src="eco3133.js?v=3133"></script>
 </body>
 
 </html>
