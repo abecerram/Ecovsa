@@ -116,14 +116,14 @@
   function cargarOperativas() {
     try {
       if (typeof window.esSupervisor !== 'function' || !window.esSupervisor() || typeof window.bq38Items_ !== 'function' || typeof window.bq38Ir_ !== 'function') return [];
-      return window.bq38Items_().filter(x => /^(dsp|inc|ptl|cli|ins|ext|srv|ub):/.test(x.k)).map(x => {
+      return window.bq38Items_().filter(x => /^(dsp|inc|ptl|cli|ins|ext|srv|ub|eco):/.test(x.k)).map(x => {   // 3.133: «eco» = alertas y propuestas de Eco
         const clase = x.k.split(':', 1)[0];
         const conductor = x.cat === 'cond' || x.car === 'con' || ['dsp', 'inc', 'ub'].includes(clase);
         const urgente = x.g === 'urg';
         const chat = clase === 'dsp';
         const incidencia = clase === 'inc';
         const evento = 'op:' + x.k + ':' + [x.f, x.h, x.b].filter(Boolean).join('|');
-        const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : x.o || 'Bandeja de Logística';
+        const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : clase === 'eco' ? 'Eco · agente de Logística' : x.o || 'Bandeja de Logística';
         return { id: 'op:' + x.k, titulo: x.t, origen, contexto: x.o, texto: x.s, urgente, conductor,
           icono: chat ? 'chat' : incidencia ? 'incidencia' : 'sobre', noLeido: !leidas[evento], evento, fecha: [x.f, x.h].filter(Boolean).join('T'),
           bandeja: x.k, categoria: x.cat, accion: chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja' };
@@ -254,7 +254,9 @@
     b.setAttribute('aria-pressed', String(seleccion === item.id));
     const titulos = nodo('span', 'buzon-titulos');
     titulos.append(nodo('small', 'buzon-origen', item.origen), nodo('strong', '', item.titulo));
-    b.append(icono(item.icono, 'buzon-tipo'), titulos);
+    const tipo = icono(item.icono, 'buzon-tipo');
+    if (window.Eco3133?.esBuzon(item.bandeja)) tipo.innerHTML = window.Eco3133.iconoBuzon();   // 3.133
+    b.append(tipo, titulos);
     if (item.urgente) b.append(nodo('span', 'buzon-urgente', 'Urgente'));
     if (item.noLeido) {
       const punto = nodo('span', 'buzon-punto');
@@ -283,6 +285,7 @@
     const abrirItem = control(item.accion, () => abrirDestino(item), 'buzon-principal', 'abrir');
     abrirItem.append(icono('flecha', 'buzon-flecha'));
     pie.append(abrirItem, nodo('span', 'buzon-estado', item.noLeido ? 'Sin leer' : 'Leído'));
+    if (window.Eco3133?.esBuzon(item.bandeja)) window.Eco3133.accionesBuzon(item, pie);   // 3.133: Aprobar / Rechazar en la vista previa
     detalle.append(nodo('div', 'buzon-previa-titulo', 'Vista previa'), contenido, pie);
     return detalle;
   }
