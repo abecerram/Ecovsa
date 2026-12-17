@@ -12,6 +12,9 @@
    Servidor: api 3.133 (api_ecoBandeja, api_ecoResolver, api_ecoReporte y
    los campos «eco» de api_asisConfig / api_asisGuardar / api_asisEstado).
    Si el servidor todavía es 3.132, esta capa no se enciende.
+   3.135 · carpeta «Aprendido» (lo que Eco aprende del GPS: orden que
+   prefiere el conductor, atrasos, tiempos reales) con Usar / No usar /
+   Ya lo vi y Deshacer; fila «Aprender de la calle» en el panel.
    ═══════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -206,12 +209,13 @@
 
   /* ── la carpeta Eco en la Bandeja ── */
   var REGLA = { armar: 'Armar y acomodar las rutas', mover: 'Mover paradas de un día a otro', nuevos: 'Meter clientes nuevos y visitas únicas', publicar: 'Publicar la ruta de mañana',
-    horarios: 'Horarios en riesgo', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta',
+    horarios: 'Horarios en riesgo', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta', aprendido: 'Aprender de la calle',
     interruptor: 'Interruptor', deshacer: 'Deshacer', alerta: 'Alerta' };
-  var MODO = { solo: 'Hizo solo', aprobado: 'Aprobaste', pide: 'Me pide', aviso: 'Te avisó', rechazo: 'Rechazaste' };
+  var MODO = { solo: 'Hizo solo', aprobado: 'Aprobaste', pide: 'Me pide', aviso: 'Te avisó', rechazo: 'Rechazaste', aprende: 'Aprendió' };
+  var CLASE = { orden: 'orden del conductor', atraso: 'atraso de un cliente', zona: 'atraso de una zona', tiempo: 'tiempo real' };
   if (window.SVG38) SVG38.eco = '<path d="M12 3C10 7 5 12 5 15.5A7 7 0 0 0 19 15.5C19 12 14 7 12 3z"/><circle cx="9.5" cy="15" r="1.8"/><circle cx="14.5" cy="15" r="1.8"/>';
   if (typeof BN48_CAR !== 'undefined' && !BN48_CAR.some(function (c) { return c[0] === 'eco'; }))
-    BN48_CAR.push(['eco', 'Eco · agente', 'eco', [['ale', 'Alertas'], ['pide', 'Espera tu sí'], ['hizo', 'Lo que hizo hoy']]]);
+    BN48_CAR.push(['eco', 'Eco · agente', 'eco', [['ale', 'Alertas'], ['pide', 'Espera tu sí'], ['hizo', 'Lo que hizo hoy'], ['apr', 'Aprendido']]]);
   function porId(id) { return E.b ? E.b.items.filter(function (x) { return x.id === id; })[0] : null; }
   function hora(x) { var m = String(x.enTxt || '').match(/·\s*(.+)$/); return m ? m[1] : ''; }
   if (typeof bq38Items_ === 'function') bq38Items_ = (function (o) { return function () {
@@ -219,7 +223,12 @@
     if (!E.b) return L;
     var verHizo = typeof BN48 !== 'undefined' && BN48.car === 'eco';
     E.b.items.forEach(function (x) {
-      if (x.carpeta === 'hizo' && !verHizo) return;
+      if ((x.carpeta === 'hizo' || x.carpeta === 'apr') && !verHizo) return;
+      if (x.carpeta === 'apr') {   /* 3.135: lo aprendido del GPS */
+        L.push({ k: 'ecoa:' + x.id, car: 'eco', sub: 'apr', cat: 'eco', ic: 'eco', c: x.enUso ? 'c38-v' : 'c38-am', f: x.en, h: '', d: 0, g: 'hoy', hr: 0, esp: false,
+          o: NOMBRE + ' · aprendió · ' + (CLASE[x.clase] || '') + (x.enUso ? ' · en uso' : '') + ' · ' + (x.enTxt || ''), t: x.texto, s: x.porque, b: 'Ver', eco: x });
+        return;
+      }
       var k = (x.carpeta === 'hizo' ? 'ecoh:' : 'eco:') + x.id, hr = typeof bn48Horas_ === 'function' ? bn48Horas_(x.en, hora(x).replace(/\s*[ap]\. m\./, '')) : 0;
       L.push({ k: k, car: 'eco', sub: x.carpeta, cat: 'eco', ic: 'eco', c: x.carpeta === 'ale' ? 'c38-r' : x.carpeta === 'pide' ? 'c38-am' : 'c38-v', f: x.en, h: '', d: 0,
         g: x.carpeta === 'ale' ? 'urg' : 'hoy', hr: hr, esp: x.carpeta === 'pide',
@@ -232,13 +241,23 @@
   function regla(x) { return x.regla && REGLA[x.regla] && x.regla !== 'alerta' ? '<div class="eco-regla">⚙ ' + esc(REGLA[x.regla]) + ' · ' + esc(MODO[x.modo] || '') + (x.aprobadoPor ? ' · ' + esc(x.aprobadoPor) : '') + ' <a href="#" onclick="mostrarTab(\'asis\');return false">cambiar</a></div>' : ''; }
   function verDia(x) { var f = x.hacia || x.fecha; return f ? '<button onclick="asVerDia_(\'' + esc(f) + '\')">Ver ese día en Planificar</button>' : ''; }
   if (typeof bn48Det_ === 'function') bn48Det_ = (function (o) { return function () {
-    var k = String((window.BQ && BQ.sel) || ''); if (!/^ecoh?:/.test(k)) return o.apply(this, arguments);
-    var x = porId(k.replace(/^ecoh?:/, ''));
+    var k = String((window.BQ && BQ.sel) || ''); if (!/^eco[ha]?:/.test(k)) return o.apply(this, arguments);
+    var x = porId(k.replace(/^eco[ha]?:/, ''));
     if (!x) return '<div class="bn-vacio"><b>Ya se atendió</b><span>Eco lo sacó de la lista.</span></div>';
     var cuerpo = '<div class="rel" style="font-style:normal;font-size:13px">' + (x.porque ? '<b>Por qué:</b> ' + esc(x.porque) : '') + '</div>';
     if (x.carpeta === 'pide') return cab(NOMBRE + ' · propuesta · ' + x.enTxt + ' · espera tu sí', x.texto) + cuerpo + regla(x) +
       '<div class="eco-tl"><b>Si dices que sí:</b> Eco lo hace al momento y lo anota en «Lo que hizo hoy» con tu nombre. <b>Si dices que no:</b> queda como está.</div>' +
       '<div class="bb eco-pie"><button class="p" onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'aprobar\')">Aprobar</button><button onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'rechazar\')">Rechazar</button>' + verDia(x) + '</div>';
+    if (x.carpeta === 'apr') {
+      var pie = x.enUso ? '<button onclick="Eco3133.dejar(\'' + esc(x.id) + '\')">Deshacer (dejar de usarlo)</button>'
+        : x.clase === 'orden' ? '<button class="p" onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'aprobar\')">Usar</button><button onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'rechazar\')">No usar</button>'
+        : '<button class="p" onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'descartar\')">Ya lo vi</button>';
+      var nota = x.enUso ? '<b>En uso' + (x.aprobadoPor ? ' desde que lo aprobó ' + esc(x.aprobadoPor) : '') + '.</b> Cuando los dos clientes van en una ruta de mañana que armó Eco, los pone en ese orden si nadie queda fuera de su horario, y lo anota en «Lo que hizo hoy» con su propio Deshacer.'
+        : x.clase === 'orden' ? '<b>Si dices «Usar»:</b> Eco lo aplica en las rutas de mañana que arma él, sin dejar a nadie fuera de su horario. <b>Si dices «No usar»:</b> no cambia nada y no lo vuelve a proponer.'
+        : x.clase === 'tiempo' ? 'Eco ya usa este tiempo medido para calcular las horas de llegada. Es para que lo sepas.'
+        : 'Es para que lo sepas: Eco no cambia nada por esto.';
+      return cab(NOMBRE + ' · aprendió del GPS · ' + x.enTxt, x.texto) + cuerpo + '<div class="eco-tl">' + nota + '</div>' + '<div class="bb eco-pie">' + pie + '</div>';
+    }
     if (x.carpeta === 'ale') return cab(NOMBRE + ' · alerta · ' + x.enTxt + ' · no lo pudo resolver solo', x.texto) + cuerpo +
       '<div class="bb eco-pie">' + verDia(x).replace('<button', '<button class="p"') + '<button onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'descartar\')">Ya lo atendí</button></div>';
     return cab((MODO[x.modo] || 'Hizo solo') + ' · ' + x.enTxt, x.texto) + cuerpo + regla(x) +
@@ -250,7 +269,7 @@
     try {
       [].forEach.call(document.querySelectorAll('.bn-car.k-eco i, .bn-ic.k-eco:not(.eco-ic)'), function (i) { if (!i.dataset.eco) { i.dataset.eco = 1; i.innerHTML = cara(estadoVis()).replace('<svg', '<svg style="width:86%;height:86%;display:block;margin:auto"'); } });
       var c = document.querySelector('.bn-car.k-eco small');
-      if (c && E.b) { var a = E.b.cuenta.ale, p = E.b.cuenta.pide; c.innerHTML = (p ? p + ' esperan tu sí' : 'Nada espera tu sí') + (a ? ' · <em>' + a + (a === 1 ? ' alerta' : ' alertas') + '</em>' : ''); }
+      if (c && E.b) { var a = E.b.cuenta.ale, p = E.b.cuenta.pide, ap = (E.b.aprendido || {}).nuevos || 0; c.innerHTML = (p ? p + ' esperan tu sí' : 'Nada espera tu sí') + (a ? ' · <em>' + a + (a === 1 ? ' alerta' : ' alertas') + '</em>' : '') + (ap ? ' · ' + ap + ' aprendido' + (ap === 1 ? '' : 's') : ''); }
       else if (c && !E.b) c.textContent = 'Cargando…';
     } catch (e) { }
     return r;
@@ -258,6 +277,19 @@
   function despues(msg) { return function (r) { if (!r || !r.ok) { aviso((r && r.error) || 'No se pudo'); cargar(); return; } aviso(msg); if (window.BQ) BQ.sel = ''; cargar(function () { try { if (typeof asEstado_ === 'function') asEstado_(); if (window.EcovsaAgendaBarra) EcovsaAgendaBarra.actualizar(); } catch (e) { } }); }; }
   E.resolver = function (id, accion) {
     llamar('api_ecoResolver', [id, accion], despues(accion === 'aprobar' ? 'Aprobado: Eco lo hizo y quedó anotado con tu nombre.' : accion === 'rechazar' ? 'Rechazado: no cambió nada.' : 'Alerta marcada como atendida.'));
+  };
+  E.dejar = function (id) {
+    preguntar({ titulo: 'Dejar de usar lo aprendido', icono: '↩', texto: 'Eco ya no lo aplica en las rutas nuevas. Las rutas que ya acomodó se deshacen desde «Lo que hizo».', boton: 'Dejar de usarlo',
+      alAceptar: function () { llamar('api_asisDeshacer', [id], despues('Listo: Eco ya no lo usa.')); } });
+  };
+  E.aprender = function () {
+    aviso('Eco está revisando el GPS…');
+    llamar('api_ecoAprender', [], function (r) {
+      if (!r || !r.ok) { aviso((r && r.error) || 'No se pudo'); return; }
+      var n = r.nuevos || {}, t = (n.orden || 0) + (n.atraso || 0) + (n.zona || 0) + (n.tiempo || 0), s = r.resumen || {};
+      aviso('Revisó ' + (s.rutas || 0) + ' rutas con GPS. ' + (t ? t + ' cosa' + (t === 1 ? '' : 's') + ' nueva' + (t === 1 ? '' : 's') + ' en «Aprendido».' : 'Nada nuevo por ahora.'));
+      cargar();
+    });
   };
   E.deshacer = function (id) {
     preguntar({ titulo: 'Deshacer lo que hizo Eco', icono: '↩', texto: 'Vuelve como estaba y ese día queda tuyo: Eco ya no lo toca.', boton: 'Deshacer',
@@ -288,7 +320,8 @@
     ['camion', 'Cambiar el camión o el conductor', 'Antes siempre lo decidías tú. Si un camión no puede salir, propone pasar su ruta a otro libre o repartirla.', 'Imprevistos', 'e', 1],
     ['extras', 'Extras e inspecciones', 'Solo si una ruta ya pasa por su zona y tiene cupo. Si no, te avisa.', 'Solicitudes', 'e'],
     ['mantenimiento', 'Mantenimiento, documentos e inspecciones del mes', 'Agenda lo que vence y, del 1 al 5 de cada mes, prepara las inspecciones para el correo de abajo.', 'Flota', 'e'],
-    ['insumos', 'Insumos bajo el mínimo', 'Solo te avisa: la requisición la envías tú por el flujo de siempre.', 'Flota', 'e']
+    ['insumos', 'Insumos bajo el mínimo', 'Solo te avisa: la requisición la envías tú por el flujo de siempre.', 'Flota', 'e'],
+    ['aprendido', 'Aprender de la calle', 'Con el GPS de la tablet y las llegadas: tiempos reales entre clientes, clientes y zonas que se atrasan, y el orden que prefiere el conductor. Lo deja en «Aprendido»; el orden solo se usa si dices «Usar». Revisa solo cada noche.', 'Aprendizaje', 'e']
   ];
   function seg(k, val, ops, dis) { return '<div class="eco-seg" data-k="' + k + '">' + ops.map(function (o) { return '<button type="button" data-v="' + o[0] + '" class="' + (val === o[0] ? 'on ' + o[0] : '') + '"' + (dis ? ' disabled' : '') + '>' + o[1] + '</button>'; }).join('') + '</div>'; }
   var NIV = [['solo', 'Hace solo'], ['pide', 'Me pide'], ['no', 'No']];
@@ -308,10 +341,10 @@
         var k = x[0], v, ops = NIV, tag;
         if (x[4] === 'p') v = (C.permisos || {})[k];
         else if (x[4] === 'ped') { v = C.pedidas === 'solo' ? 'solo' : 'pide'; ops = NIV.slice(0, 2); }
-        else { v = (e.modos || {})[k]; if (k === 'insumos') ops = [['pide', 'Me avisa'], ['no', 'No']]; }
+        else { v = (e.modos || {})[k]; if (k === 'insumos') ops = [['pide', 'Me avisa'], ['no', 'No']]; if (k === 'aprendido') ops = [['pide', 'Me propone'], ['no', 'No']]; }
         /* 3.134: las tareas que ya trabajan dicen «Activa»; las demás, la fase en que llegan */
         tag = x[4] !== 'e' || x[5] ? '<span class="eco-tag v">Ya existía</span>' : (T[k] || {}).activa ? '<span class="eco-tag v">Activa</span>' : '<span class="eco-tag am">Llega en la fase ' + ((T[k] || {}).fase || 2) + '</span>';
-        return '<div class="eco-f"><div><b>' + esc(x[1]) + '<span class="eco-tag">' + x[3] + '</span>' + tag + '</b><small>' + esc(x[2]) + '</small></div>' + seg((x[4] === 'p' ? 'perm.' : x[4] === 'ped' ? 'ped.' : 'modo.') + k, v, ops) + '</div>';
+        return '<div class="eco-f"><div><b>' + esc(x[1]) + '<span class="eco-tag">' + x[3] + '</span>' + tag + '</b><small>' + esc(x[2]) + (k === 'aprendido' && (T[k] || {}).activa ? ' <a href="#" onclick="Eco3133.aprender();return false">Revisar ahora</a>' : '') + '</small></div>' + seg((x[4] === 'p' ? 'perm.' : x[4] === 'ped' ? 'ped.' : 'modo.') + k, v, ops) + '</div>';
       }).join('') +
       '<div class="eco-f eco-off"><div><b>Avisar a los clientes de su recolección<span class="eco-tag">Pendiente</span><span class="eco-tag v">Ya existía</span></b><small>Mandar algo a un cliente siempre pide tu sí. El WhatsApp automático está en estudio.</small></div>' + seg('x', 'no', NIV, true) + '</div></div>';
     var li = e.limites || {}, ve = e.vencidos || {}, re = e.reporte || {}, al = e.alertas || {}, ins = e.inspecciones || {};
