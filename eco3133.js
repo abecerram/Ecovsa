@@ -206,6 +206,7 @@
 
   /* ── la carpeta Eco en la Bandeja ── */
   var REGLA = { armar: 'Armar y acomodar las rutas', mover: 'Mover paradas de un día a otro', nuevos: 'Meter clientes nuevos y visitas únicas', publicar: 'Publicar la ruta de mañana',
+    horarios: 'Horarios en riesgo', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta',
     interruptor: 'Interruptor', deshacer: 'Deshacer', alerta: 'Alerta' };
   var MODO = { solo: 'Hizo solo', aprobado: 'Aprobaste', pide: 'Me pide', aviso: 'Te avisó', rechazo: 'Rechazaste' };
   if (window.SVG38) SVG38.eco = '<path d="M12 3C10 7 5 12 5 15.5A7 7 0 0 0 19 15.5C19 12 14 7 12 3z"/><circle cx="9.5" cy="15" r="1.8"/><circle cx="14.5" cy="15" r="1.8"/>';
@@ -308,7 +309,8 @@
         if (x[4] === 'p') v = (C.permisos || {})[k];
         else if (x[4] === 'ped') { v = C.pedidas === 'solo' ? 'solo' : 'pide'; ops = NIV.slice(0, 2); }
         else { v = (e.modos || {})[k]; if (k === 'insumos') ops = [['pide', 'Me avisa'], ['no', 'No']]; }
-        tag = x[4] !== 'e' || x[5] ? '<span class="eco-tag v">Ya existía</span>' : '<span class="eco-tag am">Llega en la fase ' + ((T[k] || {}).fase || 2) + '</span>';
+        /* 3.134: las tareas que ya trabajan dicen «Activa»; las demás, la fase en que llegan */
+        tag = x[4] !== 'e' || x[5] ? '<span class="eco-tag v">Ya existía</span>' : (T[k] || {}).activa ? '<span class="eco-tag v">Activa</span>' : '<span class="eco-tag am">Llega en la fase ' + ((T[k] || {}).fase || 2) + '</span>';
         return '<div class="eco-f"><div><b>' + esc(x[1]) + '<span class="eco-tag">' + x[3] + '</span>' + tag + '</b><small>' + esc(x[2]) + '</small></div>' + seg((x[4] === 'p' ? 'perm.' : x[4] === 'ped' ? 'ped.' : 'modo.') + k, v, ops) + '</div>';
       }).join('') +
       '<div class="eco-f eco-off"><div><b>Avisar a los clientes de su recolección<span class="eco-tag">Pendiente</span><span class="eco-tag v">Ya existía</span></b><small>Mandar algo a un cliente siempre pide tu sí. El WhatsApp automático está en estudio.</small></div>' + seg('x', 'no', NIV, true) + '</div></div>';
@@ -318,7 +320,7 @@
       '<div class="eco-f"><div><b>Paradas que puede mover por día</b><small>Si necesita mover más, te lo pide.</small></div><div>' + num('eco-mov', li.moverDia, 0, 30) + ' paradas</div></div>' +
       '<div class="eco-f"><div><b>Distancia para meter una extra o inspección</b><small>Desde el recorrido de una ruta que ya pasa por su zona (fase 4).</small></div><div>' + num('eco-km', li.kmExtra, 0, 30, '0.5') + ' km</div></div>' +
       '<div class="eco-f"><div><b>Alertas repetidas</b><small>Del mismo asunto, como máximo una cada:</small></div><div>' + num('eco-alh', li.alertaHoras, 1, 24) + ' horas</div></div>' +
-      '<div class="eco-f"><div><b>Vencidos que mete en ruta</b><small>Solo clientes activos con contrato vigente (lo decidiste el 16 dic). Desde estos días de atraso y hasta el máximo (fase 2).</small></div><div>de ' + num('eco-vmin', ve.minDias, 1, 120) + ' a ' + num('eco-vmax', ve.maxDias, 1, 365) + ' días</div></div></div>';
+      '<div class="eco-f"><div><b>Vencidos que mete en ruta</b><small>Solo clientes activos con contrato vigente (lo decidiste el 16 dic). Desde estos días de atraso y hasta el máximo' + ((T.vencidos || {}).activa ? '' : ' (fase 2)') + '.</small></div><div>de ' + num('eco-vmin', ve.minDias, 1, 120) + ' a ' + num('eco-vmax', ve.maxDias, 1, 365) + ' días</div></div></div>';
     h += '<div class="eco-card"><h2>Reporte y alertas por correo</h2><p class="s">Desde noreply@ecovsaapp.com, la misma línea de los recibos. Sin correo escrito, no se envía nada.</p>' +
       '<div class="eco-f"><div><b>Reporte diario</b><small>Estado, rutas de mañana, lo que hizo, lo que espera tu sí y las alertas. Cabe en la pantalla del teléfono.</small></div><div class="eco-c"><label class="eco-ck"><input type="checkbox" id="eco-rep-on"' + (re.activo !== false ? ' checked' : '') + '> Enviar a las</label> <input class="eco-in t" type="time" id="eco-rep-h" value="' + esc(re.hora || '06:00') + '"></div></div>' +
       '<div class="eco-f"><div><b>A quién le llega el reporte' + marca('reporte.para') + '</b><small>Uno o varios correos, separados por coma.</small></div><input class="eco-in w" id="eco-rep-para" placeholder="tu correo" value="' + esc((re.para || []).join(', ')) + '"></div>' +
@@ -395,8 +397,26 @@
         if (!r || !r.ok) { aviso((r && r.error) || 'No se pudo'); return; }
         if (enviar) { aviso(r.correo && r.correo.ok ? 'Prueba enviada a ' + (r.para || []).join(', ') + '.' : ((r.correo && r.correo.error) || 'No se pudo confirmar el envío.')); return; }
         var d = $('eco-correo'); if (!d) { d = document.createElement('div'); d.id = 'eco-correo'; document.body.appendChild(d); d.onclick = function (ev) { if (ev.target === d) d.classList.remove('ver'); }; }
-        d.innerHTML = '<div class="m"><div class="cab">De: ECOVSA · Eco &lt;noreply@ecovsaapp.com&gt;<br>Para: ' + esc((r.para || []).join(', ') || '(sin correo todavía: escríbelo en el panel)') + '<br>Asunto: ' + esc(r.asunto) + '<button class="x" aria-label="Cerrar" onclick="this.closest(\'#eco-correo\').classList.remove(\'ver\')">×</button></div><iframe sandbox="" title="Vista previa del reporte"></iframe></div>';
-        d.querySelector('iframe').srcdoc = r.html; d.classList.add('ver');
+        /* «Para»: lo que está escrito en el panel, aunque todavía no se haya guardado */
+        var guardado = (r.para || []).join(', '), escrito = String(($('eco-rep-para') || {}).value || '').split(/[;,\s]+/).filter(Boolean).join(', ');
+        var para = escrito || guardado;
+        var nota = escrito && escrito !== guardado ? ' <span style="color:#8a6100">(escrito en el panel: se guarda con «Guardar»)</span>' : '';
+        d.innerHTML = '<div class="m"><div class="cab">De: ECOVSA · Eco &lt;noreply@ecovsaapp.com&gt;<br>Para: ' + esc(para || '(sin correo todavía: escríbelo en el panel)') + nota + '<br>Asunto: ' + esc(r.asunto) + '<button class="x" aria-label="Cerrar" onclick="this.closest(\'#eco-correo\').classList.remove(\'ver\')">×</button></div><iframe sandbox="allow-same-origin" title="Vista previa del reporte"></iframe></div>';
+        /* 3.133b: los enlaces del correo no navegan dentro de la vista previa (antes «Abrir la Bandeja» cargaba Logística adentro).
+           Sin scripts en el marco; la página de arriba atiende el clic. */
+        var fr = d.querySelector('iframe');
+        fr.onload = function () {
+          try {
+            fr.contentDocument.addEventListener('click', function (ev) {
+              var a = ev.target.closest && ev.target.closest('a'); if (!a) return;
+              ev.preventDefault();
+              var href = a.getAttribute('href') || '';
+              if (/#bandeja-eco/.test(href)) { d.classList.remove('ver'); E.bandeja(); }
+              else if (/^https:\/\//.test(href)) window.open(href, '_blank', 'noopener');
+            });
+          } catch (e) { }
+        };
+        fr.srcdoc = r.html || ''; d.classList.add('ver');
       });
     };
     if (!enviar) return ver();
