@@ -395,8 +395,26 @@
         if (!r || !r.ok) { aviso((r && r.error) || 'No se pudo'); return; }
         if (enviar) { aviso(r.correo && r.correo.ok ? 'Prueba enviada a ' + (r.para || []).join(', ') + '.' : ((r.correo && r.correo.error) || 'No se pudo confirmar el envío.')); return; }
         var d = $('eco-correo'); if (!d) { d = document.createElement('div'); d.id = 'eco-correo'; document.body.appendChild(d); d.onclick = function (ev) { if (ev.target === d) d.classList.remove('ver'); }; }
-        d.innerHTML = '<div class="m"><div class="cab">De: ECOVSA · Eco &lt;noreply@ecovsaapp.com&gt;<br>Para: ' + esc((r.para || []).join(', ') || '(sin correo todavía: escríbelo en el panel)') + '<br>Asunto: ' + esc(r.asunto) + '<button class="x" aria-label="Cerrar" onclick="this.closest(\'#eco-correo\').classList.remove(\'ver\')">×</button></div><iframe sandbox="" title="Vista previa del reporte"></iframe></div>';
-        d.querySelector('iframe').srcdoc = r.html; d.classList.add('ver');
+        /* «Para»: lo que está escrito en el panel, aunque todavía no se haya guardado */
+        var guardado = (r.para || []).join(', '), escrito = String(($('eco-rep-para') || {}).value || '').split(/[;,\s]+/).filter(Boolean).join(', ');
+        var para = escrito || guardado;
+        var nota = escrito && escrito !== guardado ? ' <span style="color:#8a6100">(escrito en el panel: se guarda con «Guardar»)</span>' : '';
+        d.innerHTML = '<div class="m"><div class="cab">De: ECOVSA · Eco &lt;noreply@ecovsaapp.com&gt;<br>Para: ' + esc(para || '(sin correo todavía: escríbelo en el panel)') + nota + '<br>Asunto: ' + esc(r.asunto) + '<button class="x" aria-label="Cerrar" onclick="this.closest(\'#eco-correo\').classList.remove(\'ver\')">×</button></div><iframe sandbox="allow-same-origin" title="Vista previa del reporte"></iframe></div>';
+        /* 3.133b: los enlaces del correo no navegan dentro de la vista previa (antes «Abrir la Bandeja» cargaba Logística adentro).
+           Sin scripts en el marco; la página de arriba atiende el clic. */
+        var fr = d.querySelector('iframe');
+        fr.onload = function () {
+          try {
+            fr.contentDocument.addEventListener('click', function (ev) {
+              var a = ev.target.closest && ev.target.closest('a'); if (!a) return;
+              ev.preventDefault();
+              var href = a.getAttribute('href') || '';
+              if (/#bandeja-eco/.test(href)) { d.classList.remove('ver'); E.bandeja(); }
+              else if (/^https:\/\//.test(href)) window.open(href, '_blank', 'noopener');
+            });
+          } catch (e) { }
+        };
+        fr.srcdoc = r.html || ''; d.classList.add('ver');
       });
     };
     if (!enviar) return ver();
