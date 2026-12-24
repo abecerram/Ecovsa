@@ -209,7 +209,7 @@
 
   /* ── la carpeta Eco en la Bandeja ── */
   var REGLA = { armar: 'Armar y acomodar las rutas', mover: 'Mover paradas de un día a otro', nuevos: 'Meter clientes nuevos y visitas únicas', publicar: 'Publicar la ruta de mañana',
-    horarios: 'Horarios en riesgo', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta', aprendido: 'Aprender de la calle',
+    horarios: 'Horarios en riesgo', camion: 'Camión que no puede salir', seguimiento: 'Seguimiento de recolecciones', reprogramar: 'Reprogramar lo no recolectado', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta', aprendido: 'Aprender de la calle',
     interruptor: 'Interruptor', deshacer: 'Deshacer', alerta: 'Alerta' };
   var MODO = { solo: 'Hizo solo', aprobado: 'Aprobaste', pide: 'Me pide', aviso: 'Te avisó', rechazo: 'Rechazaste', aprende: 'Aprendió' };
   var CLASE = { orden: 'orden del conductor', atraso: 'atraso de un cliente', zona: 'atraso de una zona', tiempo: 'tiempo real' };
@@ -317,7 +317,7 @@
     ['google', 'Optimizar con Google antes de publicar', 'Horas de regreso reales, respetando el cupo diario de Google.', 'Rutas', 'e'],
     ['vencidos', 'Vencidos y días sin ruta', 'Solo clientes activos con contrato vigente, dentro de los días de atraso de abajo.', 'Rutas', 'e'],
     ['reprogramar', 'Reprogramar paradas no hechas', 'Al cerrar una ruta con pendientes, las pasa al próximo día hábil que pase por su zona y tenga cupo.', 'Imprevistos', 'e'],
-    ['camion', 'Cambiar el camión o el conductor', 'Antes siempre lo decidías tú. Si un camión no puede salir, propone pasar su ruta a otro libre o repartirla.', 'Imprevistos', 'e', 1],
+    ['camion', 'Camión que no puede salir', 'Si una falla bloquea un camión (o está en taller), propone pasar su ruta de hoy o del próximo día a otro camión libre que aguante las paradas. El conductor no cambia. Una ruta publicada siempre te la pide. Si no hay camión libre, alerta urgente.', 'Imprevistos', 'e', 1],
     ['extras', 'Extras e inspecciones', 'Solo si una ruta ya pasa por su zona y tiene cupo. Si no, te avisa.', 'Solicitudes', 'e'],
     ['mantenimiento', 'Mantenimiento, documentos e inspecciones del mes', 'Agenda lo que vence y, del 1 al 5 de cada mes, prepara las inspecciones para el correo de abajo.', 'Flota', 'e'],
     ['insumos', 'Insumos bajo el mínimo', 'Solo te avisa: la requisición la envías tú por el flujo de siempre.', 'Flota', 'e'],
@@ -343,7 +343,7 @@
         else if (x[4] === 'ped') { v = C.pedidas === 'solo' ? 'solo' : 'pide'; ops = NIV.slice(0, 2); }
         else { v = (e.modos || {})[k]; if (k === 'insumos') ops = [['pide', 'Me avisa'], ['no', 'No']]; if (k === 'aprendido') ops = [['pide', 'Me propone'], ['no', 'No']]; }
         /* 3.134: las tareas que ya trabajan dicen «Activa»; las demás, la fase en que llegan */
-        tag = x[4] !== 'e' || x[5] ? '<span class="eco-tag v">Ya existía</span>' : (T[k] || {}).activa ? '<span class="eco-tag v">Activa</span>' : '<span class="eco-tag am">Llega en la fase ' + ((T[k] || {}).fase || 2) + '</span>';
+        tag = x[4] === 'e' && (T[k] || {}).activa ? '<span class="eco-tag v">Activa</span>' : x[4] !== 'e' || x[5] ? '<span class="eco-tag v">Ya existía</span>' : (T[k] || {}).activa ? '<span class="eco-tag v">Activa</span>' : '<span class="eco-tag am">Llega en la fase ' + ((T[k] || {}).fase || 2) + '</span>';
         return '<div class="eco-f"><div><b>' + esc(x[1]) + '<span class="eco-tag">' + x[3] + '</span>' + tag + '</b><small>' + esc(x[2]) + (k === 'aprendido' && (T[k] || {}).activa ? ' <a href="#" onclick="Eco3133.aprender();return false">Revisar ahora</a>' : '') + '</small></div>' + seg((x[4] === 'p' ? 'perm.' : x[4] === 'ped' ? 'ped.' : 'modo.') + k, v, ops) + '</div>';
       }).join('') +
       '<div class="eco-f eco-off"><div><b>Avisar a los clientes de su recolección<span class="eco-tag">Pendiente</span><span class="eco-tag v">Ya existía</span></b><small>Mandar algo a un cliente siempre pide tu sí. El WhatsApp automático está en estudio.</small></div>' + seg('x', 'no', NIV, true) + '</div></div>';
@@ -357,7 +357,7 @@
     h += '<div class="eco-card"><h2>Reporte y alertas por correo</h2><p class="s">Desde noreply@ecovsaapp.com, la misma línea de los recibos. Sin correo escrito, no se envía nada.</p>' +
       '<div class="eco-f"><div><b>Reporte diario</b><small>Estado, rutas de mañana, lo que hizo, lo que espera tu sí y las alertas. Cabe en la pantalla del teléfono.</small></div><div class="eco-c"><label class="eco-ck"><input type="checkbox" id="eco-rep-on"' + (re.activo !== false ? ' checked' : '') + '> Enviar a las</label> <input class="eco-in t" type="time" id="eco-rep-h" value="' + esc(re.hora || '06:00') + '"></div></div>' +
       '<div class="eco-f"><div><b>A quién le llega el reporte' + marca('reporte.para') + '</b><small>Uno o varios correos, separados por coma.</small></div><input class="eco-in w" id="eco-rep-para" placeholder="tu correo" value="' + esc((re.para || []).join(', ')) + '"></div>' +
-      '<div class="eco-f"><div><b>A quién le llegan las alertas urgentes' + marca('alertas.para') + '</b><small>Cuando no pueda resolver algo solo (fase 3). Si lo dejas vacío, solo salen en la Bandeja y el Buzón.</small></div><input class="eco-in w" id="eco-al-para" placeholder="correo para alertas" value="' + esc((al.para || []).join(', ')) + '"></div>' +
+      '<div class="eco-f"><div><b>A quién le llegan las alertas urgentes' + marca('alertas.para') + '</b><small>Cuando no pueda resolver algo solo: un camión bloqueado sin reemplazo, la ruta de mañana que pasa del tope o que a las 5:00 p. m. sigue en borrador. Un solo correo y como máximo uno cada 2 horas por asunto. Si lo dejas vacío, solo salen en la Bandeja y el Buzón.</small></div><input class="eco-in w" id="eco-al-para" placeholder="correo para alertas" value="' + esc((al.para || []).join(', ')) + '"></div>' +
       '<div class="eco-f"><div><b>Correo para las inspecciones del mes' + marca('inspecciones.correo') + '</b><small>Del 1 al 5 de cada mes Eco prepara las inspecciones para este correo (fase 5).</small></div><input class="eco-in w" id="eco-insp" placeholder="correo de inspecciones" value="' + esc(ins.correo || '') + '"></div>' +
       '<div class="eco-f"><div><b>Ver el reporte</b><small>Así se vería hoy. ' + (AS && AS.esAdmin ? 'También puedes mandarte una prueba.' : '') + '</small></div><div class="eco-c"><button type="button" class="pl-btn" onclick="Eco3133.reporte()">Ver el reporte de hoy</button>' + (AS && AS.esAdmin ? '<button type="button" class="pl-btn" onclick="Eco3133.reporte(true)">Enviar prueba</button>' : '') + '</div></div></div>';
     h += '<div class="eco-card" id="eco-mascota"></div>';
