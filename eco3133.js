@@ -223,7 +223,7 @@
 
   /* ── la carpeta Eco en la Bandeja ── */
   var REGLA = { armar: 'Armar y acomodar las rutas', mover: 'Mover paradas de un día a otro', nuevos: 'Meter clientes nuevos y visitas únicas', publicar: 'Publicar la ruta de mañana',
-    horarios: 'Horarios en riesgo', camion: 'Camión que no puede salir', seguimiento: 'Seguimiento de recolecciones', reprogramar: 'Reprogramar lo no recolectado', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta', aprendido: 'Aprender de la calle',
+    horarios: 'Horarios en riesgo', camion: 'Camión que no puede salir', recogido: 'Sacar lo ya recogido', seguimiento: 'Seguimiento de recolecciones', reprogramar: 'Reprogramar lo no recolectado', google: 'Optimizar con Google', vencidos: 'Vencidos y días sin ruta', aprendido: 'Aprender de la calle',
     interruptor: 'Interruptor', deshacer: 'Deshacer', alerta: 'Alerta' };
   var MODO = { solo: 'Hizo solo', aprobado: 'Aprobaste', pide: 'Me pide', aviso: 'Te avisó', rechazo: 'Rechazaste', aprende: 'Aprendió' };
   var CLASE = { orden: 'orden del conductor', atraso: 'atraso de un cliente', zona: 'atraso de una zona', tiempo: 'tiempo real' };
@@ -374,6 +374,7 @@
     ['google', 'Optimizar con Google antes de publicar', 'Horas de regreso reales, respetando el cupo diario de Google.', 'Rutas', 'e'],
     ['vencidos', 'Vencidos y días sin ruta', 'Solo clientes activos con contrato vigente, dentro de los días de atraso de abajo.', 'Rutas', 'e'],
     ['reprogramar', 'Reprogramar paradas no hechas', 'Al cerrar una ruta con pendientes, las pasa al próximo día hábil que pase por su zona y tenga cupo.', 'Imprevistos', 'e'],
+    ['recogido', 'Sacar de la ruta al que ya se recogió', 'Cada hora, antes de optimizar y de publicar: si un cliente de una ruta que viene ya se recogió antes (por ejemplo, lo metiste a mano en otra ruta) y no le vuelve a tocar, lo saca y te dice por qué, con el recibo. Se puede deshacer. No toca extras, pedidos ni frecuencias de menos de una semana.', 'Rutas', 'e'],
     ['camion', 'Camión que no puede salir', 'Si una falla bloquea un camión (o está en taller), propone pasar su ruta de hoy o del próximo día a otro camión libre que aguante las paradas. El conductor no cambia. Una ruta publicada siempre te la pide. Si no hay camión libre, alerta urgente.', 'Imprevistos', 'e', 1],
     ['extras', 'Extras e inspecciones', 'Solo si una ruta ya pasa por su zona y tiene cupo. Si no, te avisa.', 'Solicitudes', 'e'],
     ['mantenimiento', 'Mantenimiento, documentos e inspecciones del mes', 'Agenda lo que vence y, del 1 al 5 de cada mes, prepara las inspecciones para el correo de abajo.', 'Flota', 'e'],
