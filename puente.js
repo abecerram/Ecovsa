@@ -60,7 +60,7 @@
     /* Funciones que ESCRIBEN: no se guardan en copia local y, si no
        salen por falta de conexión, van a la cola. */
     /* api 3.8: las incidencias del conductor tienen su propia cola (con las fotos): el puente no las encola */
-    sinCola: /^api_(guardarLote|reportarIncidencia|subirFotoIncidencia|registrarFotoIncidencia)$/,
+    sinCola: /^api_(guardarLote|asignarFolios|reportarIncidencia|subirFotoIncidencia|registrarFotoIncidencia)$/,
     escritura: /^api_(guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|cargarCiclos|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|deducir|reabrir|reiniciar|limpiar|importar|generar|reportar|revisar|recordar|recordatorio)|[a-z]+(Guardar|Preguntar|Responder|NoProcede|Tramitada|Recibida)$/i,
     /* Lecturas que siempre van en vivo, nunca desde copia. */
     sinCopia: /^api_(login|urlApp)$/i,
