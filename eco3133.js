@@ -272,23 +272,26 @@
         : 'Es para que lo sepas: Eco no cambia nada por esto.';
       return cab(NOMBRE + ' · aprendió del GPS · ' + x.enTxt, x.texto) + cuerpo + '<div class="eco-tl">' + nota + '</div>' + '<div class="bb eco-pie">' + pie + '</div>';
     }
-    if (x.carpeta === 'ale') return cab(NOMBRE + ' · alerta · ' + x.enTxt + ' · no lo pudo resolver solo', x.texto) + cuerpo +
+    if (x.carpeta === 'ale') return cab(NOMBRE + ' · alerta · ' + x.enTxt + (x.leida ? ' · leída (no cuenta)' : ' · no lo pudo resolver solo'), x.texto) + cuerpo +
       '<div class="bb eco-pie">' + verDia(x).replace('<button', '<button class="p"') + '<button onclick="Eco3133.resolver(\'' + esc(x.id) + '\',\'descartar\')">Ya lo atendí</button></div>';
     return cab((MODO[x.modo] || 'Hizo solo') + ' · ' + x.enTxt, x.texto) + cuerpo + regla(x) +
       (x.deshecho ? '<div class="eco-tl"><b>Deshecho' + (x.deshechoPor ? ' por ' + esc(x.deshechoPor) : '') + '.</b> Ese día queda tuyo: Eco ya no lo toca.</div>' : '') +
       '<div class="bb eco-pie">' + (x.deshacible ? '<button onclick="Eco3133.deshacer(\'' + esc(x.id) + '\')">Deshacer</button>' : '') + verDia(x) + '</div>';
   }; })(bn48Det_);
   /* 3.139 · responderle a Eco: cada mensaje lleva su conversación y una caja para escribirle */
+  /* 3.142: cada respuesta dice cómo quedó */
+  var CHIP = { hecha: ['ok', '✓ Hecho'], noentendi: ['no', 'No entendí'], leida: ['le', 'Marcada leída'], info: ['in', 'Respuesta'] };
+  function chip(e) { var c = CHIP[e]; return c ? ' <span class="eco-chip ' + c[0] + '">' + c[1] + '</span>' : ''; }
   function charla(id, L, ayuda) {
     return '<div class="eco-ch">' + (L || []).map(function (m) {
-      return '<div class="eco-m ' + (m.eco ? 'e' : 't') + '"><div class="q">' + esc(m.eco ? NOMBRE : m.quien) + ' <small>' + esc(String(m.enTxt || '').replace(/^.*·\s*/, '')) + '</small></div><div class="x">' + esc(m.texto) + '</div></div>';
+      return '<div class="eco-m ' + (m.eco ? 'e' : 't') + '"><div class="q">' + esc(m.eco ? NOMBRE : m.quien) + ' <small>' + esc(String(m.enTxt || '').replace(/^.*·\s*/, '')) + '</small>' + (m.eco ? chip(m.estado) : '') + '</div><div class="x">' + esc(m.texto) + '</div></div>';
     }).join('') +
       '<form class="eco-resp" onsubmit="Eco3133.responder(\'' + esc(id) + '\',this);return false"><input name="t" maxlength="600" autocomplete="off" placeholder="' + esc(ayuda) + '"><button class="p" type="submit">Enviar</button></form></div>';
   }
   function pista(x) {
     if (x.carpeta === 'pide' && x.regla === 'camion') return 'Respóndele: «sí», «no» o «usa el AX-2051»';
     if (x.carpeta === 'pide') return 'Respóndele: «sí» o «no»';
-    if (x.carpeta === 'ale') return 'Respóndele: «ponlo el martes», «ya lo atendí» o «por qué»';
+    if (x.carpeta === 'ale') return 'Respóndele: «ponlo el lunes 28», «en espera», «es por solicitud», «ya lo atendí»';
     if (x.carpeta === 'apr') return 'Respóndele: «sí», «no» o «ya lo vi»';
     return x.deshacible ? 'Respóndele: «deshazlo» o escríbele una nota' : 'Escríbele una nota o pregúntale «por qué»';
   }
@@ -301,8 +304,15 @@
   E.responder = function (id, f) {
     var t = (f.t.value || '').trim(); if (!t) return;
     var b = f.querySelector('button'); b.disabled = true; f.t.disabled = true;
+    var ch = f.parentNode, yo = document.createElement('div'), pi = document.createElement('div');
+    yo.className = 'eco-m t'; yo.innerHTML = '<div class="q">Tú</div><div class="x">' + esc(t) + '</div>';
+    pi.className = 'eco-m e eco-pensando'; pi.innerHTML = '<div class="q">' + esc(NOMBRE) + '</div><div class="x">' + esc(NOMBRE) + ' está pensando<span>.</span><span>.</span><span>.</span></div>';
+    try { ch.insertBefore(yo, f); ch.insertBefore(pi, f); ch.scrollTop = ch.scrollHeight; } catch (e) { }
+    var quita = function () { try { yo.remove(); pi.remove(); } catch (e) { } };
     llamar('api_ecoResponder', [id, t], function (r) {
+      quita();
       if (!r || !r.ok) { b.disabled = false; f.t.disabled = false; aviso((r && r.error) || 'No se pudo'); return; }
+      aviso(r.estado === 'hecha' || r.hecho ? NOMBRE + ': ✓ hecho' : r.estado === 'noentendi' ? NOMBRE + ' no te entendió: mira su respuesta' : NOMBRE + ' te respondió');
       var sel = window.BQ ? BQ.sel : '';
       cargar(function () {
         var x = id && porId(id);
@@ -310,14 +320,14 @@
         try { renderSolicitudes(); if (!id) E.hablar(); } catch (e) { }
         if (r.hecho) try { if (typeof asEstado_ === 'function') asEstado_(); if (window.EcovsaAgendaBarra) EcovsaAgendaBarra.actualizar(); } catch (e) { }
       });
-    }, function () { b.disabled = false; f.t.disabled = false; aviso('No se pudo enviar.'); });
+    }, function () { quita(); b.disabled = false; f.t.disabled = false; aviso('No se pudo enviar.'); });
   };
   /* Hablar con Eco en general: «qué hiciste hoy», «qué espera mi sí», «cómo va mañana» */
   E.hablar = function () {
     var d = document.getElementById('eco-hablar');
     if (!d) { d = document.createElement('div'); d.id = 'eco-hablar'; d.className = 'eco-hablar'; document.body.appendChild(d); }
     d.innerHTML = '<div class="eco-hab-c"><b>Hablar con ' + esc(NOMBRE) + '</b><button type="button" class="x" onclick="document.getElementById(\'eco-hablar\').remove()">×</button></div>' +
-      charla('', (E.b && E.b.charla) || [], 'Pregúntale: «qué hiciste hoy», «qué espera mi sí», «cómo va mañana»');
+      charla('', (E.b && E.b.charla) || [], 'Dile: «ruta del sábado», «pasa la ruta de hoy al sábado», «qué hiciste hoy»');
     var i = d.querySelector('input'); if (i) i.focus();
     var c = d.querySelector('.eco-ch'); if (c) c.scrollTop = c.scrollHeight;
   };
