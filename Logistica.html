@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="mapa-clientes.css?v=1">
 <link rel="stylesheet" href="combustible-3125.css?v=3128">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
-<script src="puente.js?v=recibos-pendientes1"></script>
+<script src="puente.js?v=3141"></script>
 <script src="tema.js"></script>
 <script src="archivos.js"></script>
 <style>
@@ -8227,12 +8227,61 @@ function rx2Exportar_(){
   catch(e){ toast("No se pudo exportar"); }
 }
 
+/* ── 3.141 · El número de recibo lo reparte el servidor ──
+   La tablet guarda un paquete de números ya apartados (nunca se repiten) y toma de ahí, con o sin señal.
+   Si se queda sin paquete y sin señal, usa uno de emergencia (00001 a 09999), que el servidor nunca reparte. */
+var FOL = { K: "ecovsa_folios", tope: 50, minimo: 30, vuelo: false, ult: 0, mem: null };
+FOL.leer = function(){
+  if(FOL.mem) return FOL.mem;
+  var x = null; try{ x = JSON.parse(localStorage.getItem(FOL.K) || "null"); }catch(e){}
+  return { libres: (x && x.libres) || {}, emergencia: (x && x.emergencia) || [] };
+};
+FOL.guardar = function(x){
+  var t = JSON.stringify(x);
+  try{ localStorage.setItem(FOL.K, t); if(localStorage.getItem(FOL.K) === t){ FOL.mem = null; return; } }catch(e){}
+  /* sin espacio: lo viejo se borra para no volver a dar un número ya usado al reabrir */
+  try{ localStorage.removeItem(FOL.K); }catch(e){}
+  FOL.mem = x;
+};
+/* los que ya tiene este equipo en la ruta o por enviar */
+FOL.enUso = function(){
+  var o = {}; ((typeof RUTA !== "undefined" && RUTA && RUTA.paradas) || []).concat(COLA || []).forEach(function(p){ if(p && p.recibo) o[p.recibo] = 1; });
+  return o;
+};
+FOL.pedir = function(){
+  if(FOL.vuelo || !PIN || esMercadeoLogistica_() || navigator.onLine === false) return;
+  if(USUARIO.rol !== "operador" && !((RUTA && RUTA.paradas) || []).length) return;   /* Logística solo si tiene una ruta abierta */
+  if(Date.now() - FOL.ult < 60000) return;
+  var x = FOL.leer(), y = new Date().getFullYear(), pide = {}, falta = false;
+  [y, y + 1].forEach(function(a){
+    if(a > y && new Date(Date.now() + 15 * 864e5).getFullYear() === y) return;
+    var n = (x.libres[a] || []).length;
+    if(n < FOL.minimo){ pide[a] = FOL.tope - n; falta = true; }
+  });
+  if(!falta) return;
+  FOL.vuelo = true; FOL.ult = Date.now();
+  google.script.run.withSuccessHandler(function(r){
+    FOL.vuelo = false;
+    if(!r || !r.ok || !r.folios) return;
+    var z = FOL.leer(), k;
+    for(k in z.libres) if(Number(k) < y) delete z.libres[k];
+    for(k in r.folios) z.libres[k] = (z.libres[k] || []).concat(r.folios[k].filter(function(f){ return (z.libres[k] || []).indexOf(f) < 0; }));
+    FOL.guardar(z);
+  }).withFailureHandler(function(){ FOL.vuelo = false; }).api_asignarFolios(PIN, pide);
+};
+setInterval(function(){ try{ FOL.pedir(); }catch(e){} }, 20000);
+setTimeout(function(){ try{ FOL.pedir(); }catch(e){} }, 3000);
+
 function generarFolioSugerido(){
-
-var y = new Date().getFullYear();
-
-return "ECV-" + y + "-" + String(Math.floor(10000 + Math.random() * 89999));
-
+  var y = new Date().getFullYear(), x = FOL.leer(), L = x.libres[y] || [], uso = FOL.enUso(), f = "";
+  while(L.length && !f){ f = L.shift(); if(uso[f]) f = ""; }
+  if(!f){
+    do{ f = "ECV-" + y + "-" + ("0000" + Math.floor(1 + Math.random() * 9999)).slice(-5); }while(uso[f] || x.emergencia.indexOf(f) >= 0);
+    x.emergencia = x.emergencia.concat(f).slice(-500);
+  }
+  x.libres[y] = L; FOL.guardar(x);
+  if(L.length < FOL.minimo) setTimeout(function(){ try{ FOL.pedir(); }catch(e){} }, 0);
+  return f;
 }
 
 function marcarHoraLlegadaGPS(i){
