@@ -122,12 +122,26 @@
       '<div class="l"><span>Esperan tu sí</span><b style="color:#8a6100">' + c.pide + '</b></div>' +
       '<div class="l"><span>Alertas abiertas</span><b style="color:#C0392B">' + c.ale + '</b></div>' +
       (al ? '<div class="al">' + esc(al.texto) + '</div>' : '') +
-      '<div class="b"><button class="v" onclick="Eco3133.bandeja()">Abrir en la Bandeja</button>' + ($('ag119b-boton') ? '<button onclick="Eco3133.buzon()">Buzón</button>' : '') +
+      '<div class="b"><button class="v" onclick="Eco3133.bandeja()">Abrir en la Bandeja</button><button onclick="Eco3133.cerrarPop();Eco3133.hablar()">Hablar con ' + esc(NOMBRE) + '</button>' + ($('ag119b-boton') ? '<button onclick="Eco3133.buzon()">Buzón</button>' : '') +
       (b.estado === 'apagado' ? '<button onclick="Eco3133.interruptor(\'encendido\')">Encender</button>' : b.pausado ? '<button onclick="Eco3133.interruptor(\'encendido\')">Reanudar</button>' : '<button onclick="Eco3133.interruptor(\'pausa\',\'' + ahoraPanama(60) + '\')">Pausar 1 hora</button>') +
       '<button onclick="Eco3133.cerrarPop();mostrarTab(\'asis\')">⚙ Panel</button></div>' +
       '<div class="pie">' + (P.fija ? 'Fijo en su lugar' : 'Arrástrame para moverme') + ' · <a href="#" onclick="Eco3133.mascota(\'fija\',' + !P.fija + ');return false">' + (P.fija ? 'Soltar' : 'Fijar') + '</a> · <a href="#" onclick="Eco3133.mascota(\'modo\',\'oculta\');return false">Ocultar</a></div>';
   }
   E.cerrarPop = cerrarPop;
+  /* 3.139: el «Responder» del correo abre ese mensaje en la Bandeja, con la caja para escribirle */
+  E.abrir = function (id) {
+    var ir = function () {
+      var x = porId(id); E.bandeja();
+      setTimeout(function () {
+        try {
+          if (x) { BN48.sub = x.carpeta === 'charla' ? '' : x.carpeta; BQ.sel = (x.carpeta === 'apr' ? 'ecoa:' : x.carpeta === 'hizo' ? 'ecoh:' : 'eco:') + id; if (typeof bn48Sel_ === 'function') bn48Sel_(BQ.sel); else renderSolicitudes(); }
+          else aviso('Ese mensaje de Eco ya se atendió.');
+          var i = document.querySelector('.eco-resp input'); if (i) i.focus();
+        } catch (e) { }
+      }, 150);
+    };
+    if (E.b) ir(); else cargar(ir);
+  };
   function cerrarPop() { var p = $('eco-pop'); if (p) p.classList.remove('ver'); }
   E.bandeja = function () { cerrarPop(); BN48.car = 'eco'; BN48.sub = ''; BQ.sel = ''; BN48.det = false; mostrarTab('solicitudes'); setTimeout(function () { try { renderSolicitudes(); } catch (e) { } }, 60); };
   E.buzon = function () { cerrarPop(); var b = $('ag119b-boton'); if (b) b.click(); };
@@ -264,12 +278,55 @@
       (x.deshecho ? '<div class="eco-tl"><b>Deshecho' + (x.deshechoPor ? ' por ' + esc(x.deshechoPor) : '') + '.</b> Ese día queda tuyo: Eco ya no lo toca.</div>' : '') +
       '<div class="bb eco-pie">' + (x.deshacible ? '<button onclick="Eco3133.deshacer(\'' + esc(x.id) + '\')">Deshacer</button>' : '') + verDia(x) + '</div>';
   }; })(bn48Det_);
+  /* 3.139 · responderle a Eco: cada mensaje lleva su conversación y una caja para escribirle */
+  function charla(id, L, ayuda) {
+    return '<div class="eco-ch">' + (L || []).map(function (m) {
+      return '<div class="eco-m ' + (m.eco ? 'e' : 't') + '"><div class="q">' + esc(m.eco ? NOMBRE : m.quien) + ' <small>' + esc(String(m.enTxt || '').replace(/^.*·\s*/, '')) + '</small></div><div class="x">' + esc(m.texto) + '</div></div>';
+    }).join('') +
+      '<form class="eco-resp" onsubmit="Eco3133.responder(\'' + esc(id) + '\',this);return false"><input name="t" maxlength="600" autocomplete="off" placeholder="' + esc(ayuda) + '"><button class="p" type="submit">Enviar</button></form></div>';
+  }
+  function pista(x) {
+    if (x.carpeta === 'pide' && x.regla === 'camion') return 'Respóndele: «sí», «no» o «usa el AX-2051»';
+    if (x.carpeta === 'pide') return 'Respóndele: «sí» o «no»';
+    if (x.carpeta === 'ale') return 'Respóndele: «ponlo el martes», «ya lo atendí» o «por qué»';
+    if (x.carpeta === 'apr') return 'Respóndele: «sí», «no» o «ya lo vi»';
+    return x.deshacible ? 'Respóndele: «deshazlo» o escríbele una nota' : 'Escríbele una nota o pregúntale «por qué»';
+  }
+  if (typeof bn48Det_ === 'function') bn48Det_ = (function (o) { return function () {
+    var h = o.apply(this, arguments), k = String((window.BQ && BQ.sel) || '');
+    if (!/^eco[ha]?:/.test(k)) return h;
+    var x = porId(k.replace(/^eco[ha]?:/, '')); if (!x) return h;
+    return h + charla(x.id, x.charla, pista(x));
+  }; })(bn48Det_);
+  E.responder = function (id, f) {
+    var t = (f.t.value || '').trim(); if (!t) return;
+    var b = f.querySelector('button'); b.disabled = true; f.t.disabled = true;
+    llamar('api_ecoResponder', [id, t], function (r) {
+      if (!r || !r.ok) { b.disabled = false; f.t.disabled = false; aviso((r && r.error) || 'No se pudo'); return; }
+      var sel = window.BQ ? BQ.sel : '';
+      cargar(function () {
+        var x = id && porId(id);
+        if (window.BQ && id) BQ.sel = x ? (x.carpeta === 'apr' ? 'ecoa:' : x.carpeta === 'hizo' ? 'ecoh:' : 'eco:') + id : sel;
+        try { renderSolicitudes(); if (!id) E.hablar(); } catch (e) { }
+        if (r.hecho) try { if (typeof asEstado_ === 'function') asEstado_(); if (window.EcovsaAgendaBarra) EcovsaAgendaBarra.actualizar(); } catch (e) { }
+      });
+    }, function () { b.disabled = false; f.t.disabled = false; aviso('No se pudo enviar.'); });
+  };
+  /* Hablar con Eco en general: «qué hiciste hoy», «qué espera mi sí», «cómo va mañana» */
+  E.hablar = function () {
+    var d = document.getElementById('eco-hablar');
+    if (!d) { d = document.createElement('div'); d.id = 'eco-hablar'; d.className = 'eco-hablar'; document.body.appendChild(d); }
+    d.innerHTML = '<div class="eco-hab-c"><b>Hablar con ' + esc(NOMBRE) + '</b><button type="button" class="x" onclick="document.getElementById(\'eco-hablar\').remove()">×</button></div>' +
+      charla('', (E.b && E.b.charla) || [], 'Pregúntale: «qué hiciste hoy», «qué espera mi sí», «cómo va mañana»');
+    var i = d.querySelector('input'); if (i) i.focus();
+    var c = d.querySelector('.eco-ch'); if (c) c.scrollTop = c.scrollHeight;
+  };
   if (typeof renderSolicitudes === 'function') renderSolicitudes = (function (o) { return function () {
     var r = o.apply(this, arguments);
     try {
       [].forEach.call(document.querySelectorAll('.bn-car.k-eco i, .bn-ic.k-eco:not(.eco-ic)'), function (i) { if (!i.dataset.eco) { i.dataset.eco = 1; i.innerHTML = cara(estadoVis()).replace('<svg', '<svg style="width:86%;height:86%;display:block;margin:auto"'); } });
       var c = document.querySelector('.bn-car.k-eco small');
-      if (c && E.b) { var a = E.b.cuenta.ale, p = E.b.cuenta.pide, ap = (E.b.aprendido || {}).nuevos || 0; c.innerHTML = (p ? p + ' esperan tu sí' : 'Nada espera tu sí') + (a ? ' · <em>' + a + (a === 1 ? ' alerta' : ' alertas') + '</em>' : '') + (ap ? ' · ' + ap + ' aprendido' + (ap === 1 ? '' : 's') : ''); }
+      if (c && E.b) { var a = E.b.cuenta.ale, p = E.b.cuenta.pide, ap = (E.b.aprendido || {}).nuevos || 0; c.innerHTML = (p ? p + ' esperan tu sí' : 'Nada espera tu sí') + (a ? ' · <em>' + a + (a === 1 ? ' alerta' : ' alertas') + '</em>' : '') + (ap ? ' · ' + ap + ' aprendido' + (ap === 1 ? '' : 's') : '') + ' · <a href="#" onclick="event.stopPropagation();Eco3133.hablar();return false">Hablar con ' + esc(NOMBRE) + '</a>'; }
       else if (c && !E.b) c.textContent = 'Cargando…';
     } catch (e) { }
     return r;
@@ -359,6 +416,8 @@
       '<div class="eco-f"><div><b>A quién le llega el reporte' + marca('reporte.para') + '</b><small>Uno o varios correos, separados por coma.</small></div><input class="eco-in w" id="eco-rep-para" placeholder="tu correo" value="' + esc((re.para || []).join(', ')) + '"></div>' +
       '<div class="eco-f"><div><b>A quién le llegan las alertas urgentes' + marca('alertas.para') + '</b><small>Cuando no pueda resolver algo solo: un camión bloqueado sin reemplazo, la ruta de mañana que pasa del tope o que a las 5:00 p. m. sigue en borrador. Un solo correo y como máximo uno cada 2 horas por asunto. Si lo dejas vacío, solo salen en la Bandeja y el Buzón.</small></div><input class="eco-in w" id="eco-al-para" placeholder="correo para alertas" value="' + esc((al.para || []).join(', ')) + '"></div>' +
       '<div class="eco-f"><div><b>Correo para las inspecciones del mes' + marca('inspecciones.correo') + '</b><small>Del 1 al 5 de cada mes Eco prepara las inspecciones para este correo (fase 5).</small></div><input class="eco-in w" id="eco-insp" placeholder="correo de inspecciones" value="' + esc(ins.correo || '') + '"></div>' +
+      '<div class="eco-f"><div><b>Diseño del correo</b><small>Cómo se ve el reporte (y las alertas). Toca uno para verlo con lo de hoy; se guarda con «Guardar».</small></div><div class="eco-c">' +
+        [['lista', 'Lista'], ['corto', 'Corto'], ['tabla', 'Tabla']].map(function (o) { return '<label class="eco-ck"><input type="radio" name="eco-rep-est" value="' + o[0] + '"' + ((re.estilo || 'lista') === o[0] ? ' checked' : '') + ' onchange="Eco3133.reporte(false,\'' + o[0] + '\')"> ' + o[1] + '</label>'; }).join(' ') + '</div></div>' +
       '<div class="eco-f"><div><b>Ver el reporte</b><small>Así se vería hoy. ' + (AS && AS.esAdmin ? 'También puedes mandarte una prueba.' : '') + '</small></div><div class="eco-c"><button type="button" class="pl-btn" onclick="Eco3133.reporte()">Ver el reporte de hoy</button>' + (AS && AS.esAdmin ? '<button type="button" class="pl-btn" onclick="Eco3133.reporte(true)">Enviar prueba</button>' : '') + '</div></div></div>';
     h += '<div class="eco-card" id="eco-mascota"></div>';
     h += '<div class="eco-sep"><b>Cómo arma las rutas</b><span>Las reglas que ya tenía el asistente de rutas, conservadas tal cual y ahora de ' + esc(NOMBRE) + '. Se guardan con el botón «Guardar» de siempre.</span></div>';
@@ -418,15 +477,16 @@
       e.limites.moverDia = Number(val('eco-mov')); e.limites.kmExtra = Number(val('eco-km')); e.limites.alertaHoras = Number(val('eco-alh'));
       e.vencidos.minDias = Number(val('eco-vmin')); e.vencidos.maxDias = Number(val('eco-vmax'));
       e.reporte.activo = !!($('eco-rep-on') || {}).checked; e.reporte.hora = val('eco-rep-h') || e.reporte.hora;
-      e.reporte.para = val('eco-rep-para'); e.alertas.para = val('eco-al-para'); e.inspecciones.correo = val('eco-insp');
+      e.reporte.para = val('eco-rep-para'); var est = document.querySelector('input[name=eco-rep-est]:checked'); if (est) e.reporte.estilo = est.value; e.alertas.para = val('eco-al-para'); e.inspecciones.correo = val('eco-insp');
       delete e.estado; delete e.pausaHasta; delete e.interruptor;
     } catch (er) { console.warn('[eco3133]', er); }
     return C;
   }; })(asLeer_);
   /* el p44 lee su select después de nosotros: que quede igual al «Qué hace Eco» */
-  E.reporte = function (enviar) {
+  E.reporte = function (enviar, estilo) {
+    if (!estilo && !enviar) { var r0 = document.querySelector('input[name=eco-rep-est]:checked'); if (r0) estilo = r0.value; }
     var ver = function () {
-      llamar('api_ecoReporte', [enviar ? { enviar: true } : {}], function (r) {
+      llamar('api_ecoReporte', [enviar ? { enviar: true } : estilo ? { estilo: estilo } : {}], function (r) {
         if (!r || !r.ok) { aviso((r && r.error) || 'No se pudo'); return; }
         if (enviar) { aviso(r.correo && r.correo.ok ? 'Prueba enviada a ' + (r.para || []).join(', ') + '.' : ((r.correo && r.correo.error) || 'No se pudo confirmar el envío.')); return; }
         var d = $('eco-correo'); if (!d) { d = document.createElement('div'); d.id = 'eco-correo'; document.body.appendChild(d); d.onclick = function (ev) { if (ev.target === d) d.classList.remove('ver'); }; }
@@ -445,6 +505,7 @@
               ev.preventDefault();
               var href = a.getAttribute('href') || '';
               if (/#bandeja-eco/.test(href)) { d.classList.remove('ver'); E.bandeja(); }
+              else if (/#eco=/.test(href)) { d.classList.remove('ver'); E.abrir(decodeURIComponent(href.split('#eco=')[1])); }
               else if (/^https:\/\//.test(href)) window.open(href, '_blank', 'noopener');
             });
           } catch (e) { }
@@ -472,7 +533,7 @@
   mostrarTab = function (t) { var r = mt.apply(this, arguments); if (t === 'solicitudes' || t === 'hub') cargar(); return r; };
   setInterval(function () { if (!document.hidden) cargar(); }, 120000);
   var intentos = 0, arranque = setInterval(function () {
-    if (supervisor()) { clearInterval(arranque); cargar(function () { if (/#bandeja-eco/.test(location.hash)) E.bandeja(); }); }
+    if (supervisor()) { clearInterval(arranque); cargar(function () { if (/#bandeja-eco/.test(location.hash)) E.bandeja(); else if (/#eco=/.test(location.hash)) E.abrir(decodeURIComponent(location.hash.split('#eco=')[1])); }); }
     else if (++intentos > 600) clearInterval(arranque);
   }, 1000);
 })();
