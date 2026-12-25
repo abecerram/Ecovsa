@@ -645,6 +645,8 @@
     config: CONFIG,
     activo: !enAppsScript,
     llamar: function (fn) { return llamarServidor(fn, Array.prototype.slice.call(arguments, 1)); },
+    /* 3.147 · Planificar 2.0: guarda una sola vez aunque se reintente, y sin cola: si no sale, la pantalla lo dice y decide. */
+    guardar: function (fn) { return llamarServidor(fn, Array.prototype.slice.call(arguments, 1), { esc: true }); },
     destino: destino,
     reporte: reporteTexto,
     mediciones: resumenMediciones,

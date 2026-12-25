@@ -416,7 +416,10 @@ window.AvisosClientes = (function () {
     var serie = A.serie = (A.serie || 0) + 1, cambios = A.cambios || 0, D = {};
     A.error = '';
     return leer('api_planSemana', f || A.dia || hoyISO()).then(function (S) {
-      return Promise.all(S.dias.filter(function (d) { return !d.pasado && d.rutas.some(conClientes); }).map(function (d) { return leer('api_avisosDia', d.fecha).then(function (r) { D[d.fecha] = r; }); })).then(function () {
+      var P = S.dias.filter(function (d) { return !d.pasado && d.rutas.some(conClientes); });
+      /* 3.146: de dos en dos, para no pedirle toda la semana de golpe al servidor */
+      function turno() { var d = P.shift(); return d ? leer('api_avisosDia', d.fecha).then(function (r) { D[d.fecha] = r; return serie === A.serie ? turno() : null; }) : null; }
+      return Promise.all([turno(), turno()]).then(function () {
         if (serie !== A.serie) return;                            /* ya se pidió otra semana */
         if (cambios !== (A.cambios || 0)) return cargar(f);       /* se marcó algo mientras llegaba: esto ya es viejo */
         Object.assign(A.dias, D);
