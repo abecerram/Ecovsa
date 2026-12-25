@@ -147,7 +147,7 @@
         const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : clase === 'eco' ? 'Eco · agente de Logística' : x.o || 'Bandeja de Logística';
         return { id: 'op:' + x.k, titulo: x.t, origen, contexto: x.o, texto: x.s, urgente, conductor,
           icono: chat ? 'chat' : incidencia ? 'incidencia' : 'sobre', noLeido: !leidas[evento], evento, fecha: [x.f, x.h].filter(Boolean).join('T'),
-          bandeja: x.k, categoria: x.cat, accion: chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja',
+          bandeja: x.k, categoria: x.cat, accion: /^eco:T/.test(x.k) ? 'Ver análisis' : chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja',
           seguimiento: clase === 'eco' && x.eco?.regla === 'seguimiento' };
       }));
     } catch { return []; }
@@ -250,6 +250,7 @@
     if (item.bandeja) {
       cerrar(false);
       ocultarAviso();
+      if (window.EcoUI?.abrirBuzon(item.bandeja)) return;   // 3.150: un análisis listo se abre en el panel de Eco
       if (!window.EcovsaAgendaPantallas?.mostrarBandeja(item.bandeja, item.categoria)) window.bq38Ir_(item.bandeja, item.categoria);
       marcarDetalleLogistica();
       return;
@@ -535,6 +536,7 @@
       leidas = leerMarcas();
       operativas = cargarOperativas();
       error = false;
+      avisos().forEach(item => { if (/^eco:T/.test(item.bandeja || '')) anunciadas.add(item.evento); });   // 3.150: Eco ya lo dijo abajo; aquí solo sube el contador
       const nuevas = avisos().filter(item => item.noLeido && !anunciadas.has(item.evento));
       nuevas.forEach(item => anunciadas.add(item.evento));
       if (nuevas.length) notificar(nuevas[0]);

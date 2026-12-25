@@ -1938,7 +1938,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 </style>
 <link rel="stylesheet" href="recibos-ficha.css?v=3115">
 <link rel="stylesheet" href="aurora-interna.css?v=5">
-<script src="aurora-interna.js?v=8" data-modulo="campo"></script>
+<script src="aurora-interna.js?v=9" data-modulo="campo"></script>
 
 <link id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
 <style>
@@ -3333,6 +3333,7 @@ var $=function(id){return document.getElementById(id);};
 
 var cli=function(id){return CLIENTES.find(function(c){return c.id===id;});};
 
+function ecoSvg_(){return window.EcoUI?EcoUI.svg("reposo"):"";}   /* 3.150: la gota de Eco, una sola para todo */
 function toast(m){if(window.EcovsaAurora?.avisar?.(m))return;var t=$("toast");t.textContent=m;t.classList.add("ver");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("ver");},2500);}
 
 function hoyISO(){var d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
@@ -5119,7 +5120,7 @@ try{ INI_PER = localStorage.getItem("eco_ini_per") || "semana"; }catch(e){}
 
 var MENU_SUP = [
   ["Operación"],
-  ["hub","🏠","Inicio"], ["plan","🛠️","Planificar rutas"], ["asis","🧭","Asistente de rutas"], ["mapadia","🗺️","Mapa del día"], ["agenda","🗓️","Calendario"], ["fumigacion","🪲","Fumigación"],
+  ["hub","🏠","Inicio"], ["plan","🛠️","Planificar rutas"], ["asis","🧭","Eco · Logística"], ["mapadia","🗺️","Mapa del día"], ["agenda","🗓️","Calendario"], ["fumigacion","🪲","Fumigación"],
   ["cierre","📊","Cierre de rutas"], ["clientes","👥","Clientes","clientes"],
   ["recibos","🧾","Recibos"], ["dfin","🏭","Disposición final"],
   ["Por revisar"],
@@ -12177,7 +12178,7 @@ function bndMontar(){
 
   var b = document.createElement("button");
   b.id = "bnd-pastilla"; b.className = "bnd-pastilla";
-  b.title = "Lo que encontró el asistente";
+  b.title = "Lo que encontró Eco";
   b.innerHTML = "<i></i>";
   b.onclick = bandejaVer;
   document.body.appendChild(b);
@@ -12317,7 +12318,7 @@ function bndPintar(){
           '</div></div>';
       }).join("")
     : '<div class="bnd-vacio">Nada pendiente por ahora.<br>' +
-      'Cuando el asistente encuentre algo en este módulo, aparece aquí.</div>';
+      'Cuando Eco encuentre algo en este módulo, aparece aquí.</div>';
 }
 
 /* ── Cerrar una tarjeta ─────────────────────────────────────────────────
@@ -16566,7 +16567,7 @@ function asH12_(t){ var m = String(t||"").match(/^(\d{1,2}):(\d{2})/); if(!m) re
 /* ── la pantalla de configuración ── */
 function asCargar_(){
   var c = $("as-cuerpo"); if(!c) return;
-  if(!AS) c.innerHTML = '<div class="vacio">Leyendo la configuración del asistente…</div>';
+  if(!AS) c.innerHTML = '<div class="vacio">Leyendo la configuración de Eco…</div>';
   google.script.run.withSuccessHandler(function(r){
     if(!r || !r.ok){ c.innerHTML = '<div class="vacio">' + esc((r && r.error) || "No se pudo cargar") + '</div>'; return; }
     AS = r; AS_EDIT = JSON.parse(JSON.stringify(r.cfg)); asPintar_();
@@ -16580,8 +16581,8 @@ function asPintar_(){
   var E = AS_EDIT, on = !!E.on;
   var cam = (AS.camiones || []);
   var NAV = [["g","General"],["c","Cálculo de la ruta"],["s","Mi semana"],["n","Lo que nunca mueve"],["p","Permisos"],["h","Lo que hizo"],["m","Más tareas","pronto"]];
-  var h = '<div class="as-top"><div><div class="mig">Logística › Asistente de rutas</div><h1>Asistente de rutas</h1>' +
-      '<p>Aquí mandas tú: el asistente solo hace lo que está configurado en esta pantalla. Arma y acomoda las rutas de los próximos días, te cuenta en el globito qué hizo y por qué, y todo se puede deshacer. No manda nada a los clientes ni toca cobros.</p></div>' +
+  var h = '<div class="as-top"><div><div class="mig">Logística › Eco</div><h1>Cómo arma Eco las rutas</h1>' +
+      '<p>Aquí mandas tú: Eco solo hace lo que está configurado en esta pantalla. Arma y acomoda las rutas de los próximos días, te cuenta en el globito qué hizo y por qué, y todo se puede deshacer. No manda nada a los clientes ni toca cobros.</p></div>' +
     '<div class="as-acc"><div class="as-pil">Piloto automático <button class="as-sw' + (on ? ' on' : '') + '" onclick="asSwitch_()" aria-label="Encender o apagar el piloto automático"></button></div>' +
       '<button class="pl-btn" onclick="asProbar_()">Probar mis reglas sin aplicar</button><button class="pl-btn v" onclick="asGuardar_()">Guardar</button></div></div>' +
     '<div class="as-grid"><nav class="as-nav" id="as-nav">' + NAV.map(function(x, i){ return '<button class="' + (i === 0 ? 'on' : '') + '" data-as="' + x[0] + '">' + x[1] + (x[2] ? ' <em>' + x[2] + '</em>' : '') + '</button>'; }).join("") + '</nav><div>';
@@ -16607,13 +16608,13 @@ function asPintar_(){
       return '<div class="as-dia"><b>' + d[1] + '</b><div><label for="as-t' + d[0] + '">Tipo de día</label>' + asSel_("as-t" + d[0], s.tipo, AS_TIPO) + '</div>' +
         '<div><label for="as-m' + d[0] + '">Si se pasa del tope, mover a</label>' + asSel_("as-m" + d[0], s.mover, AS_MOV) + '</div></div>'; }).join("") +
     '<label class="as-ck" style="margin-top:6px"><input type="checkbox" id="as-fer"' + (E.feriados !== false ? ' checked' : '') + '><span>En días feriados no arma ruta y pasa lo que toque al día hábil anterior <span class="as-sug">sugerencia</span><small>Usa la lista de feriados del sistema' + ((AS.feriados || []).length ? ': el próximo es ' + esc(AS.feriados[0].fechaTxt) + ' (' + esc(AS.feriados[0].nombre) + ')' : '') + '.</small></span></label>' +
-    ((AS.manuales || []).length ? '<div class="as-av am"><b>Días que tomaste a mano:</b> el asistente ya no los toca. ' + AS.manuales.map(function(m){ return esc(m.fechaTxt) + ' <button class="as-lnk" onclick="asDevolver_(\'' + m.fecha + '\')">devolvérselo</button>'; }).join(' · ') + '</div>' : '') + '</section>';
+    ((AS.manuales || []).length ? '<div class="as-av am"><b>Días que tomaste a mano:</b> Eco ya no los toca. ' + AS.manuales.map(function(m){ return esc(m.fechaTxt) + ' <button class="as-lnk" onclick="asDevolver_(\'' + m.fecha + '\')">devolvérselo</button>'; }).join(' · ') + '</div>' : '') + '</section>';
   /* Nunca mueve */
   var NUN = [["recurrentes","Recurrentes con su día","Por ejemplo, el hospital del lunes."],["fijo","Clientes con día fijo",""],["estricto","Clientes con horario estricto","Los acomoda en su hora, pero no los cambia de día."],["unicas","Visitas únicas pedidas para una fecha",""],["extras","Recolecciones extra que pidió el cliente",""],["manual","Días que tú cambiaste a mano","Ese día queda tuyo."]];
   h += '<section class="as-card" id="as-n"><h2>Lo que nunca mueve</h2><p class="s">Estas paradas se quedan en su día aunque el día se pase del tope.</p>' +
     NUN.map(function(x){ return '<label class="as-ck"><input type="checkbox" data-nun="' + x[0] + '"' + ((E.nunca || {})[x[0]] !== false ? ' checked' : '') + '><span>' + x[1] + (x[2] ? '<small>' + x[2] + '</small>' : '') + '</span></label>'; }).join("") + '</section>';
   /* Permisos */
-  var PER = [["armar","Armar y acomodar las rutas",""],["mover","Mover paradas de un día a otro","Siguiendo «Mi semana» y «Lo que nunca mueve»."],["nuevos","Meter clientes nuevos y visitas únicas en la ruta","Los mete en el día que les toca, según su zona."],["publicar","Publicar la ruta al conductor","A la hora de congelar la ruta de mañana."],["conductor","Cambiar el conductor o el camión","Siempre lo decides tú."],["avisar","Avisar a los clientes de su recolección","Mandar algo a un cliente siempre pide tu sí."],["cobros","Cobros, facturas y propuestas","No es tarea de este asistente."]];
+  var PER = [["armar","Armar y acomodar las rutas",""],["mover","Mover paradas de un día a otro","Siguiendo «Mi semana» y «Lo que nunca mueve»."],["nuevos","Meter clientes nuevos y visitas únicas en la ruta","Los mete en el día que les toca, según su zona."],["publicar","Publicar la ruta al conductor","A la hora de congelar la ruta de mañana."],["conductor","Cambiar el conductor o el camión","Siempre lo decides tú."],["avisar","Avisar a los clientes de su recolección","Mandar algo a un cliente siempre pide tu sí."],["cobros","Cobros, facturas y propuestas","No es tarea de Eco."]];
   var LK = { conductor: 1, avisar: 1, cobros: 1 }, NIV = ["solo","pide","no"];
   h += '<section class="as-card" id="as-p"><h2>Permisos</h2><p class="s">Qué hace solo y qué te deja en el globito para que lo hagas tú. Con el piloto apagado no hace nada de esto.</p>' +
     '<table class="as-tb" id="as-ptb"><thead><tr><th>Tarea</th><th class="ce">Lo hace solo</th><th class="ce">Me lo deja a mí</th><th class="ce">No lo hace</th></tr></thead><tbody>' +
@@ -16630,7 +16631,7 @@ function asPintar_(){
         (x.fecha ? '<button class="as-lnk" onclick="asVerDia_(\'' + esc(x.hacia || x.fecha) + '\')">Ver</button>' : '') + (x.deshacible ? ' · <button class="as-lnk" onclick="asDeshacer_(\'' + esc(x.id) + '\')">Deshacer</button>' : '') + '</td></tr>'; }).join("") + '</tbody></table>'
       : '<div class="as-av az">Todavía no ha hecho nada' + (on ? '. Cada mañana a las ' + esc(asH12_(E.hora)) + ' revisa los próximos días.' : ': el piloto está apagado.') + '</div>') + '</section>';
   /* Más tareas */
-  h += '<section class="as-card" id="as-m"><h2>Más tareas para el asistente</h2><p class="s">Cuando le sumes una tarea, aparece aquí como una sección más, con su interruptor y sus permisos. Ideas para después:</p><div class="as-pr">' +
+  h += '<section class="as-card" id="as-m"><h2>Más tareas para Eco</h2><p class="s">Cuando le sumes una tarea, aparece aquí como una sección más, con su interruptor y sus permisos. Ideas para después:</p><div class="as-pr">' +
     '<div><b>Avisos del día anterior</b>Mandar a cada cliente el aviso de su recolección, con tu sí.</div><div><b>Recipientes por reponer</b>Llevar en la ruta los recipientes que le tocan a cada cliente.</div>' +
     '<div><b>Clientes por iniciar</b>Poner en ruta a los clientes aprobados en cuanto den su fecha.</div><div><b>Revivir los avisos del vigía</b>Contratos por vencer, altas esperando, mantenimientos.</div></div></section>';
   h += '</div></div>';
@@ -16690,11 +16691,11 @@ function asProbar_(){
   }).withFailureHandler(function(){ toast("Sin conexión"); }).api_asisProbar(PIN, d);
 }
 function asDeshacer_(id){
-  preguntar({ titulo: "Deshacer", icono: "↩", boton: "Sí, deshacer", texto: "Lo movido vuelve a su día (o la ruta armada se quita). Esos días quedan tuyos: el asistente ya no los toca.", alAceptar: function(){
+  preguntar({ titulo: "Deshacer", icono: "↩", boton: "Sí, deshacer", texto: "Lo movido vuelve a su día (o la ruta armada se quita). Esos días quedan tuyos: Eco ya no los toca.", alAceptar: function(){
     google.script.run.withSuccessHandler(function(r){ toast(r && r.ok ? "Deshecho ✓" : ((r && r.error) || "No se pudo")); asCargar_(); asEstado_(); }).withFailureHandler(function(){ toast("Sin conexión"); }).api_asisDeshacer(PIN, id); } });
 }
 function asDevolver_(f){
-  google.script.run.withSuccessHandler(function(r){ toast(r && r.ok ? "Listo: el asistente vuelve a armar ese día" : ((r && r.error) || "No se pudo")); asCargar_(); asEstado_(); }).withFailureHandler(function(){ toast("Sin conexión"); }).api_asisDevolverDia(PIN, f);
+  google.script.run.withSuccessHandler(function(r){ toast(r && r.ok ? "Listo: Eco vuelve a armar ese día" : ((r && r.error) || "No se pudo")); asCargar_(); asEstado_(); }).withFailureHandler(function(){ toast("Sin conexión"); }).api_asisDevolverDia(PIN, f);
 }
 function asVerDia_(f){ if(!f) return; if(typeof bandejaCerrar === "function") bandejaCerrar(); PL_F = f; ED = null; mostrarTab("plan"); }
 function asIr_(){ if(typeof bandejaCerrar === "function") bandejaCerrar(); mostrarTab("asis"); }
@@ -16712,14 +16713,14 @@ function asGlobito_(){
   p.innerHTML = '<i aria-hidden="true"></i><span>Piloto</span>' + (n ? ' · <b>' + n + '</b>' : '');
   p.title = (on ? "Piloto automático encendido" : "Piloto automático apagado") + (n ? " · " + n + (n === 1 ? " pendiente" : " pendientes") : "");
   if(pan) pan.classList.add("ia");
-  var cab = pan && pan.querySelector(".bnd-cab"); if(cab && cab.firstChild && cab.firstChild.nodeType === 3) cab.firstChild.nodeValue = "Asistente de rutas";
+  var cab = pan && pan.querySelector(".bnd-cab"); if(cab && cab.firstChild && cab.firstChild.nodeType === 3) cab.firstChild.nodeValue = "Eco · Logística";
   var txt = on ? 'Encendido. Cada mañana a las ' + esc(asH12_(AS_EST.hora)) + ', y cada vez que entra un cliente o una visita, armo y acomodo solo las rutas de los próximos ' + (AS_EST.dias || 7) + ' días con tus reglas. No mando nada a los clientes ni toco cobros.' : 'Apagado. No toco nada: planificas tú a mano.';
   var K = { mov: "mov", aviso: "rj", pub: "gris", on: "gris", off: "gris", desh: "gris" };
   var ents = AS_EST.entradas || [];
   if(AS_EST.resumen && ents.length){ var mv = ents.filter(function(e){ return e.tipo === "mov"; }), ar = ents.filter(function(e){ return e.tipo === "arm"; });
     ents = [{ tipo: "arm", texto: "Resumen de hoy", porque: (ar.length ? ar.map(function(e){ return e.texto; }).join(". ") + ". " : "") + (mv.length ? "Moví " + mv.length + (mv.length === 1 ? " grupo de paradas" : " grupos de paradas") + " porque los días se pasaban del tope. " : "") + "El detalle está en «Lo que hizo».", resumen: true }]; }
   var h = '<div class="as-g"><div class="int"><div style="flex:1"><b>Piloto automático</b><small>' + txt + '</small></div><button class="as-sw' + (on ? ' on' : '') + '" onclick="asSwitch_()" aria-label="Encender o apagar"></button></div>' +
-    '<div style="margin-top:8px"><button class="as-lnk" onclick="asIr_()">Configurar el asistente: reglas, semana y permisos →</button></div></div>' +
+    '<div style="margin-top:8px"><button class="as-lnk" onclick="asIr_()">Configurar a Eco: reglas, semana y permisos →</button></div></div>' +
     '<div class="as-g" style="padding-bottom:4px;border-bottom:0"><h4>' + (AS_EST.hoy ? 'Lo que hizo hoy' : 'Lo último que hizo') + '</h4></div>' +
     (ents.length ? ents.map(function(e){ return '<div class="as-h ' + (K[e.tipo] || '') + '"><div class="t">' + esc(e.texto) + '</div>' + (e.porque ? '<div class="d">' + esc(e.porque) + '</div>' : '') +
         '<div class="a">' + (e.resumen ? '<button class="as-lnk" onclick="asIr_()">Ver lo que hizo</button>' : (e.fecha && ["mov","arm","pub","aviso"].indexOf(e.tipo) >= 0 ? '<button class="as-lnk" onclick="asVerDia_(\'' + esc(e.hacia || e.fecha) + '\')">Ver</button>' : '') + (e.deshacible ? '<button class="as-lnk" onclick="asDeshacer_(\'' + esc(e.id) + '\')">Deshacer</button>' : '')) + '</div></div>'; }).join("")
@@ -16736,10 +16737,10 @@ function asGlobito_(){
 })();
 function asMarcarDias_(){
   if(!PL || !PL.asisDias) return;
-  [].forEach.call(document.querySelectorAll(".pl-dias button"), function(b){ var m = (b.getAttribute("onclick") || "").match(/'(\d{4}-\d{2}-\d{2})'/); if(m && PL.asisDias[m[1]] && !b.querySelector(".as-chip")) b.insertAdjacentHTML("beforeend", '<span class="as-chip">asistente</span>'); });
+  [].forEach.call(document.querySelectorAll(".pl-dias button"), function(b){ var m = (b.getAttribute("onclick") || "").match(/'(\d{4}-\d{2}-\d{2})'/); if(m && PL.asisDias[m[1]] && !b.querySelector(".as-chip")) b.insertAdjacentHTML("beforeend", '<span class="as-chip">Eco</span>'); });
   if(PL.asisOn && PL.asisDias[PL.fecha] && !PL.pasado && !$("as-ban")){
     var d = document.querySelector("#pl-cuerpo .pl-dias");
-    if(d) d.insertAdjacentHTML("afterend", '<div class="pl-ban g" id="as-ban"><span style="font-size:18px">🧭</span><div><b>Esta ruta la armó el asistente.</b> Si guardas cambios, el día queda tuyo y el asistente ya no lo toca.</div><span class="sp"></span><button onclick="asIr_()">Ver lo que hizo</button></div>');
+    if(d) d.insertAdjacentHTML("afterend", '<div class="pl-ban g" id="as-ban"><span class="eco-i20">' + ecoSvg_() + '</span><div><b>Esta ruta la armó Eco.</b> Si guardas cambios, el día queda tuyo y Eco ya no lo toca.</div><span class="sp"></span><button onclick="asIr_()">Ver lo que hizo</button></div>');
   }
 }
 function asMarcarParadas_(){
@@ -20206,7 +20207,7 @@ function p42Cab_(){
     bs.forEach(function(b){
       var oc = b.getAttribute("onclick") || "";
       if(/plConfig_/.test(oc)){ b.textContent = "Base"; b.title = "La base y la hora de salida"; b.classList.add("p42-dia-only");
-        b.insertAdjacentHTML("afterend", '<button class="pl-btn p42-eng" title="Reglas del asistente y de la ruta" onclick="p42Reglas_()">⚙</button>'); }
+        b.insertAdjacentHTML("afterend", '<button class="pl-btn p42-eng" title="Reglas de Eco y de la ruta" onclick="p42Reglas_()">⚙</button>'); }
       if(/plRecurrentes_/.test(oc)) b.classList.add("p42-dia-only");
       if(/PL\.anterior/.test(oc)) b.setAttribute("onclick", "p42Flecha_(-1)");
       if(/PL\.siguiente/.test(oc)) b.setAttribute("onclick", "p42Flecha_(1)");
@@ -20237,7 +20238,7 @@ function p42Pintar_(){
   /* «Le toca» */
   var q = P42.bus.trim().toLowerCase(), grupos = p43ClientesSemana_(S, q);
   var toca = '<aside class="mt-card p42-toca"><div class="p42-tt"><b>Le toca</b><span>' + S.toca.length + '</span></div><input class="p42-bus" placeholder="Buscar cliente o zona…" value="' + esc(P42.bus) + '" oninput="P42.bus=this.value;clearTimeout(P42.bt);P42.bt=setTimeout(p43FiltrarSemana_,250)">' +
-    '<div id="p43-s-resultados">' + grupos + '</div><p class="p42-ay">' + (cel ? 'Toque un cliente y elija el día.' : 'Arrastre un cliente a un día, o tóquelo y elija el día. ✦ es el día que sugiere el asistente.') + '</p></aside>';
+    '<div id="p43-s-resultados">' + grupos + '</div><p class="p42-ay">' + (cel ? 'Toque un cliente y elija el día.' : 'Arrastre un cliente a un día, o tóquelo y elija el día. El botón con la gota de Eco es el día que él sugiere.') + '</p></aside>';
   /* el tablero */
   var tope = plMin_(S.config.tope) || 900;
   var cols = dias.map(function(d, di){
@@ -20253,7 +20254,7 @@ function p42Pintar_(){
   h += '<div class="mt-card p42-mc"><div class="p42-mh"><b>La semana en el mapa</b><div class="p42-chips"><button class="' + (!P42.filtro ? 'on' : '') + '" onclick="P42.filtro=\'\';p42Mapa_()">Todos</button>' +
     dias.map(function(d, di){ return '<button class="' + (P42.filtro === d.fecha ? 'on' : '') + '" onclick="P42.filtro=\'' + d.fecha + '\';p42Mapa_()"><i style="background:' + P42_COL[di % P42_COL.length] + '"></i>' + esc(p42Dia_(d.fecha)) + '</button>'; }).join("") +
     '<button class="' + (P42.filtro === 'toca' ? 'on' : '') + '" onclick="P42.filtro=\'toca\';p42Mapa_()"><i class="h"></i>Le toca</button></div></div><div id="p42-mapa" class="p42-map"></div>' +
-    '<div class="p42-ap">' + (A && A.aprendida ? '✦ Horas con lo real del GPS y de los recibos: el camión va a ' + Math.round(A.v.todo) + ' km/h en línea recta entre parada y parada' + (A.fGoogle ? ' y tarda ' + A.fGoogle + ' veces lo que dice Google' : '') + ' · rango ±' + Math.round(A.rango * 100) + '% · ' + A.n + ' tramos de los últimos ' + A.dias + ' días.' : 'Las horas usan 27 km/h en línea recta hasta tener suficientes rutas con horas reales.') + '</div></div>';
+    '<div class="p42-ap">' + (A && A.aprendida ? 'Horas con lo real del GPS y de los recibos: el camión va a ' + Math.round(A.v.todo) + ' km/h en línea recta entre parada y parada' + (A.fGoogle ? ' y tarda ' + A.fGoogle + ' veces lo que dice Google' : '') + ' · rango ±' + Math.round(A.rango * 100) + '% · ' + A.n + ' tramos de los últimos ' + A.dias + ' días.' : 'Las horas usan 27 km/h en línea recta hasta tener suficientes rutas con horas reales.') + '</div></div>';
   c.innerHTML = h;
   P42.dias = dias;
   p42Mapa_();
@@ -20274,8 +20275,8 @@ function p42Ruta_(S, d, r, col, tope){
 function p42Asis_(S){
   var a = S.asis || {};
   var hizo = (a.hoy || []).filter(function(e){ return e.texto; });
-  return '<div class="p42-asis' + (a.on ? '' : ' off') + '"><div class="ic">✦</div><div class="tx"><b>' + (a.on ? (hizo.length ? 'El asistente trabajó hoy: ' + hizo.length + ' cambio' + (hizo.length === 1 ? '' : 's') : 'El asistente está encendido') : 'El asistente está apagado') + '</b><span>' +
-    (hizo.length ? hizo.slice(0, 3).map(function(e){ return esc(e.texto); }).join(' · ') : (a.on ? 'Arma cada mañana a las ' + esc(a.hora || '6:00') + ' y publica la ruta de mañana a las ' + esc(a.congelar || '16:00') + '. Lo que usted toca a mano no lo vuelve a tocar.' : 'Usted arma la semana a mano; el asistente solo sugiere el día (✦).')) + '</span></div>' +
+  return '<div class="p42-asis' + (a.on ? '' : ' off') + '"><div class="ic eco-i20">' + ecoSvg_() + '</div><div class="tx"><b>' + (a.on ? (hizo.length ? 'Eco trabajó hoy: ' + hizo.length + ' cambio' + (hizo.length === 1 ? '' : 's') : 'Eco está encendido') : 'Eco está apagado') + '</b><span>' +
+    (hizo.length ? hizo.slice(0, 3).map(function(e){ return esc(e.texto); }).join(' · ') : (a.on ? 'Arma cada mañana a las ' + esc(a.hora || '6:00') + ' y publica la ruta de mañana a las ' + esc(a.congelar || '16:00') + '. Lo que usted toca a mano no lo vuelve a tocar.' : 'Usted arma la semana a mano; Eco solo sugiere el día.')) + '</span></div>' +
     '<button class="ini-lnk" onclick="p42Reglas_()">' + (hizo.length ? 'Ver y deshacer' : 'Sus reglas ⚙') + '</button></div>';
 }
 function p42Faltan_(S){
@@ -20294,7 +20295,7 @@ function p42Elegir_(rutaId, id){
   var ops = (P42.dias || S.dias).filter(function(d){ return !d.pasado && !d.feriado; });
   var h = '<div class="ini-pt">' + esc(c.nombre || "Cliente") + '</div><div class="ini-ps">' + esc(c.zona || "") + (c.frec ? ' · ' + esc(c.frec.toLowerCase()) : '') + (c.ultima ? ' · última ' + esc(p42Dia_(c.ultima)) : '') + (c.min ? ' · ' + c.min + ' min en el cliente' : '') + '</div>' +
     '<div class="p42-pop">' + ops.map(function(d){ var di = S.dias.indexOf(d); var esta = rutaId && d.rutas.some(function(r){ return r.rutaId === rutaId; });
-      return '<button ' + (esta ? 'disabled ' : '') + 'style="--c:' + P42_COL[di % P42_COL.length] + '" onclick="cerrarHojaIni_();p42Mover_(\'' + esc(rutaId) + '\',' + id + ',\'' + d.fecha + '\',\'\')"><b>' + esc(p42Dia_(d.fecha)) + (t && t.sug === d.fecha ? ' ✦' : '') + '</b><small>' + (esta ? 'está aquí' : (function(n){ return n + (n === 1 ? ' parada · ' : ' paradas · '); })(d.rutas.reduce(function(s, r){ return s + r.paradas.length; }, 0)) + (P42_TIPO[d.tipo] || d.tipo).toLowerCase()) + '</small></button>'; }).join("") + '</div>' +
+      return '<button ' + (esta ? 'disabled ' : '') + 'style="--c:' + P42_COL[di % P42_COL.length] + '" onclick="cerrarHojaIni_();p42Mover_(\'' + esc(rutaId) + '\',' + id + ',\'' + d.fecha + '\',\'\')"><b>' + esc(p42Dia_(d.fecha)) + (t && t.sug === d.fecha ? ' <span class="eco-i20">' + ecoSvg_() + '</span>' : '') + '</b><small>' + (esta ? 'está aquí' : (function(n){ return n + (n === 1 ? ' parada · ' : ' paradas · '); })(d.rutas.reduce(function(s, r){ return s + r.paradas.length; }, 0)) + (P42_TIPO[d.tipo] || d.tipo).toLowerCase()) + '</small></button>'; }).join("") + '</div>' +
     (rutaId ? '<button class="ini-lnk" onclick="cerrarHojaIni_();p42AbrirDia_(\'' + (S.dias.filter(function(d){ return d.rutas.some(function(r){ return r.rutaId === rutaId; }); })[0] || {}).fecha + '\')">Abrir el día →</button>' : '');
   abrirHojaIni_(h);
 }
@@ -20438,7 +20439,7 @@ function p42Pvr_(rutaId){
       h += '<div class="p42-pk">' + [[S.salio || '—', 'salió' + (ED.horaSalida ? ' (planeado ' + ED.horaSalida + ')' : '')], [D.conGps ? S.km + ' km' : '—', 'recorridos' + (S.kmPlan ? ' (planeados ' + S.kmPlan + ')' : '')], [S.conHora ? S.aTiempo + ' de ' + S.conHora : '—', 'llegó a tiempo'], [S.cerro || '—', 'cerró']].map(function(x){ return '<div><b>' + esc(String(x[0])) + '</b><span>' + esc(x[1]) + '</span></div>'; }).join("") + '</div>' +
         '<table class="m2-t"><thead><tr><th>Cliente</th><th>Planeada</th><th>Llegó</th><th>Diferencia</th><th>En el cliente</th></tr></thead><tbody>' + D.paradas.map(function(p){ var cl = p.dif === null ? '' : p.dif > 20 ? 'ro' : p.dif > 5 ? 'am' : 'ok';
           return '<tr><td><b>' + esc(p.nombre) + '</b></td><td>' + esc(p.horaPlan || '—') + '</td><td>' + esc(p.llego || '—') + '</td><td>' + (p.dif === null ? '—' : '<span class="m2-c ' + cl + '">' + (p.dif > 0 ? '+' : '') + p.dif + ' min</span>') + '</td><td>' + (p.enLocal === null ? '—' : p.enLocal + ' min') + '</td></tr>'; }).join("") + '</tbody></table>' +
-        '<div class="md-nota">✦ Lo que pasó este día ya cuenta para las horas que calcula el planificador (velocidad real y minutos en cada cliente).</div>';
+        '<div class="md-nota">Lo que pasó este día ya cuenta para las horas que calcula el planificador (velocidad real y minutos en cada cliente).</div>';
     }
     var viejo = $("p42-pvr"); if(viejo) viejo.remove();
     box.insertAdjacentHTML("afterbegin", h + '</div>');
@@ -20468,7 +20469,7 @@ abrirEditorCon_ = (function(o){ return function(){ P42.vista = "dia"; try{ local
 /* ⚙ las reglas del asistente, dentro de Planificar */
 asPintar_ = (function(o){ return function(){
   var r = o.apply(this, arguments);
-  try{ var c = $("as-cuerpo"); if(c && !c.querySelector(".p42-volver")) c.insertAdjacentHTML("afterbegin", '<div class="p42-volver"><button class="pl-btn" onclick="mostrarTab(\'plan\')">← Volver a Planificar</button><b>⚙ Reglas del planificador</b><span>Aquí manda usted: el asistente solo hace lo que dice esta pantalla.</span></div>'); }catch(e){}
+  try{ var c = $("as-cuerpo"); if(c && !c.querySelector(".p42-volver")) c.insertAdjacentHTML("afterbegin", '<div class="p42-volver"><button class="pl-btn" onclick="mostrarTab(\'plan\')">← Volver a Planificar</button><b>⚙ Reglas de Eco</b><span>Aquí manda usted: Eco solo hace lo que dice esta pantalla.</span></div>'); }catch(e){}
   return r;
 }; })(asPintar_);
 window.addEventListener("resize", function(){ clearTimeout(P42.rz); P42.rz = setTimeout(function(){ var a = document.querySelector(".pantalla.activa"); if(a && a.id === "pantalla-plan" && P42.vista === "semana" && P42.d){ var g = document.querySelector("#pl42 .p42-g"); if(g && g.classList.contains("cel") !== !esEscritorio_()) p42Pintar_(); } }, 300); });
@@ -20623,7 +20624,7 @@ function p43ClientesSemana_(S, q){
       var det = esc(cl.zona || "—") + (cl.frec ? ' · ' + esc(cl.frec.toLowerCase()) : '') + (t.dias ? ' · <em class="ro">' + t.dias + ' día' + (t.dias === 1 ? '' : 's') + ' tarde</em>' : '') +
         (t.g === "vence" && t.proxima ? ' · le toca el ' + esc(p42Dia_(t.proxima)) : '') + (t.porque ? ' · ' + esc(t.porque) : '') + (t.folio ? ' · ' + esc(t.folio) : '') + (cl.hTipo ? ' · ' + esc(cl.hDesde) + '–' + esc(cl.hHasta) : '') + (cl.lat ? '' : ' · <em class="ro">sin ubicación</em>');
       return '<div class="p42-tc" draggable="true" ondragstart="p42Tomar_(event,\'\',' + t.id + ')" onclick="p42Elegir_(\'\',' + t.id + ')"><div><b>' + esc(cl.nombre) + '</b><small>' + det + '</small></div>' +
-        (t.sug ? '<button class="p42-sg" onclick="event.stopPropagation();p42Poner_(' + t.id + ',\'' + t.sug + '\',\'\')" title="Lo que sugiere el asistente">✦ ' + esc(p42Dia_(t.sug)) + '</button>' : '') + '</div>'; }).join("") + '</div>'; }).join("");
+        (t.sug ? '<button class="p42-sg" onclick="event.stopPropagation();p42Poner_(' + t.id + ',\'' + t.sug + '\',\'\')" title="El día que sugiere Eco" aria-label="Eco sugiere el ' + esc(p42Dia_(t.sug)) + '"><span class="eco-i20">' + ecoSvg_() + '</span> ' + esc(p42Dia_(t.sug)) + '</button>' : '') + '</div>'; }).join("") + '</div>'; }).join("");
   var PG = (S.programados || []).filter(function(t){ var cl = S.clientes[t.id]; return cl && (!q || cl.nombre.toLowerCase().indexOf(q) >= 0 || String(cl.zona).toLowerCase().indexOf(q) >= 0); });
   if(PG.length) grupos += '<div class="p42-tg"><h4 class="pg">Ya programados · ' + PG.length + '</h4>' + PG.map(function(t){ var cl = S.clientes[t.id];
     return '<div class="p42-tc pg" draggable="true" ondragstart="p42Tomar_(event,\'\',' + t.id + ')" onclick="p42Elegir_(\'\',' + t.id + ')"><div><b>' + esc(cl.nombre) + '</b><small>' + esc(cl.zona || "—") + ' · <em class="pg">' + esc(t.progTxt || "Programado") + '</em>' + (t.dias ? ' · le tocaba hace ' + t.dias + (t.dias === 1 ? ' día' : ' días') : '') + '</small></div></div>'; }).join("") + '</div>';
@@ -21471,7 +21472,7 @@ asPintar_ = (function(o){ return function(){
     var sel = function(id, v, ops){ return '<select class="as-in" id="' + id + '">' + ops.map(function(x){ return '<option value="' + x[0] + '"' + (String(v) === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join("") + '</select>'; };
     var fila = function(t, s, ctl){ return '<div class="p44-rf"><div><b>' + t + '</b><small>' + s + '</small></div><div class="c">' + ctl + '</div></div>'; };
     var h = '<div class="mt-card p44-regla" id="p44-regla"><div class="h"><b>Lo que piden los clientes</b></div><p>Las visitas que el cliente pide en su portal: «Programar visita», «Cambio de fecha» y «Primera recolección». No son oficiales hasta que se cargan a una ruta; el cliente las ve confirmadas cuando la ruta se publica. Piden con al menos 12 horas.</p>' +
-      fila('Qué hace el asistente', 'Me pregunta: las deja en «Pedidas por el cliente» con ✦ el día que sugiere. Hace solo: si el día que pidió pasa un camión por su zona y no pasa del cupo, la pone en esa ruta (con el piloto encendido).', sel("p44-ped", E.pedidas || "pide", [["pide", "Me pregunta"], ["solo", "Hace solo"]])) +
+      fila('Qué hace Eco', 'Me pregunta: las deja en «Pedidas por el cliente» con el día que sugiere. Hace solo: si el día que pidió pasa un camión por su zona y no pasa del cupo, la pone en esa ruta (con el piloto encendido).', sel("p44-ped", E.pedidas || "pide", [["pide", "Me pregunta"], ["solo", "Hace solo"]])) +
       fila('Días que le ofrecemos en el portal', 'Los días en que pasa un camión por su zona y hay espacio, en las próximas', sel("p44-sem", String(E.pedSemanas || 2), [["1", "1 semana"], ["2", "2 semanas"], ["3", "3 semanas"], ["4", "4 semanas"]])) +
       fila('Cuántas pedidas caben por día', 'Para no llenar los días con lo pedido. Lleno el cupo, ese día no se ofrece.', '<input class="as-in n" type="number" min="1" max="20" id="p44-cupo" value="' + esc(E.pedCupo || 4) + '">') +
       fila('Al confirmar', 'El cliente siempre lo ve en su portal. El WhatsApp:', sel("p44-wa", E.pedWhats || "toco", [["toco", "Solo si lo toco"], ["siempre", "Siempre"]])) + '</div>';
@@ -28593,20 +28594,22 @@ window.addEventListener('resize',p399Alto_);
 <script src="combustible-3125.js?v=3128"></script>
 
 <!-- 3.133 · Eco, el agente de Logística (fase 1): reemplaza al asistente de rutas; maqueta v2 aprobada por Álvaro el 16 dic. -->
-<link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3142">
-<script id="js-3133" src="eco3133.js?v=3142"></script>
+<link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3150">
+<link id="estilo-3150" rel="stylesheet" href="eco-ui.css?v=3150">
+<script id="js-3150" src="eco-ui.js?v=3150"></script>
+<script id="js-3133" src="eco3133.js?v=3150"></script>
 
 <!-- 3.143 · Diseño único de Logística: menú por grupos, mismo encabezado y mismos botones. Maqueta aprobada por Álvaro el 24 dic. -->
 <link id="estilo-3143" rel="stylesheet" href="logistica-diseno.css?v=3143">
 <script id="js-3143" src="logistica-diseno.js?v=3143"></script>
 
 <!-- 3.144 y 3.145 · Avisos a clientes, pantalla propia; desde la 3.145, centro de despacho en tres columnas. Maqueta aprobada por Álvaro el 25 dic. -->
-<link id="estilo-3145" rel="stylesheet" href="avisos-clientes.css?v=3145">
-<script id="js-3145" src="avisos-clientes.js?v=3146"></script>
+<link id="estilo-3145" rel="stylesheet" href="avisos-clientes.css?v=3150">
+<script id="js-3145" src="avisos-clientes.js?v=3150"></script>
 
 <!-- 3.147 · Planificar 2.0: Semana, Día y Mes con mapa, recorrido y prueba. Va al final porque vuelve a pintar esas tres vistas. Maqueta aprobada por Álvaro el 25 dic. -->
-<link id="estilo-3147" rel="stylesheet" href="planificar-2.css?v=3148">
-<script id="js-3147" src="planificar-2.js?v=3148"></script>
+<link id="estilo-3147" rel="stylesheet" href="planificar-2.css?v=3150">
+<script id="js-3147" src="planificar-2.js?v=3150"></script>
 </body>
 
 </html>

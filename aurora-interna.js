@@ -955,7 +955,7 @@
   document.head.prepend(estilo);
   const script = document.createElement('script');
   script.id = 'ag119b-script';
-  script.src = 'agenda-barra3119b.js?v=3149';
+  script.src = 'agenda-barra3119b.js?v=3150';
   script.async = false;
   /* 3.149: los mensajes van antes que la barra, que los usa. */
   const estiloBuzon = document.createElement('link');

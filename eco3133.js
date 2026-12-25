@@ -36,10 +36,10 @@
     llamar('api_ecoBandeja', [], function (r) {
       E.vuelo = false;
       if (!r || !r.ok || !Array.isArray(r.items)) return;
-      var antes = E.b ? E.b.cuenta.ale + E.b.cuenta.pide : -1, firma = E.b ? E.b.estado + E.b.pausado : '';
+      var antes = E.b ? E.b.cuenta.ale + E.b.cuenta.pide : -1, aleAntes = E.b ? E.b.cuenta.ale : -1, firma = E.b ? E.b.estado + E.b.pausado : '';
       E.b = r; E.listo = true; document.body.classList.add('eco3133');
       NOMBRE = r.nombre || 'Eco';
-      pintarMasc(); decidir(antes >= 0 && r.cuenta.ale + r.cuenta.pide > antes ? 'llega' : (antes < 0 ? 'inicio' : 'quieto'));
+      pintarMasc(); UI.alDia(r, aleAntes >= 0 && r.cuenta.ale > aleAntes); decidir(antes < 0 ? 'inicio' : antes < r.cuenta.ale + r.cuenta.pide ? 'llega' : 'quieto');
       try { if (window.INI_TAB === 'solicitudes') renderSolicitudes(); if (window.INI_TAB === 'hub' && window.INI && firma !== r.estado + r.pausado) pintarInicio_(); } catch (e) { }
       if (despues) despues();
     }, function () { E.vuelo = false; });
@@ -68,66 +68,25 @@
       boton: 'Pausar', alAceptar: function () { var v = ($('eco-hasta') || {}).value || def; E.interruptor('pausa', v.slice(0, 16)); } });
   };
 
-  /* ── la mascota ── */
-  var nG = 0;
-  function cara(e, clase) {
-    var g = 'eco3133g' + (++nG), c1 = e === 'pausa' ? '#c3d3bd' : '#9ee07a', c2 = e === 'pausa' ? '#7f9878' : '#2e9a46';
-    var ojos = e === 'pausa' ? '<path d="M21.5 39h7M36.5 39h7" stroke="#17324d" stroke-width="2.4" stroke-linecap="round"/>'
-      : e === 'alerta' ? '<circle cx="25" cy="39" r="2.6" fill="#17324d"/><circle cx="40" cy="39" r="2.6" fill="#17324d"/><path d="M20 31.5l8 2M45 31.5l-8 2" stroke="#17324d" stroke-width="2.2" stroke-linecap="round"/>'
-      : '<circle class="eco-ojo" cx="25.6" cy="39" r="2.6" fill="#17324d"/><circle class="eco-ojo" cx="40.6" cy="39" r="2.6" fill="#17324d"/>';
-    var boca = e === 'alerta' ? '<path d="M27 52.5q5.5-4 11 0" stroke="#17324d" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
-      : e === 'pausa' ? '<path d="M28.5 51h8" stroke="#17324d" stroke-width="2.4" stroke-linecap="round"/>' : '<path d="M26.5 49.5q6 5 12 0" stroke="#17324d" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
-    var extra = e === 'alerta' ? '<g class="eco-excl"><circle cx="53" cy="13" r="9" fill="#C0392B"/><path d="M53 8v6" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><circle cx="53" cy="18" r="1.6" fill="#fff"/></g>'
-      : e === 'pausa' ? '<g class="eco-z" fill="#7f9878" font-family="Arial,sans-serif" font-weight="800"><text x="46" y="17" font-size="10">z</text><text x="52" y="9" font-size="7">z</text></g>'
-      : '<g class="eco-brillo"><path d="M52 10v6M49 13h6" stroke="#f5c542" stroke-width="2" stroke-linecap="round"/></g>';
-    return '<svg viewBox="0 0 64 64" aria-hidden="true"' + (clase ? ' class="' + clase + '"' : '') + '><defs><linearGradient id="' + g + '" x1=".3" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="' + c1 + '"/><stop offset="1" stop-color="' + c2 + '"/></linearGradient></defs>' +
-      '<path d="M32 3C29 9 11 28 11 41.5 11 53 20.4 61 32 61s21-8 21-19.5C53 28 35 9 32 3z" fill="url(#' + g + ')" stroke="#1f7a37" stroke-width="1.4"/>' +
-      '<path d="M20 27q-4 6-4 12" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-      '<circle cx="25.5" cy="39" r="6.8" fill="#fff" fill-opacity=".92" stroke="#17324d" stroke-width="2.3"/><circle cx="40.5" cy="39" r="6.8" fill="#fff" fill-opacity=".92" stroke="#17324d" stroke-width="2.3"/>' +
-      '<path d="M32.3 38.2q.7-1.4 1.4 0" stroke="#17324d" stroke-width="2.3" fill="none"/><path d="M18.8 37.6l-5-2.4M47.2 37.6l5-2.4" stroke="#17324d" stroke-width="2.3" stroke-linecap="round"/>' + ojos + boca + extra + '</svg>';
-  }
+  /* ── la mascota: desde la 3.150 el dibujo, el botón y el panel son de eco-ui.js ── */
+  var UI = window.EcoUI;
+  function cara(e, clase) { return UI.svg(e === 'alerta' ? 'alerta' : 'reposo', clase); }
   E.cara = cara;
-  var ESTX = { trab: 'Trabajando', alerta: 'Alerta', pausa: 'En pausa' };
   /* preferencias de este equipo; el modo inicial viene del panel */
   var P = { modo: '', fija: false, pos: null };
   try { var g0 = JSON.parse(localStorage.getItem('eco3133_pref') || 'null'); if (g0) P = Object.assign(P, g0); } catch (e) { }
   function guardarP() { try { localStorage.setItem('eco3133_pref', JSON.stringify(P)); } catch (e) { } }
-  function modo() { return P.modo || (E.b && E.b.mascota && E.b.mascota.modo) || 'sola'; }
+  function modo() { return P.modo || 'siempre'; }
   function masc() { return $('eco-masc'); }
   function crear() {
     if (masc()) return;
     var m = document.createElement('button'); m.id = 'eco-masc'; m.type = 'button'; m.setAttribute('aria-label', 'Eco, el agente de Logística'); document.body.appendChild(m);
-    var p = document.createElement('div'); p.id = 'eco-pop'; p.setAttribute('role', 'dialog'); document.body.appendChild(p);
-    var g = document.createElement('div'); g.id = 'eco-globo'; document.body.appendChild(g);
-    var a = document.createElement('button'); a.id = 'eco-asoma'; a.type = 'button'; a.title = 'Eco está escondido · tócalo para llamarlo'; document.body.appendChild(a);
-    a.onclick = function () { mostrar(true, 'Aquí estoy.', hayAlgo() ? 'Tócame para ver lo pendiente.' : 'Hoy no hay nada que te necesite.'); };
+    var a = document.createElement('button'); a.id = 'eco-asoma'; a.type = 'button'; a.title = 'Abrir a Eco'; document.body.appendChild(a);
+    a.onclick = function () { mostrar(); UI.abrir(); };
     aplicarPos();
   }
   function hayAlgo() { return !!(E.b && (E.b.cuenta.ale + E.b.cuenta.pide)); }
-  function pintarMasc() {
-    if (!E.b) return; crear();
-    var m = masc(), e = estadoVis(), c = E.b.cuenta;
-    m.className = e + (visible ? '' : ' fuera' + (lado() === 'izq' ? ' izq' : ''));
-    m.innerHTML = cara(e) + (c.ale ? '<span class="n">' + c.ale + '</span>' : c.pide ? '<span class="n a">' + c.pide + '</span>' : '');
-    m.title = NOMBRE + ' · ' + (E.b.estado === 'apagado' ? 'Apagado' : ESTX[e]);
-    if ($('eco-pop').classList.contains('ver')) pintarPop();
-  }
-  function pintarPop() {
-    var p = $('eco-pop'), b = E.b, e = estadoVis(), c = b.cuenta;
-    var est = b.estado === 'apagado' ? 'Apagado' : ESTX[e];
-    var al = b.items.filter(function (x) { return x.carpeta === 'ale'; })[0];
-    p.innerHTML = '<div class="t">' + cara(e).replace('<svg', '<svg style="width:40px;height:40px"') + '<div style="flex:1"><b>' + esc(NOMBRE) + ' · agente de Logística</b><br><span class="e-' + e + '">' + esc(est) + '</span></div><button class="x" aria-label="Cerrar" onclick="Eco3133.cerrarPop()">×</button></div>' +
-      (b.pausado ? '<div class="l"><span>En pausa hasta</span><b>' + esc(cuandoTxt(b.pausaHasta)) + '</b></div>' : '') +
-      '<div class="l"><span>Lo que hizo hoy</span><b>' + c.hizo + '</b></div>' +
-      '<div class="l"><span>Esperan tu sí</span><b style="color:#8a6100">' + c.pide + '</b></div>' +
-      '<div class="l"><span>Alertas abiertas</span><b style="color:#C0392B">' + c.ale + '</b></div>' +
-      (al ? '<div class="al">' + esc(al.texto) + '</div>' : '') +
-      '<div class="b"><button class="v" onclick="Eco3133.bandeja()">Abrir en la Bandeja</button><button onclick="Eco3133.cerrarPop();Eco3133.hablar()">Hablar con ' + esc(NOMBRE) + '</button>' + ($('ag119b-boton') ? '<button onclick="Eco3133.buzon()">Buzón</button>' : '') +
-      (b.estado === 'apagado' ? '<button onclick="Eco3133.interruptor(\'encendido\')">Encender</button>' : b.pausado ? '<button onclick="Eco3133.interruptor(\'encendido\')">Reanudar</button>' : '<button onclick="Eco3133.interruptor(\'pausa\',\'' + ahoraPanama(60) + '\')">Pausar 1 hora</button>') +
-      '<button onclick="Eco3133.cerrarPop();mostrarTab(\'asis\')">⚙ Panel</button></div>' +
-      '<div class="pie">' + (P.fija ? 'Fijo en su lugar' : 'Arrástrame para moverme') + ' · <a href="#" onclick="Eco3133.mascota(\'fija\',' + !P.fija + ');return false">' + (P.fija ? 'Soltar' : 'Fijar') + '</a> · <a href="#" onclick="Eco3133.mascota(\'modo\',\'oculta\');return false">Ocultar</a></div>';
-  }
-  E.cerrarPop = cerrarPop;
+  function pintarMasc() { if (!E.b) return; crear(); UI.pintarEstado(); }
   /* 3.139: el «Responder» del correo abre ese mensaje en la Bandeja, con la caja para escribirle */
   E.abrir = function (id) {
     var ir = function () {
@@ -142,51 +101,26 @@
     };
     if (E.b) ir(); else cargar(ir);
   };
-  function cerrarPop() { var p = $('eco-pop'); if (p) p.classList.remove('ver'); }
+  function cerrarPop() { if (innerWidth < 1200) UI.cerrar(); }
   E.bandeja = function () { cerrarPop(); BN48.car = 'eco'; BN48.sub = ''; BQ.sel = ''; BN48.det = false; mostrarTab('solicitudes'); setTimeout(function () { try { renderSolicitudes(); } catch (e) { } }, 60); };
   E.buzon = function () { cerrarPop(); var b = $('ag119b-boton'); if (b) b.click(); };
   function aplicarPos() {
     var m = masc(); if (!m) return;
-    if (P.pos) { var x = Math.max(4, Math.min(innerWidth - 76, P.pos.x * innerWidth)), y = Math.max(60, Math.min(innerHeight - 76, P.pos.y * innerHeight)); m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.right = 'auto'; m.style.bottom = 'auto'; }
+    if (P.pos) { var x = Math.max(4, Math.min(innerWidth - 62, P.pos.x * innerWidth)), y = Math.max(60, Math.min(innerHeight - 62, P.pos.y * innerHeight)); m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.right = 'auto'; m.style.bottom = 'auto'; }
     else m.style.left = m.style.top = m.style.right = m.style.bottom = '';
   }
-  function lado() { var m = masc(); if (!m) return 'der'; var r = m.getBoundingClientRect(); return r.left + 36 < innerWidth / 2 ? 'izq' : 'der'; }
-  function cerca(el, w, h) {
-    var m = masc(); if (!m || !el) return; var r = m.getBoundingClientRect();
-    var x = lado() === 'izq' ? r.right + 8 : r.left - w - 8, y = r.top + r.height / 2 - h / 2;
-    if (x < 8 || x + w > innerWidth - 8) { x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)); y = r.top - h - 10; if (y < 60) y = r.bottom + 10; }
-    el.style.left = x + 'px'; el.style.top = Math.max(60, Math.min(innerHeight - h - 8, y)) + 'px';
-  }
-  var tGlobo, tEsconde, visible = true;
-  function decir(t, s) {
-    var g = $('eco-globo'); if (!g) return; clearTimeout(tGlobo);
-    g.innerHTML = esc(t) + (s ? '<small>' + esc(s) + '</small>' : ''); g.classList.add('ver');
-    cerca(g, Math.min(240, g.offsetWidth || 220), g.offsetHeight || 56);
-    tGlobo = setTimeout(function () { g.classList.remove('ver'); }, 6500);
-  }
-  function mostrar(conGlobo, t, s) {
-    var m = masc(); if (!m) return; clearTimeout(tEsconde);
-    var era = !visible; visible = true; m.classList.remove('fuera', 'izq'); $('eco-asoma').classList.remove('ver');
-    if (era) { m.classList.remove('entra'); void m.offsetWidth; m.classList.add('entra'); }
-    if (conGlobo) setTimeout(function () { decir(t, s); }, era ? 500 : 0);
-  }
+  function lado() { var m = masc(); if (!m) return 'der'; var r = m.getBoundingClientRect(); return r.left + 28 < innerWidth / 2 ? 'izq' : 'der'; }
+  var tEsconde, visible = true;
+  function mostrar() { var m = masc(); if (!m) return; clearTimeout(tEsconde); visible = true; m.classList.remove('fuera'); m.classList.toggle('izq', lado() === 'izq'); $('eco-asoma').classList.remove('ver'); }
   function esconder() {
-    var m = masc(); if (!m) return; if ($('eco-pop').classList.contains('ver')) return;
-    visible = false; $('eco-globo').classList.remove('ver'); m.classList.add('fuera'); if (lado() === 'izq') m.classList.add('izq');
+    var m = masc(); if (!m || UI.abierto) return; visible = false; m.classList.add('fuera');
     var a = $('eco-asoma'); a.classList.toggle('ver', modo() === 'sola'); a.classList.toggle('izq', lado() === 'izq');
   }
   function decidir(motivo) {
     if (!masc()) return;
     if (modo() === 'oculta') { esconder(); $('eco-asoma').classList.remove('ver'); return; }
-    if (modo() === 'siempre') { mostrar(motivo === 'llega', 'Llegó algo nuevo para ti.'); return; }
-    if (hayAlgo()) {
-      var n = E.b.cuenta.pide, a = E.b.cuenta.ale;
-      mostrar(motivo === 'llega' || motivo === 'inicio', a ? 'Necesito tu ayuda con algo.' : 'Tengo ' + (n + a) + ((n + a) === 1 ? ' cosa' : ' cosas') + ' para ti.',
-        [a ? a + (a === 1 ? ' alerta' : ' alertas') : '', n ? n + ' esperan tu sí' : ''].filter(Boolean).join(' · ') + ' · tócame');
-    } else {
-      if (visible && motivo === 'quieto') decir(E.b.pausado || E.b.estado === 'apagado' ? 'Estoy en pausa. Me escondo.' : 'Todo al día. Me escondo hasta que haya algo.', 'Sigo trabajando por detrás.');
-      clearTimeout(tEsconde); tEsconde = setTimeout(esconder, motivo === 'inicio' ? 300 : 4200);
-    }
+    if (modo() === 'siempre' || hayAlgo()) { mostrar(); return; }
+    clearTimeout(tEsconde); if (visible) tEsconde = setTimeout(esconder, motivo === 'inicio' ? 300 : 4200);
   }
   E.decidir = decidir;
   E.mascota = function (k, v) {
@@ -204,8 +138,8 @@
   document.addEventListener('pointermove', function (ev) {
     if (!arr) return; var m = masc();
     if (!arr.mov && Math.abs(ev.clientX - arr.x0) + Math.abs(ev.clientY - arr.y0) < 7) return;
-    arr.mov = true; m.classList.add('mover'); $('eco-globo').classList.remove('ver'); cerrarPop();
-    m.style.left = Math.max(4, Math.min(innerWidth - 76, ev.clientX - arr.dx)) + 'px'; m.style.top = Math.max(60, Math.min(innerHeight - 76, ev.clientY - arr.dy)) + 'px'; m.style.right = 'auto'; m.style.bottom = 'auto';
+    arr.mov = true; m.classList.add('mover');
+    m.style.left = Math.max(4, Math.min(innerWidth - 62, ev.clientX - arr.dx)) + 'px'; m.style.top = Math.max(60, Math.min(innerHeight - 62, ev.clientY - arr.dy)) + 'px'; m.style.right = 'auto'; m.style.bottom = 'auto';
   }, true);
   document.addEventListener('pointerup', function () {
     if (!arr) return; var m = masc();
@@ -213,11 +147,9 @@
     arr = null;
   }, true);
   document.addEventListener('click', function (ev) {
-    var m = masc(); if (!m || !m.contains(ev.target)) { var p = $('eco-pop'); if (p && p.classList.contains('ver') && !p.contains(ev.target) && !(ev.target.closest && ev.target.closest('#dlg, .dlg'))) cerrarPop(); return; }
+    var m = masc(); if (!m || !m.contains(ev.target)) return;
     if (recienMovida) { ev.stopPropagation(); ev.preventDefault(); return; }
-    var pop = $('eco-pop'); $('eco-globo').classList.remove('ver');
-    if (pop.classList.contains('ver')) { cerrarPop(); return; }
-    pintarPop(); pop.classList.add('ver'); cerca(pop, Math.min(330, innerWidth - 36), pop.offsetHeight || 330);
+    UI.alternar();
   }, true);
   window.addEventListener('resize', aplicarPos);
 
@@ -229,7 +161,7 @@
   var CLASE = { orden: 'orden del conductor', atraso: 'atraso de un cliente', zona: 'atraso de una zona', tiempo: 'tiempo real' };
   if (window.SVG38) SVG38.eco = '<path d="M12 3C10 7 5 12 5 15.5A7 7 0 0 0 19 15.5C19 12 14 7 12 3z"/><circle cx="9.5" cy="15" r="1.8"/><circle cx="14.5" cy="15" r="1.8"/>';
   if (typeof BN48_CAR !== 'undefined' && !BN48_CAR.some(function (c) { return c[0] === 'eco'; }))
-    BN48_CAR.push(['eco', 'Eco · agente', 'eco', [['ale', 'Alertas'], ['pide', 'Espera tu sí'], ['hizo', 'Lo que hizo hoy'], ['apr', 'Aprendido']]]);
+    BN48_CAR.push(['eco', 'Eco · agente', 'eco', [['ale', 'Alertas'], ['pide', 'Espera tu sí'], ['ana', 'Análisis'], ['hizo', 'Lo que hizo hoy'], ['apr', 'Aprendido']]]);
   function porId(id) { return E.b ? E.b.items.filter(function (x) { return x.id === id; })[0] : null; }
   function hora(x) { var m = String(x.enTxt || '').match(/·\s*(.+)$/); return m ? m[1] : ''; }
   if (typeof bq38Items_ === 'function') bq38Items_ = (function (o) { return function () {
@@ -249,6 +181,7 @@
         o: NOMBRE + ' · ' + (x.carpeta === 'ale' ? 'alerta' : x.carpeta === 'pide' ? 'espera tu sí' : (MODO[x.modo] || 'Hizo solo').toLowerCase()) + ' · ' + (x.enTxt || '') + (REGLA[x.regla] && x.carpeta !== 'ale' ? ' · ' + REGLA[x.regla] : ''),
         t: x.texto + (x.deshecho && x.carpeta === 'hizo' ? ' (deshecho)' : ''), s: x.porque, b: x.carpeta === 'pide' ? 'Aprobar' : 'Ver', eco: x });
     });
+    UI.paraBuzon().forEach(function (x) { L.push(x); });   /* 3.150: los análisis terminados */
     return L;
   }; })(bq38Items_);
   function cab(bo, h2) { return '<div class="dh"><i class="bic big bn-ic k-eco eco-ic" style="width:44px;height:44px;border-radius:12px">' + cara(estadoVis()) + '</i><div><div class="bo">' + esc(bo) + '</div><h2>' + esc(h2) + '</h2></div></div>'; }
@@ -256,6 +189,10 @@
   function verDia(x) { var f = x.hacia || x.fecha; return f ? '<button onclick="asVerDia_(\'' + esc(f) + '\')">Ver ese día en Planificar</button>' : ''; }
   if (typeof bn48Det_ === 'function') bn48Det_ = (function (o) { return function () {
     var k = String((window.BQ && BQ.sel) || ''); if (!/^eco[ha]?:/.test(k)) return o.apply(this, arguments);
+    if (/^eco:T/.test(k)) {
+      var an = UI.paraBuzon().filter(function (z) { return z.k === k; })[0];
+      return an ? cab(an.o, an.t) + '<div class="rel" style="font-style:normal;font-size:13px;white-space:pre-line">' + esc(an.s) + '</div><div class="bb eco-pie"><button class="p" onclick="EcoUI.abrirBuzon(\'' + esc(k) + '\')">Ver análisis</button></div>' : '<div class="bn-vacio"><b>Ya se atendió</b><span>Ese análisis se aplicó o se descartó.</span></div>';
+    }
     var x = porId(k.replace(/^eco[ha]?:/, ''));
     if (!x) return '<div class="bn-vacio"><b>Ya se atendió</b><span>Eco lo sacó de la lista.</span></div>';
     var cuerpo = '<div class="rel" style="font-style:normal;font-size:13px">' + (x.porque ? '<b>Por qué:</b> ' + esc(x.porque) : '') + '</div>';
@@ -317,26 +254,21 @@
       cargar(function () {
         var x = id && porId(id);
         if (window.BQ && id) BQ.sel = x ? (x.carpeta === 'apr' ? 'ecoa:' : x.carpeta === 'hizo' ? 'ecoh:' : 'eco:') + id : sel;
-        try { renderSolicitudes(); if (!id) E.hablar(); } catch (e) { }
+        try { renderSolicitudes(); if (!id) renderSolicitudes(); } catch (e) { }
         if (r.hecho) try { if (typeof asEstado_ === 'function') asEstado_(); if (window.EcovsaAgendaBarra) EcovsaAgendaBarra.actualizar(); } catch (e) { }
       });
     }, function () { quita(); b.disabled = false; f.t.disabled = false; aviso('No se pudo enviar.'); });
   };
   /* Hablar con Eco en general: «qué hiciste hoy», «qué espera mi sí», «cómo va mañana» */
   E.hablar = function () {
-    var d = document.getElementById('eco-hablar');
-    if (!d) { d = document.createElement('div'); d.id = 'eco-hablar'; d.className = 'eco-hablar'; document.body.appendChild(d); }
-    d.innerHTML = '<div class="eco-hab-c"><b>Hablar con ' + esc(NOMBRE) + '</b><button type="button" class="x" onclick="document.getElementById(\'eco-hablar\').remove()">×</button></div>' +
-      charla('', (E.b && E.b.charla) || [], 'Dile: «ruta del sábado», «pasa la ruta de hoy al sábado», «qué hiciste hoy»');
-    var i = d.querySelector('input'); if (i) i.focus();
-    var c = d.querySelector('.eco-ch'); if (c) c.scrollTop = c.scrollHeight;
+    UI.abrir();
   };
   if (typeof renderSolicitudes === 'function') renderSolicitudes = (function (o) { return function () {
     var r = o.apply(this, arguments);
     try {
       [].forEach.call(document.querySelectorAll('.bn-car.k-eco i, .bn-ic.k-eco:not(.eco-ic)'), function (i) { if (!i.dataset.eco) { i.dataset.eco = 1; i.innerHTML = cara(estadoVis()).replace('<svg', '<svg style="width:86%;height:86%;display:block;margin:auto"'); } });
       var c = document.querySelector('.bn-car.k-eco small');
-      if (c && E.b) { var a = E.b.cuenta.ale, p = E.b.cuenta.pide, ap = (E.b.aprendido || {}).nuevos || 0; c.innerHTML = (p ? p + ' esperan tu sí' : 'Nada espera tu sí') + (a ? ' · <em>' + a + (a === 1 ? ' alerta' : ' alertas') + '</em>' : '') + (ap ? ' · ' + ap + ' aprendido' + (ap === 1 ? '' : 's') : '') + ' · <a href="#" onclick="event.stopPropagation();Eco3133.hablar();return false">Hablar con ' + esc(NOMBRE) + '</a>'; }
+      if (c && E.b) { var a = E.b.cuenta.ale, p = E.b.cuenta.pide, ap = (E.b.aprendido || {}).nuevos || 0; c.innerHTML = (p ? p + ' esperan tu sí' : 'Nada espera tu sí') + (a ? ' · <em>' + a + (a === 1 ? ' alerta' : ' alertas') + '</em>' : '') + (ap ? ' · ' + ap + ' aprendido' + (ap === 1 ? '' : 's') : '') + ' · <a href="#" onclick="event.stopPropagation();Eco3133.hablar();return false">Preguntar a ' + esc(NOMBRE) + '</a>'; }
       else if (c && !E.b) c.textContent = 'Cargando…';
     } catch (e) { }
     return r;
@@ -365,8 +297,9 @@
 
   /* ── el Buzón de la barra: Eco escribe como un integrante más ── */
   E.esBuzon = function (k) { return /^eco:/.test(String(k || '')); };
-  E.iconoBuzon = function () { return cara('trab').replace('<svg', '<svg style="width:26px;height:26px"'); };
+  E.iconoBuzon = function () { return cara('trab').replace('<svg', '<svg style="width:28px;height:28px"'); };
   E.accionesBuzon = function (item, pie) {
+    if (/^eco:T/.test(item.bandeja || '')) return;   /* su botón «Abrir» ya lleva al panel */
     var x = porId(String(item.bandeja || '').replace(/^eco:/, '')); if (!x || !pie) return;
     var mk = function (t, cls, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'eco-buz ' + cls; b.textContent = t; b.onclick = fn; return b; };
     if (x.carpeta === 'pide') { pie.prepend(mk('Rechazar', 'r', function () { E.resolver(x.id, 'rechazar'); })); pie.prepend(mk('Aprobar', 'v', function () { E.resolver(x.id, 'aprobar'); })); }
@@ -379,7 +312,7 @@
     ['mover', 'Mover paradas de un día a otro', 'Siguiendo «Mi semana» y «Lo que nunca mueve».', 'Rutas', 'p'],
     ['nuevos', 'Meter clientes nuevos y visitas únicas en la ruta', 'En el día que les toca, según su zona. En «Me pide» te deja la propuesta con Aprobar.', 'Rutas', 'p'],
     ['publicar', 'Publicar la ruta de mañana al conductor', 'A la hora de «Congelar la ruta de mañana». En «Me pide» te deja la propuesta con Aprobar.', 'Rutas', 'p'],
-    ['pedidas', 'Lo que piden los clientes en el Portal', 'Era «Qué hace el asistente» en «Lo que piden los clientes». Los días ofrecidos y el cupo siguen abajo.', 'Solicitudes', 'ped'],
+    ['pedidas', 'Lo que piden los clientes en el Portal', 'Los días ofrecidos y el cupo siguen abajo.', 'Solicitudes', 'ped'],
     ['horarios', 'Horarios en riesgo', 'Antes de publicar, reordena para que nadie llegue fuera de su horario.', 'Rutas', 'e'],
     ['google', 'Optimizar con Google antes de publicar', 'Horas de regreso reales, respetando el cupo diario de Google.', 'Rutas', 'e'],
     ['vencidos', 'Vencidos y días sin ruta', 'Solo clientes activos con contrato vigente, dentro de los días de atraso de abajo.', 'Rutas', 'e'],
@@ -400,7 +333,7 @@
     var pausado = est === 'pausa' && e.pausaHasta && e.pausaHasta > ahoraPanama();
     var txt = est === 'apagado' ? 'Apagado: no arma, no mueve ni publica. Lo que ya hizo se queda.' : est === 'pausa' ? (pausado || !e.pausaHasta ? 'En pausa hasta ' + esc(cuandoTxt(e.pausaHasta)) + ': no toca ninguna ruta. Lo que ya hizo queda igual.' : 'La pausa terminó: ya trabaja solo.')
       : 'Encendido. Corre con su reloj: ' + esc(h12(C.hora || '06:00')) + ' arma, ' + esc(h12(C.congelar || '16:00')) + ' publica y te manda el reporte a las ' + esc(h12((e.reporte || {}).hora || '06:00'));
-    var h = '<div class="eco-card" id="eco-panel"><div class="eco-h"><div class="eco-mini">' + cara(est === 'encendido' ? 'trab' : 'pausa') + '</div><div><h2>' + esc(NOMBRE) + ' · Agente de Logística</h2><p class="s">Decide dentro de estos límites, deja escrito por qué y te reporta. Reemplaza al asistente de rutas: sus reglas siguen abajo, en «Cómo arma las rutas». Lo que hace llega a la <a href="#" onclick="Eco3133.bandeja();return false">Bandeja › Eco</a> y al Buzón.</p></div></div>' +
+    var h = '<div class="eco-card" id="eco-panel"><div class="eco-h"><div class="eco-mini">' + cara(est === 'encendido' ? 'trab' : 'pausa') + '</div><div><h2>' + esc(NOMBRE) + ' · Agente de Logística</h2><p class="s">Decide dentro de estos límites, deja escrito por qué y te reporta. Las reglas para armar rutas siguen abajo, en «Cómo arma las rutas». Lo que hace llega a la <a href="#" onclick="Eco3133.bandeja();return false">Bandeja › Eco</a> y al Buzón.</p></div></div>' +
       '<div class="eco-f"><div><b>Interruptor general</b><small>' + txt + (e.estadoPor ? ' <span class="eco-gris">· ' + esc(e.estadoPor) + (e.estadoEn ? ', ' + esc(e.estadoEn) : '') + '</span>' : '') + '</small></div>' +
       '<div class="eco-seg eco-int"><button type="button" class="' + (est === 'encendido' || (est === 'pausa' && !pausado && e.pausaHasta) ? 'on solo' : '') + '" onclick="Eco3133.interruptor(\'encendido\')">Encendido</button><button type="button" class="' + (est === 'pausa' && (pausado || !e.pausaHasta) ? 'on pide' : '') + '" onclick="Eco3133.pausar()">En pausa</button><button type="button" class="' + (est === 'apagado' ? 'on no' : '') + '" onclick="Eco3133.interruptor(\'apagado\')">Apagado</button></div></div>' +
       '<div class="eco-f"><div><b>Lo que nunca hace</b><small>Cambiar una ruta que ya salió · tocar días que tomaste a mano, recurrentes, días fijos u horarios estrictos · escribir a un cliente sin una regla aprobada · enviar una requisición · cobros, facturas y propuestas. Lo que nunca mueve de día sigue en «Cómo arma las rutas».</small></div></div></div>';
@@ -431,16 +364,16 @@
         [['ruta', 'Ruta del día'], ['lista', 'Lista'], ['corto', 'Corto'], ['tabla', 'Tabla']].map(function (o) { return '<label class="eco-ck"><input type="radio" name="eco-rep-est" value="' + o[0] + '"' + ((re.estilo || 'ruta') === o[0] ? ' checked' : '') + ' onchange="Eco3133.reporte(false,\'' + o[0] + '\')"> ' + o[1] + '</label>'; }).join(' ') + '</div></div>' +
       '<div class="eco-f"><div><b>Ver el reporte</b><small>Así se vería hoy. ' + (AS && AS.esAdmin ? 'También puedes mandarte una prueba.' : '') + '</small></div><div class="eco-c"><button type="button" class="pl-btn" onclick="Eco3133.reporte()">Ver el reporte de hoy</button>' + (AS && AS.esAdmin ? '<button type="button" class="pl-btn" onclick="Eco3133.reporte(true)">Enviar prueba</button>' : '') + '</div></div></div>';
     h += '<div class="eco-card" id="eco-mascota"></div>';
-    h += '<div class="eco-sep"><b>Cómo arma las rutas</b><span>Las reglas que ya tenía el asistente de rutas, conservadas tal cual y ahora de ' + esc(NOMBRE) + '. Se guardan con el botón «Guardar» de siempre.</span></div>';
+    h += '<div class="eco-sep"><b>Cómo arma las rutas</b><span>Las reglas de siempre, conservadas tal cual. Se guardan con el botón «Guardar» de siempre.</span></div>';
     return h;
   }
   function pintarMascotaPanel() {
     var d = $('eco-mascota'); if (!d) return;
     var m = modo();
-    d.innerHTML = '<div class="eco-h"><div class="eco-mini">' + cara('trab') + '</div><div><h2>La mascota</h2><p class="s">' + esc(NOMBRE) + ', la gotita: trabajando, alerta y en pausa. Aparece cuando tiene algo para ti y se esconde sola.</p></div></div>' +
-      '<div class="eco-f"><div><b>Cuándo aparece</b><small>«Sola» = sale cuando hay una alerta o algo que espera tu sí, y se esconde cuando no queda nada (deja una pestañita verde en el borde para llamarla). Vale para este equipo.</small></div>' +
+    d.innerHTML = '<div class="eco-h"><div class="eco-mini">' + cara('trab') + '</div><div><h2>El botón de Eco</h2><p class="s">' + esc(NOMBRE) + ' está siempre a la vista. El aro dice cómo está: azul marino en reposo, azul mientras calcula, verde cuando terminó y rojo si hay una alerta.</p></div></div>' +
+      '<div class="eco-f"><div><b>Cuándo aparece</b><small>«Sola» = sale cuando hay una alerta o algo que espera tu sí, y se esconde cuando no queda nada (deja una pestaña en el borde para llamarlo). Vale para este equipo.</small></div>' +
       '<div class="eco-seg" id="eco-masc-modo">' + [['sola', 'Sola'], ['siempre', 'Siempre'], ['oculta', 'Oculta']].map(function (o) { return '<button type="button" class="' + (m === o[0] ? 'on solo' : '') + '" onclick="Eco3133.mascota(\'modo\',\'' + o[0] + '\')">' + o[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="eco-f"><div><b>Dónde se queda</b><small>Arrástrala a donde no estorbe; recuerda el lugar en este equipo.</small></div><div class="eco-c"><div class="eco-seg"><button type="button" class="' + (!P.fija ? 'on solo' : '') + '" onclick="Eco3133.mascota(\'fija\',false)">Se puede mover</button><button type="button" class="' + (P.fija ? 'on solo' : '') + '" onclick="Eco3133.mascota(\'fija\',true)">Fija</button></div><button type="button" class="pl-btn" onclick="Eco3133.mascota(\'lugar\')">Volver a su lugar</button></div></div>';
+      '<div class="eco-f"><div><b>Dónde se queda</b><small>Arrástralo a donde no estorbe; recuerda el lugar en este equipo.</small></div><div class="eco-c"><div class="eco-seg"><button type="button" class="' + (!P.fija ? 'on solo' : '') + '" onclick="Eco3133.mascota(\'fija\',false)">Se puede mover</button><button type="button" class="' + (P.fija ? 'on solo' : '') + '" onclick="Eco3133.mascota(\'fija\',true)">Fijo</button></div><button type="button" class="pl-btn" onclick="Eco3133.mascota(\'lugar\')">Volver a su lugar</button></div></div>';
   }
   var RENOMBRAR = [[/Asistente de rutas/g, 'Cómo arma las rutas'], [/Más tareas para el asistente/g, 'Más tareas'], [/\b[Ee]l asistente\b/g, NOMBRE], [/\bdel asistente\b/g, 'de ' + NOMBRE], [/\bal asistente\b/g, 'a ' + NOMBRE],
     [/en el globito de abajo a la derecha/gi, 'en el Buzón y el reporte diario'], [/Me lo deja en el globito/g, 'Me lo deja en el Buzón'], [/en el globito/g, 'en el Buzón'], [/Reglas del planificador/g, NOMBRE + ' · Agente de Logística']];
@@ -460,7 +393,7 @@
         [].forEach.call(s.querySelectorAll('button'), function (b) { b.onclick = function () { if (b.disabled) return; [].forEach.call(s.querySelectorAll('button'), function (x) { x.className = ''; }); b.className = 'on ' + b.getAttribute('data-v'); }; });
       });
       /* lo que ya no va abajo: el piloto, los permisos, «Lo que hizo» y «Más tareas» */
-      var top = c.querySelector('.as-top'); if (top) { var pil = top.querySelector('.as-pil'); if (pil) pil.style.display = 'none'; var p = top.querySelector('p'); if (p) p.textContent = 'Las mismas reglas del asistente de rutas, conservadas tal cual. El encendido y los permisos pasaron arriba; lo que hizo pasó a la Bandeja › Eco, con su Deshacer.'; }
+      var top = c.querySelector('.as-top'); if (top) { var pil = top.querySelector('.as-pil'); if (pil) pil.style.display = 'none'; var p = top.querySelector('p'); if (p) p.textContent = 'Las mismas reglas de siempre. El encendido y los permisos pasaron arriba; lo que hizo pasó a la Bandeja › Eco, con su Deshacer.'; }
       [].forEach.call(c.querySelectorAll('#as-nav button'), function (b) { if (/^(p|h|m)$/.test(b.getAttribute('data-as'))) b.style.display = 'none'; });
       ['as-p', 'as-h', 'as-m'].forEach(function (id) { var s = $(id); if (s) s.style.display = 'none'; });
       var g = $('as-g'); if (g) [].forEach.call(g.querySelectorAll('.as-f'), function (f) {
@@ -541,7 +474,7 @@
   /* ── cuándo se actualiza ── */
   if (typeof cargarSolicitudes === 'function') cargarSolicitudes = (function (o) { return function () { var r = o.apply(this, arguments); cargar(); return r; }; })(cargarSolicitudes);
   var mt = mostrarTab;
-  mostrarTab = function (t) { var r = mt.apply(this, arguments); if (t === 'solicitudes' || t === 'hub') cargar(); return r; };
+  mostrarTab = function (t) { var r = mt.apply(this, arguments); UI.tab(); if (t === 'solicitudes' || t === 'hub') cargar(); return r; };
   setInterval(function () { if (!document.hidden) cargar(); }, 120000);
   var intentos = 0, arranque = setInterval(function () {
     if (supervisor()) { clearInterval(arranque); cargar(function () { if (/#bandeja-eco/.test(location.hash)) E.bandeja(); else if (/#eco=/.test(location.hash)) E.abrir(decodeURIComponent(location.hash.split('#eco=')[1])); }); }
