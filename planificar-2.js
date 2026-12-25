@@ -13,7 +13,7 @@ window.Planificar2 = (function () {
   var I = {
     izq: s('<path d="m14.5 6-6 6 6 6"/>'), der: s('<path d="m9.5 6 6 6-6 6"/>'), abajo: s('<path d="m6 9.5 6 6 6-6"/>'), x: s('<path d="M6 6l12 12M18 6 6 18"/>'),
     ok: s('<path d="m5 12.5 4.5 4.5L19 7.5"/>'), ojo: s('<path d="M12 4 3 19.500h18z"/><path d="M12 10v4.500M12 17v.1"/>'), reloj: s('<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>'),
-    chispa: s('<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2"/>'), lista: s('<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.1M4.500 12h.1M4.500 18h.1"/>'),
+    chispa: window.EcoUI ? EcoUI.svg('reposo') : '', lista: s('<path d="M9 6h11M9 12h11M9 18h11M4.500 6h.1M4.500 12h.1M4.500 18h.1"/>'),
     persona: s('<circle cx="12" cy="8.500" r="3.500"/><path d="M5 20a7 7 0 0 1 14 0"/>'), no: s('<circle cx="12" cy="12" r="8"/><path d="m6.500 6.500 11 11"/>'), mapa: s('<path d="M4 6.500 9 4l6 2.500L20 4v13.500L15 20l-6-2.500L4 20zM9 4v13.500M15 6.500V20"/>'),
     lupa: s('<circle cx="11" cy="11" r="6"/><path d="m15.500 15.500 4.500 4.500"/>'), planta: s('<path d="M4 20V10l5 3v-3l5 3V5h6v15z"/>'), eng: s('<circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2 2M16 16l2 2M18 6l-2 2M8 16l-2 2"/>'),
     prueba: s('<path d="M9.500 3.500h5M10.500 3.500V9L5 18.500A1.500 1.500 0 0 0 6.500 20.500h11a1.500 1.500 0 0 0 1.500-2L13.500 9V3.500M8 14.500h8"/>'), msj: s('<path d="M4 5h16v11H9.500L5 20v-4H4z"/><path d="M8.500 9.500h7M8.500 12.500h4.500"/>'),
@@ -257,7 +257,7 @@ window.Planificar2 = (function () {
     return '<div class="pn-cl' + (sel ? ' sel' : '') + ((N.malos || {})[t.id] ? ' prob' : '') + '" data-id="' + t.id + '" draggable="true" ondragstart="Planificar2.tomar(event,\'\',' + t.id + ')" ondragend="Planificar2.soltado()" onmouseenter="Planificar2.cerca(' + t.id + ')" onmouseleave="Planificar2.cerca(0)">' +
       '<label class="pn-ck"><input type="checkbox"' + (sel ? ' checked' : '') + ' onchange="Planificar2.marcar(' + t.id + ',this.checked)" aria-label="Elegir ' + att(c.nombre) + '"><i>' + I.ok + '</i></label>' +
       '<button type="button" class="tx" onclick="p42Elegir_(\'\',' + t.id + ')"><b>' + marca(c.nombre) + '</b><small>' + marca(titulo(c.zona) || 'Sin zona') + (c.kg ? ' · ' + Math.round(c.kg) + ' kg' : '') + (c.lat ? '' : ' · <em class="bad">Sin ubicación</em>') + '</small><small>' + det + '</small></button>' +
-      (sug ? bot('pn-sg', "event.stopPropagation();Planificar2.poner(" + t.id + ",'" + t.sug + "','','')", I.chispa + p42Dia_(t.sug), ' title="El día que sugiere Eco" aria-label="Poner a ' + att(c.nombre) + ' el ' + p42Dia_(t.sug) + ', el día que sugiere Eco"') : '') +
+      (sug ? bot('pn-sg', "event.stopPropagation();Planificar2.poner(" + t.id + ",'" + t.sug + "','','')", I.chispa + 'Eco · ' + p42Dia_(t.sug), ' title="El día que sugiere Eco" aria-label="Poner a ' + att(c.nombre) + ' el ' + p42Dia_(t.sug) + ', el día que sugiere Eco"') : '') +
       bot('pn-as', "p42Elegir_(''," + t.id + ')', libreS ? 'Asignar' : 'Otro día') + '</div>';
   }
   function titulo(z) { return String(z || '').toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }); }
@@ -1431,6 +1431,7 @@ window.Planificar2 = (function () {
   }
   /* cajón de Eco: qué hizo hoy y Deshacer */
   function eco() {
+    if (window.EcoUI && window.Eco3133 && Eco3133.b) return EcoUI.abrir({ historial: true });   /* 3.150: todo lo de Eco en un solo panel */
     var S = P42.d, a = S.asis || {}, L = (a.hoy || []).filter(function (x) { return x.texto; }), v = document.createElement('div'); ecoCierra(); v.id = 'pn-eco'; N.vuelta = document.activeElement;
     v.innerHTML = '<div class="pn-fo" onclick="Planificar2.ecoCierra()"></div><aside role="dialog" aria-modal="true" aria-label="Lo que hizo Eco hoy"><header class="pn-ph"><h2>Eco</h2><span>' + (a.on === false ? 'Apagado' : L.length ? n(L.length, 'cambio', 'cambios') + ' hoy' : 'Sin cambios hoy') + '</span>' + bot('pn-ic', 'Planificar2.ecoCierra()', I.x, ' aria-label="Cerrar"') + '</header><div class="cu">' +
       (L.map(function (x) { return '<article><small>' + esc(String(x.en || '').replace(/(\d{1,2}:\d{2})/, function (z) { return HT(z); })) + '</small><b>' + esc(x.texto) + '</b>' + (x.porque ? '<p>' + esc(x.porque) + '</p>' : '') + (x.deshacible ? bot('pn-b chico', "Planificar2.deshacer('" + att(x.id) + "')", I.atras + 'Deshacer') : '') + '</article>'; }).join('') || '<p class="pn-va">Hoy no ha tocado ninguna ruta.</p>') +

@@ -439,7 +439,7 @@ window.AvisosClientes = (function () {
   function abrir(f) {
     if (typeof avzCerrar_ === 'function') avzCerrar_();
     document.querySelectorAll('.pantalla').forEach(function (p) { p.classList.remove('activa'); });
-    caja().classList.add('activa'); INI_TAB = 'avisos'; cerrarMenuSup_(); if ($('eco-globo')) $('eco-globo').classList.remove('ver'); pintarMenuSup_();
+    caja().classList.add('activa'); INI_TAB = 'avisos'; cerrarMenuSup_(); if (window.EcoUI) EcoUI.tab(); pintarMenuSup_();
     A.raf = null; ir(null); A.dia = f || ''; A.fdia = f || ''; A.busca = ''; A.hecho = null; A.buscarTab = true; pintar(); cargar(f); window.scrollTo(0, 0);
   }
   function una(k) { return semana().filter(function (v) { return clave(v) === k; })[0]; }
