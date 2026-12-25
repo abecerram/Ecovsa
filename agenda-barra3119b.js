@@ -19,6 +19,10 @@
   let acceso = false, cargando = false, error = false, ultima = 0, temporizador, avisoTimer;
   let leidas = {}, anunciadas = new Set(), filtro = 'todos', seleccion = '';
   let operativas = [];
+  let vista = 'mensajes';   // Mensajes | avisos
+  /* 3.149: los mensajes viven en buzon-mensajes.js. Si no cargó o el servidor no los da, el Buzón sigue con sus avisos. */
+  const BM = window.BuzonMensajes || { disponible: () => false, sinLeer: () => 0, quieto: () => true, iniciar() {}, entrar() {}, limpiar() {}, refrescar() {}, pastilla() {}, marca() {}, entra() {} };
+  const enMensajes = () => vista === 'mensajes' && BM.disponible();
 
   function nodo(tag, clase, texto) {
     const elemento = document.createElement(tag);
@@ -124,7 +128,7 @@
     const fila = { ...grupo[0], id: 'op:eco-seg', titulo: `${grupo.length} clientes por revisar`, origen: 'Eco · agente de Logística',
       contexto: nuevos && nuevos < grupo.length ? `${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'} desde la última vez` : '',
       texto: grupo.map(x => x.titulo + '\n' + x.texto).join('\n\n'), evento: 'op:eco-seg:' + eventos.join('|'), eventos, noLeido: !!nuevos,
-      fecha: grupo.map(x => x.fecha).sort().pop(), grupo: true, accion: 'Ver en la Bandeja' };
+      fecha: grupo.map(x => x.fecha).sort().pop(), grupo: true, accion: 'Ver en la Bandeja', miembros: grupo.map(x => ({ t: x.titulo, s: x.texto, k: x.bandeja })) };
     const resto = lista.filter(x => !es(x));
     resto.unshift(fila);
     return resto;
@@ -200,6 +204,8 @@
     boton?.remove();
     panel?.remove();
     boton = panel = null;
+    vista = 'mensajes';
+    BM.limpiar();
     document.querySelectorAll('.ag119b-con-agenda').forEach(e => e.classList.remove('ag119b-con-agenda'));
     clearTimeout(temporizador);
   }
@@ -253,7 +259,7 @@
 
   function pintarBoton() {
     if (!boton) return;
-    const cantidad = avisos().filter(item => item.noLeido).length;
+    const cantidad = avisos().filter(item => item.noLeido).length + BM.sinLeer();
     const contador = boton.querySelector('[data-contador]');
     contador.textContent = cantidad > 99 ? '99+' : String(cantidad);
     contador.hidden = !cantidad;
@@ -269,13 +275,13 @@
     if (item.urgente || item.conductor) aviso.dataset.rojo = '';
     aviso.setAttribute('role', 'status');
     const texto = (item.urgente ? 'Urgente · ' : '') + item.origen + ': ' + item.titulo;
-    aviso.append(control(texto, () => abrirDestino(item)), control('Cerrar', ocultarAviso, 'ag119b-cerrar'));
+    aviso.append(control(texto, item.alAbrir || (() => abrirDestino(item))), control('Cerrar', ocultarAviso, 'ag119b-cerrar'));
     document.body.append(aviso);
     avisoTimer = setTimeout(ocultarAviso, 9000);
   }
 
   function fila(item) {
-    const b = control('', () => { seleccion = item.id; if (item.noLeido) leer([item]); pintarPanel(item.id); }, 'buzon-fila', item.id);
+    const b = control('', () => { seleccion = item.id; if (item.noLeido) leer([item]); const antes = enDetalle; enDetalle = true; pintarPanel(item.id); if (!antes && matchMedia('(max-width:700px)').matches) BM.entra(panel.querySelector('.buzon-previa'), 1, innerWidth * .6); }, 'buzon-fila', item.id);
     if (item.urgente || item.conductor) b.dataset.rojo = '';
     b.setAttribute('aria-pressed', String(seleccion === item.id));
     const titulos = nodo('span', 'buzon-titulos');
@@ -306,36 +312,91 @@
     if (item.urgente) origen.append(nodo('span', 'buzon-urgente', 'Urgente'));
     contenido.append(origen, nodo('h3', '', item.titulo));
     if (item.contexto) contenido.append(nodo('p', 'buzon-contexto', item.contexto));
-    if (item.texto) contenido.append(nodo('p', 'buzon-mensaje', item.texto));
+    if (item.miembros) contenido.append(motivos(item));
+    else if (item.texto) contenido.append(nodo('p', 'buzon-mensaje', item.texto));
     const pie = nodo('div', 'buzon-accion');
     const abrirItem = control(item.accion, () => abrirDestino(item), 'buzon-principal', 'abrir');
     abrirItem.append(icono('flecha', 'buzon-flecha'));
     pie.append(abrirItem, nodo('span', 'buzon-estado', item.noLeido ? 'Sin leer' : 'Leído'));
     if (!item.grupo && window.Eco3133?.esBuzon(item.bandeja)) window.Eco3133.accionesBuzon(item, pie);   // 3.133: Aprobar / Rechazar en la vista previa
-    detalle.append(nodo('div', 'buzon-previa-titulo', 'Vista previa'), contenido, pie);
+    const cabeza = nodo('div', 'buzon-previa-titulo'), atras = control('', () => { enDetalle = false; pintarPanel(item?.id); BM.entra(panel.querySelector('.buzon-avisos'), -1, innerWidth * .6); }, 'bz-atras'); atras.setAttribute('aria-label', 'Volver a los avisos'); atras.append(icono('flecha', 'bz-izq'), nodo('span', '', 'Avisos')); cabeza.append(nodo('span', 'bz-vp', 'Vista previa'), atras); detalle.append(cabeza, contenido, pie);
     return detalle;
+  }
+
+  function cambiarVista(v) { if (v === vista) return; const lado = v === 'avisos' ? 1 : -1; vista = v; abiertoMotivo = ''; enDetalle = false; pintarPanel('vista-' + v); BM.entra(panel.querySelector(v === 'avisos' ? '.buzon-cuerpo' : '.bm'), lado); }
+
+  function pestanas() {
+    if (!BM.disponible()) return '';
+    const barra = nodo('div', 'buzon-pestanas');
+    barra.setAttribute('role', 'tablist');
+    barra.append(nodo('i', 'bz-pil'));
+    for (const [id, texto, n] of [['mensajes', 'Mensajes', BM.sinLeer()], ['avisos', 'Avisos', avisos().filter(x => x.noLeido).length]]) {
+      const b = control(texto, () => cambiarVista(id), '', 'vista-' + id);
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(vista === id));
+      if (n) b.append(nodo('b', '', String(n)));
+      barra.append(b);
+    }
+    BM.pastilla(barra, '[aria-selected="true"]', 'vista');
+    return barra;
+  }
+
+  /* Los avisos van por origen, no en una sola fila larga */
+  const seccion = x => x.id.startsWith('ag:') ? 'Agenda' : /^eco/.test(x.bandeja || '') ? 'Eco' : x.conductor ? 'Conductores' : 'Clientes y Mercadeo';
+  const ORDEN = ['Conductores', 'Eco', 'Clientes y Mercadeo', 'Agenda'];
+  const porSeccion = l => ORDEN.flatMap(s => l.filter(x => seccion(x) === s));
+  function filasPorSeccion(l) {
+    return ORDEN.flatMap(s => { const g = l.filter(x => seccion(x) === s); if (!g.length) return []; const n = g.filter(x => x.noLeido).length, c = nodo('h4', 'bz-gr', s); c.append(nodo('small', '', n ? n + ' sin leer' : 'Al día')); return [c, ...g.map(fila)]; });
+  }
+  function resumir(todos) {
+    const m = BM.sinLeer(), a = todos.filter(x => x.noLeido).length;
+    return m + a ? [m && m + (m === 1 ? ' mensaje' : ' mensajes'), a && a + (a === 1 ? ' aviso' : ' avisos')].filter(Boolean).join(' y ') + ' sin leer' : 'Todo al día';
+  }
+  let abiertoMotivo = '', enDetalle = false;   // en el celular: lista completa y, al tocar, el aviso entero
+  function motivos(item) {
+    const g = new Map();
+    for (const m of item.miembros) { const [que, ...resto] = m.s.split('. '); const k = que.replace(/\.$/, ''); if (!g.has(k)) g.set(k, { ayuda: resto.join('. '), l: [] }); g.get(k).l.push(m); }
+    const caja = nodo('div', 'bz-motivos');
+    [...g].sort((a, b) => b[1].l.length - a[1].l.length).forEach(([que, d], i) => {
+      const abierto = abiertoMotivo ? abiertoMotivo === que : i === 0, s = nodo('section', 'bz-mot' + (abierto ? ' ab' : ''));
+      const cab = control('', () => { const ya = s.classList.contains('ab'); abiertoMotivo = ya ? ' ' : que; caja.querySelectorAll('.bz-mot').forEach(x => { const si = x === s && !ya; x.classList.toggle('ab', si); x.firstChild.setAttribute('aria-expanded', String(si)); x.lastChild.inert = !si; }); }, 'bz-mcab');
+      cab.setAttribute('aria-expanded', String(abierto));
+      const tx = nodo('span', 'bz-mtx'); tx.append(nodo('strong', '', que), nodo('small', '', d.ayuda));
+      cab.append(nodo('b', 'bz-n', String(d.l.length)), tx, icono('flecha', 'bz-gira'));
+      const lista = nodo('div', 'bz-mlis'), dentro = nodo('div', ''); lista.inert = !abierto;
+      d.l.forEach(m => { const [quien, ...f] = m.t.split(' · '), b = control('', () => abrirDestino({ ...item, bandeja: m.k }), 'bz-cli'); b.append(nodo('span', '', quien), nodo('small', '', f.join(' · ')), icono('flecha', 'bz-ve')); dentro.append(b); });
+      lista.append(dentro); s.append(cab, lista); caja.append(s);
+    });
+    return caja;
   }
 
   function pintarPanel(foco) {
     if (!panel?.open) return;
+    panel.classList.toggle('bm-modo', enMensajes());
+    const puestas = panel.querySelector('.buzon-pestanas');
+    if (enMensajes() && puestas && panel.querySelector('.bm')) { puestas.replaceWith(pestanas()); panel.querySelector('.bz-sub').textContent = resumir(avisos()); return; }   // no tocar lo que se está escribiendo
     const anterior = panel.querySelector('.buzon-lista')?.scrollTop || 0;
     const activo = foco || document.activeElement?.dataset?.focoBuzon;
     const todos = avisos();
     const disponibles = filtro === 'sin-leer' ? todos.filter(item => item.noLeido || item.id === seleccion) : todos;
-    const item = disponibles.find(x => x.id === seleccion) || disponibles[0];
+    const item = disponibles.find(x => x.id === seleccion) || porSeccion(disponibles)[0];
     seleccion = item?.id || '';
 
     const cabecera = nodo('div', 'buzon-cabecera');
     const titulo = nodo('h2', '', 'Buzón');
     titulo.id = 'buzon-titulo';
     const marca = nodo('div', 'buzon-marca');
-    marca.append(icono('sobre', 'buzon-sello'), titulo);
+    const textos = nodo('div', ''); textos.append(titulo, nodo('p', 'bz-sub', resumir(todos))); marca.append(textos);
     const estado = nodo('div', 'buzon-estado-cabecera');
-    const cantidad = nodo('span', 'buzon-cantidad', `${todos.filter(x => x.noLeido).length} sin leer`);
     const x = control('×', () => cerrar(true), 'buzon-cerrar', 'cerrar');
     x.setAttribute('aria-label', 'Cerrar buzón');
-    estado.append(cantidad, x);
-    cabecera.append(marca, estado);
+    estado.append(x);
+    cabecera.append(marca, pestanas(), estado);
+    if (enMensajes()) {
+      panel.replaceChildren(cabecera, BM.nodo());
+      BM.alMostrar();
+      return;
+    }
 
     const cuerpo = nodo('div', 'buzon-cuerpo');
     const izquierda = nodo('section', 'buzon-avisos');
@@ -350,7 +411,7 @@
     }
     herramientas.append(nodo('h3', '', 'Avisos'), filtros);
     const pendientes = todos.filter(x => x.noLeido);
-    const todoLeido = pendientes.length ? control('Marcar todo como leído', () => { leer(pendientes); pintarPanel('todos'); }, 'buzon-todo', 'todo-leido') : null;
+    const todoLeido = pendientes.length ? control('Marcar todo como leído', () => { const l = [...panel.querySelectorAll('.buzon-punto')]; l.forEach((p, i) => { p.style.animationDelay = Math.min(i, 12) * 35 + 'ms'; p.classList.add('va'); }); setTimeout(() => { leer(pendientes); pintarPanel('todos'); }, BM.quieto() ? 0 : 300 + Math.min(l.length, 12) * 35); }, 'buzon-todo', 'todo-leido') : null;
     const lista = nodo('div', 'buzon-lista');
     if (error) {
       const mensaje = nodo('div', 'buzon-error');
@@ -359,14 +420,14 @@
       lista.append(mensaje);
     }
     if (!disponibles.length && !error) lista.append(nodo('p', 'buzon-vacio', base ? (filtro === 'sin-leer' ? 'No hay avisos sin leer.' : 'No tienes avisos.') : 'Cargando avisos…'));
-    lista.append(...disponibles.map(fila));
+    lista.append(...filasPorSeccion(disponibles));
     izquierda.append(herramientas, ...(todoLeido ? [todoLeido] : []), lista);
     cuerpo.append(izquierda, previa(item));
 
     const enlaces = nodo('div', 'buzon-agenda');
     enlaces.append(control('Abrir la agenda', () => ir(), '', 'agenda'), control('Nueva actividad', () => ir('#nuevo'), '', 'nueva'));
-    panel.replaceChildren(cabecera, cuerpo, enlaces);
-    lista.scrollTop = anterior;
+    cuerpo.classList.toggle('ver', enDetalle && !!item); const deFila = panel.querySelector('.buzon-fila[aria-pressed=true]')?.getBoundingClientRect().top; panel.replaceChildren(cabecera, cuerpo, enlaces);
+    lista.scrollTop = anterior; BM.marca(panel.querySelector('.buzon-fila[aria-pressed=true]'), deFila);
     const recuperar = activo && panel.querySelector(`[data-foco-buzon="${CSS.escape(activo)}"]`);
     if (recuperar) recuperar.focus({ preventScroll: true });
     else if (!panel.contains(document.activeElement)) x.focus({ preventScroll: true });
@@ -391,12 +452,14 @@
       document.body.append(panel);
     }
     operativas = cargarOperativas();
+    panel.replaceChildren();   // se arma de nuevo: lo que llegó mientras estaba cerrado queda leído al verlo
     panel.showModal();
     boton.setAttribute('aria-expanded', 'true');
     pintarPanel('cerrar');
     pintarBoton();
     if (window.esSupervisor?.() && window.cargarSolicitudes && (!window.SQ || !window.BQ?.inc)) window.cargarSolicitudes(true);
     consultar(true);
+    BM.refrescar();
   }
 
   function montar() {
@@ -477,6 +540,7 @@
       if (nuevas.length) notificar(nuevas[0]);
       pintarBoton();
       pintarPanel();
+      BM.entrar();
     } catch {
       if (vigente()) { error = true; pintarBoton(); pintarPanel(); }
     } finally {
@@ -484,13 +548,28 @@
     }
   }
 
+  BM.iniciar({
+    base: () => base,
+    actualizar: () => consultar(true),
+    listo() { if (panel?.open) { if (vista === 'mensajes') vista = 'avisos'; pintarPanel(); } },   // no cambia lo que la persona está leyendo
+    contador() { pintarBoton(); if (!panel?.open || !panel.querySelector('.bz-sub')) return; panel.querySelector('.buzon-pestanas')?.replaceWith(pestanas()); panel.querySelector('.bz-sub').textContent = resumir(avisos()); },
+    notificar(m) {
+      if (!boton || panel?.open) return;
+      notificar({ origen: 'Mensaje nuevo', titulo: m.texto, alAbrir: () => { vista = 'mensajes'; ocultarAviso(); BM.abrir(m.id); if (!panel?.open) abrir(); } });
+    },
+    actividad(id) { ir('#me-' + id); },
+    convertir(pre) {
+      try { sessionStorage.setItem('eco_ag_nueva', JSON.stringify({ para: pre.para, t: pre.t.slice(0, 200), h: Date.now() })); } catch {}
+      ir('#nuevo');
+    }
+  });
   window.EcovsaAgendaBarra = { actualizar: () => consultar(true) };
   window.addEventListener('storage', e => {
     if (e.key === 'ecovsa_pin') { limpiar(); montar(); }
     else if (base && e.key === claveLecturas()) { leidas = leerMarcas(); operativas = cargarOperativas(); pintarBoton(); pintarPanel(); }
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { cerrar(false); ocultarAviso(); clearTimeout(temporizador); }
+    if (document.hidden) { if (!enMensajes()) cerrar(false); ocultarAviso(); clearTimeout(temporizador); }
     else { montar(); consultar(false); }
   });
   window.addEventListener('pagehide', () => { cerrar(false); ocultarAviso(); clearTimeout(temporizador); });
