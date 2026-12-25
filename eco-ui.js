@@ -50,7 +50,7 @@ window.EcoUI = (function () {
 
   /* ════════ estado ════════
      fijo: lo que dicen los datos (reposo o alerta). paso: lo que dura un momento (pensando, listo). */
-  var U = { fijo: 'reposo', paso: '', mensaje: '', cuenta: 0, tareas: {}, externas: {}, resp: [], abierto: false, ocupado: 0, hist: false, armados: {}, prog: {}, k: 0 }, tPaso, tPoll, tReloj, volver = null;
+  var U = { fijo: 'reposo', paso: '', mensaje: '', cuenta: 0, tareas: {}, externas: {}, resp: [], abierto: false, ocupado: 0, hist: false, armados: {}, prog: {}, base: {}, k: 0 }, tPaso, tPoll, tReloj, volver = null;
   function estado() { return U.ocupado ? 'pensando' : U.paso || U.fijo; }
   function setEstado(e, o) {
     o = o || {}; if (ESTADOS.indexOf(e) < 0) e = 'reposo'; clearTimeout(tPaso);
@@ -176,7 +176,7 @@ window.EcoUI = (function () {
   }
   function deTarea(t) {
     var r = t.resultado || {}, P = r.propuesta, A = [], x = '', id = 't:' + t.id, c = t.fin || t.creada, hoy = ahoraDia() === String(c).slice(0, 10);
-    var base = { id: id, tipo: r.tipo || 'analisis', cuando: (hoy ? '' : diaCorto(c) + ' · ') + h12(String(c).slice(11)), titulo: t.titulo };
+    var base = { id: id, tipo: r.tipo || 'analisis', cuando: (hoy ? '' : diaCorto(c) + ' · ') + h12(String(c).slice(11)), titulo: t.titulo, rotulo: r.conIA ? 'Eco lo pensó' : '' };
     if (t.estado === 'error') return Object.assign(base, { tipo: 'error', resumen: t.error || 'El análisis se interrumpió.', acciones: [{ que: 'tarea', ac: 'reintentar', t: 'Reintentar', p: 1, id: t.id }, { que: 'tarea', ac: 'descartar', t: 'Descartar', id: t.id }] });
     if (t.aplicada) A = P && P.fecha ? [{ que: 'dia', t: 'Ver en tablero', fecha: P.fecha }] : [];
     else {
@@ -184,10 +184,16 @@ window.EcoUI = (function () {
       else if (P) A = [{ que: 'programar', t: P.que === 'ruta' ? 'Programar ruta' : 'Ponerlo ese día', p: r.conviene ? 1 : 0, id: t.id, off: U.prog[t.id] }, { que: 'detalle', t: U.det === t.id ? 'Ocultar propuesta' : 'Ver propuesta completa', id: t.id }];
       A.push({ que: 'tarea', ac: 'descartar', t: 'Descartar', id: t.id });
     }
-    if ((r.puntos || []).length) x += '<ul>' + r.puntos.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>';
+    if ((r.puntos || []).length) x += '<ul>' + r.puntos.map(function (p) { return '<li>' + esc(junta(p)) + '</li>'; }).join('') + '</ul>';
+    if ((r.pasos || []).length) x += '<details class="ec-base"' + (U.base[t.id] ? ' open' : '') + ' data-base="' + esc(t.id) + '"><summary>En qué me basé' + ic('ab') + '</summary><ul>' + r.pasos.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></details>';
     if (P && P.paradas && U.det === t.id) x += '<div class="ec-pr"><b>' + esc(P.placa + ' · ' + P.conductor) + (P.salida ? '<small>Sale ' + h12(P.salida) + '</small>' : '') + '</b><ol>' + P.paradas.map(function (p) { return '<li><span>' + esc(p.nombre) + '<small>' + esc(p.motivo) + '</small></span><time>' + esc(p.llega) + '</time></li>'; }).join('') + '</ol></div>';
-    return Object.assign(base, { resumen: r.conclusion || '', razon: r.razon, metricas: r.metricas || [], tono: r.tono, extra: x + (t.aplicada ? '<p class="ec-ok">Aplicado: quedó en borrador.</p>' : ''), acciones: A });
+    if (libre(t)) Object.assign(base, { q: t.pregunta, titulo: junta(r.conclusion) });   /* lo que se lee primero es la respuesta */
+    return Object.assign(base, { resumen: libre(t) ? '' : junta(r.conclusion), razon: junta(r.razon), metricas: r.metricas || [], tono: r.tono, extra: x + (t.aplicada ? '<p class="ec-ok">Aplicado: quedó en borrador.</p>' : ''), acciones: A });
   }
+  /* «11:00 a. m.» no se parte entre dos líneas */
+  function junta(v) { return String(v || '').replace(/(\d) ([ap])\. ?m\./g, '$1\u00a0$2.\u00a0m.'); }
+  /* pregunta libre: su título es la misma pregunta */
+  function libre(t) { var z = function (v) { return String(v || '').toLowerCase().slice(0, 40); }; return !!t.pregunta && z(t.titulo) === z(t.pregunta); }
   function ahoraDia() { return new Date(Date.now() - 18e6).toISOString().slice(0, 10); }
   function diaCorto(f) { try { return p42Dia_(String(f).slice(0, 10)); } catch (e) { return String(f).slice(0, 10); } }
   var VISTAS = {};
@@ -215,7 +221,7 @@ window.EcoUI = (function () {
       '<form id="eco-pie" class="ec-pie"><div id="eco-chips" class="ec-chips" role="group" aria-label="Consultas rápidas"></div><div class="ec-in"><input id="eco-texto" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="Preguntar a Eco sobre la operación…" aria-label="Preguntar a Eco sobre la operación"><button type="submit" aria-label="Preguntar">' + ic('ir') + '</button></div></form>';
     document.body.appendChild(p);
     p.addEventListener('submit', function (e) { e.preventDefault(); preguntarle($('eco-texto').value); });
-    p.addEventListener('click', alTocar); p.addEventListener('toggle', function (e) { if (e.target.id === 'eco-hist') U.hist = e.target.open; }, true);
+    p.addEventListener('click', alTocar); p.addEventListener('toggle', function (e) { if (e.target.id === 'eco-hist') U.hist = e.target.open; else if (e.target.dataset.base) U.base[e.target.dataset.base] = e.target.open; }, true);
     return p;
   }
   function cabecera() {
@@ -230,9 +236,9 @@ window.EcoUI = (function () {
     var pinta = function (t) { VISTAS[t.id] = t; return tarjeta(t, { nueva: !antes[t.id] }); };
     if (U.espera) h += '<article class="ec-t ec-espera" data-tono="info"><div class="ec-hd"><b>Revisando</b></div><h3>' + esc(U.espera) + '</h3><i class="ec-barra"></i></article>';
     h += L.act.map(pinta).join('');
-    if (!h) h = '<div class="ec-va">' + svg('reposo') + '<b>' + (b ? 'Nada pide tu atención' : 'Leyendo la operación…') + '</b>' + (b ? '<p>Pregunta por una ruta, un camión o un cliente, o prueba un «¿y si…?».</p>' : '') + '</div>';
+    if (!h) h = '<div class="ec-va">' + svg('reposo') + '<b>' + (b ? 'Nada pide tu atención' : 'Leyendo la operación…') + '</b>' + (b ? '<p>Pregunta por una ruta, un camión o un cliente, prueba un «¿y si…?»' + (b.razona ? ' o pídeme un consejo' : '') + '.</p>' : '') + '</div>';
     if (L.prep.length) h += '<h4>En preparación<small>' + L.prep.length + '</small></h4>' + L.prep.map(function (t) {
-      var p = Number(t.progreso); return '<article class="ec-t ec-prep" data-tono="info" data-k="t:' + esc(t.id) + '" tabindex="-1"><div class="ec-hd"><b>Análisis</b><time data-desde="' + t.local + '">' + lapso(t) + '</time></div><h3>' + esc(t.titulo) + '</h3>' + (p > 0 ? '<i class="ec-barra fija" role="progressbar" aria-valuenow="' + Math.min(100, p) + '" aria-valuemin="0" aria-valuemax="100"><em style="width:' + Math.min(100, p) + '%"></em></i>' : '<i class="ec-barra"></i>') + '<p class="ec-r">Puedes cerrar el panel y seguir. Te aviso cuando esté.</p></article>';
+      var p = Number(t.progreso); return '<article class="ec-t ec-prep" data-tono="info" data-k="t:' + esc(t.id) + '" tabindex="-1"><div class="ec-hd"><b>' + (libre(t) ? 'Pensando' : 'Análisis') + '</b><time data-desde="' + t.local + '">' + lapso(t) + '</time></div><h3>' + esc(t.titulo) + '</h3>' + (p > 0 ? '<i class="ec-barra fija" role="progressbar" aria-valuenow="' + Math.min(100, p) + '" aria-valuemin="0" aria-valuemax="100"><em style="width:' + Math.min(100, p) + '%"></em></i>' : '<i class="ec-barra"></i>') + '<p class="ec-r">Puedes cerrar el panel y seguir. Te aviso cuando esté.</p></article>';
     }).join('');
     if (L.hist.length) h += '<details id="eco-hist"' + (U.hist ? ' open' : '') + '><summary>Resueltas<small>' + L.hist.length + '</small>' + ic('ab') + '</summary>' + L.hist.slice(0, 25).map(pinta).join('') + '</details>';
     if (b) h += '<div class="ec-mas">' + (b.estado === 'apagado' || b.pausado ? '<button type="button" data-h="reanudar">' + (b.pausado ? 'Reanudar a Eco' : 'Encender a Eco') + '</button>' : '<button type="button" data-h="pausar">Pausar 1 hora</button>') + '<button type="button" data-h="bandeja">Abrir la Bandeja de Eco</button></div>';
@@ -242,9 +248,9 @@ window.EcoUI = (function () {
     clearInterval(tReloj); if (L.prep.length) tReloj = setInterval(function () { [].forEach.call(document.querySelectorAll('#eco-cuerpo [data-desde]'), function (e) { e.textContent = lapso({ local: Number(e.dataset.desde) }); }); }, 1000);
   }
   /* tres consultas según la pantalla */
-  var CH = { carga: ['Estado de carga', 'estado de carga de hoy'], conf: ['Conflictos de hoy', 'conflictos de hoy'], sab: ['Evaluar sábado', 'Analiza si conviene abrir ruta el sábado'], faltan: ['Paradas que faltan', 'cuántas paradas faltan hoy'], sem: ['Mejorar la semana', 'Analiza cómo mejorar la semana'], hizo: ['Qué hizo hoy', 'qué hiciste hoy'], sin: ['¿Y si salimos antes?', '¿Y si salimos a las 6:30?'], man: ['Ruta de mañana', 'quién cubre la ruta de mañana'] };
+  var CH = { carga: ['Estado de carga', 'estado de carga de hoy'], conf: ['Conflictos de hoy', 'conflictos de hoy'], sab: ['Evaluar sábado', 'Analiza si conviene abrir ruta el sábado'], faltan: ['Paradas que faltan', 'cuántas paradas faltan hoy'], sem: ['Mejorar la semana', 'Analiza cómo mejorar la semana'], hizo: ['Qué hizo hoy', 'qué hiciste hoy'], sin: ['¿Y si salimos antes?', '¿Y si salimos a las 6:30?'], man: ['Ruta de mañana', 'quién cubre la ruta de mañana'], que: ['¿Qué harías hoy?', '¿Qué me recomiendas atender primero hoy y por qué?'] };
   var POR = { plan: ['sab', 'conf', 'sem'], mapadia: ['carga', 'faltan', 'conf'], avisos: ['man', 'conf', 'faltan'], solicitudes: ['hizo', 'conf', 'sab'], asis: ['hizo', 'sem', 'sin'] };
-  function chips() { var t = typeof INI_TAB === 'undefined' ? '' : INI_TAB; return POR[t] || ['carga', 'conf', 'sab']; }
+  function chips() { var t = typeof INI_TAB === 'undefined' ? '' : INI_TAB; var L = POR[t] || ['carga', 'conf', 'sab'], b = datos(); return b && b.razona ? ['que'].concat(L) : L; }
   function pie(enfoca) {
     var c = $('eco-chips'); if (!c) return; var k = chips(), f = k.join() + U.ocupado; if (c.dataset.k !== f) { c.dataset.k = f; c.innerHTML = k.map(function (x) { return '<button type="button" data-ch="' + x + '"' + (U.ocupado ? ' disabled' : '') + '>' + esc(CH[x][0]) + '</button>'; }).join(''); }
     var i = $('eco-texto'), b = $('eco-pie').querySelector('[type=submit]'); i.readOnly = !!U.ocupado; b.disabled = !!U.ocupado; if (enfoca && U.abierto && matchMedia('(hover:hover)').matches) i.focus({ preventScroll: true });
