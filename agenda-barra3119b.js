@@ -61,8 +61,8 @@
 
   function marcar(item) {
     if (!item.evento) return;
-    leidas = { ...leerMarcas(), [item.evento]: 1 };
-    if (item.respuesta) leidas[item.respuesta] = 1;
+    leidas = { ...leerMarcas() };
+    for (const clave of [item.evento, item.respuesta, ...(item.eventos || [])]) if (clave) leidas[clave] = 1;
     try { localStorage.setItem(claveLecturas(), JSON.stringify(leidas)); } catch {}
   }
 
@@ -113,10 +113,27 @@
       fecha:String(reciente?.respondidaEn||a.f||''),destino:`#${recibe?'me':'yo'}-${a.id}`,accion:'Abrir invitación' };
   }
 
+  /* 3.148: los seguimientos de Eco (un aviso por cliente, que sigue ahí hasta resolverse) van en una sola fila.
+     Vuelve a «Sin leer» solo cuando entra un cliente o un motivo nuevo, no porque Eco repita el mismo aviso cada mañana. */
+  function agruparSeguimientos(lista) {
+    const es = x => x.seguimiento;
+    const grupo = lista.filter(es);
+    if (grupo.length < 2) return lista;
+    const eventos = grupo.map(x => 'op:eco-seg:' + x.titulo + '|' + x.texto);
+    const nuevos = eventos.filter(e => !leidas[e]).length;
+    const fila = { ...grupo[0], id: 'op:eco-seg', titulo: `${grupo.length} clientes por revisar`, origen: 'Eco · agente de Logística',
+      contexto: nuevos && nuevos < grupo.length ? `${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'} desde la última vez` : '',
+      texto: grupo.map(x => x.titulo + '\n' + x.texto).join('\n\n'), evento: 'op:eco-seg:' + eventos.join('|'), eventos, noLeido: !!nuevos,
+      fecha: grupo.map(x => x.fecha).sort().pop(), grupo: true, accion: 'Ver en la Bandeja' };
+    const resto = lista.filter(x => !es(x));
+    resto.unshift(fila);
+    return resto;
+  }
+
   function cargarOperativas() {
     try {
       if (typeof window.esSupervisor !== 'function' || !window.esSupervisor() || typeof window.bq38Items_ !== 'function' || typeof window.bq38Ir_ !== 'function') return [];
-      return window.bq38Items_().filter(x => /^(dsp|inc|ptl|cli|ins|ext|srv|ub|eco):/.test(x.k)).map(x => {   // 3.133: «eco» = alertas y propuestas de Eco
+      return agruparSeguimientos(window.bq38Items_().filter(x => /^(dsp|inc|ptl|cli|ins|ext|srv|ub|eco):/.test(x.k)).map(x => {   // 3.133: «eco» = alertas y propuestas de Eco
         const clase = x.k.split(':', 1)[0];
         const conductor = x.cat === 'cond' || x.car === 'con' || ['dsp', 'inc', 'ub'].includes(clase);
         const urgente = x.g === 'urg';
@@ -126,8 +143,9 @@
         const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : clase === 'eco' ? 'Eco · agente de Logística' : x.o || 'Bandeja de Logística';
         return { id: 'op:' + x.k, titulo: x.t, origen, contexto: x.o, texto: x.s, urgente, conductor,
           icono: chat ? 'chat' : incidencia ? 'incidencia' : 'sobre', noLeido: !leidas[evento], evento, fecha: [x.f, x.h].filter(Boolean).join('T'),
-          bandeja: x.k, categoria: x.cat, accion: chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja' };
-      });
+          bandeja: x.k, categoria: x.cat, accion: chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja',
+          seguimiento: clase === 'eco' && x.eco?.regla === 'seguimiento' };
+      }));
     } catch { return []; }
   }
 
@@ -209,6 +227,14 @@
     if (!aurora.abrirRuta?.(url)) location.assign(url);
   }
 
+  /* 3.148: tocar un aviso para leerlo ya lo deja leído; antes solo contaba al abrirlo en su pantalla. */
+  function leer(items) {
+    if (sesion() !== llave || !habilitada() || !base) return;
+    items.forEach(marcar);
+    operativas = cargarOperativas();
+    pintarBoton();
+  }
+
   function abrirDestino(item) {
     if (sesion() !== llave || !habilitada() || !base) { limpiar(); return; }
     if (item.bandeja && !(typeof window.esSupervisor === 'function' && window.esSupervisor())) return;
@@ -249,7 +275,7 @@
   }
 
   function fila(item) {
-    const b = control('', () => { seleccion = item.id; pintarPanel(item.id); }, 'buzon-fila', item.id);
+    const b = control('', () => { seleccion = item.id; if (item.noLeido) leer([item]); pintarPanel(item.id); }, 'buzon-fila', item.id);
     if (item.urgente || item.conductor) b.dataset.rojo = '';
     b.setAttribute('aria-pressed', String(seleccion === item.id));
     const titulos = nodo('span', 'buzon-titulos');
@@ -285,7 +311,7 @@
     const abrirItem = control(item.accion, () => abrirDestino(item), 'buzon-principal', 'abrir');
     abrirItem.append(icono('flecha', 'buzon-flecha'));
     pie.append(abrirItem, nodo('span', 'buzon-estado', item.noLeido ? 'Sin leer' : 'Leído'));
-    if (window.Eco3133?.esBuzon(item.bandeja)) window.Eco3133.accionesBuzon(item, pie);   // 3.133: Aprobar / Rechazar en la vista previa
+    if (!item.grupo && window.Eco3133?.esBuzon(item.bandeja)) window.Eco3133.accionesBuzon(item, pie);   // 3.133: Aprobar / Rechazar en la vista previa
     detalle.append(nodo('div', 'buzon-previa-titulo', 'Vista previa'), contenido, pie);
     return detalle;
   }
@@ -295,7 +321,7 @@
     const anterior = panel.querySelector('.buzon-lista')?.scrollTop || 0;
     const activo = foco || document.activeElement?.dataset?.focoBuzon;
     const todos = avisos();
-    const disponibles = filtro === 'sin-leer' ? todos.filter(item => item.noLeido) : todos;
+    const disponibles = filtro === 'sin-leer' ? todos.filter(item => item.noLeido || item.id === seleccion) : todos;
     const item = disponibles.find(x => x.id === seleccion) || disponibles[0];
     seleccion = item?.id || '';
 
@@ -318,11 +344,13 @@
     filtros.setAttribute('role', 'group');
     filtros.setAttribute('aria-label', 'Filtrar avisos');
     for (const [id, texto] of [['todos', 'Todos'], ['sin-leer', 'Sin leer']]) {
-      const b = control(texto, () => { filtro = id; pintarPanel(id); }, '', id);
+      const b = control(texto, () => { filtro = id; seleccion = ''; pintarPanel(id); }, '', id);
       b.setAttribute('aria-pressed', String(filtro === id));
       filtros.append(b);
     }
     herramientas.append(nodo('h3', '', 'Avisos'), filtros);
+    const pendientes = todos.filter(x => x.noLeido);
+    const todoLeido = pendientes.length ? control('Marcar todo como leído', () => { leer(pendientes); pintarPanel('todos'); }, 'buzon-todo', 'todo-leido') : null;
     const lista = nodo('div', 'buzon-lista');
     if (error) {
       const mensaje = nodo('div', 'buzon-error');
@@ -332,7 +360,7 @@
     }
     if (!disponibles.length && !error) lista.append(nodo('p', 'buzon-vacio', base ? (filtro === 'sin-leer' ? 'No hay avisos sin leer.' : 'No tienes avisos.') : 'Cargando avisos…'));
     lista.append(...disponibles.map(fila));
-    izquierda.append(herramientas, lista);
+    izquierda.append(herramientas, ...(todoLeido ? [todoLeido] : []), lista);
     cuerpo.append(izquierda, previa(item));
 
     const enlaces = nodo('div', 'buzon-agenda');

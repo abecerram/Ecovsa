@@ -951,11 +951,11 @@
   if(!window.EcovsaAurora || document.getElementById('ag119b-script'))return;
   const estilo = document.createElement('link');
   estilo.rel = 'stylesheet';
-  estilo.href = 'tema.css?v=agenda-pantallas-2';
+  estilo.href = 'tema.css?v=agenda-pantallas-3';
   document.head.prepend(estilo);
   const script = document.createElement('script');
   script.id = 'ag119b-script';
-  script.src = 'agenda-barra3119b.js?v=agenda-pantallas-2';
+  script.src = 'agenda-barra3119b.js?v=agenda-pantallas-3';
   script.defer = true;
   document.head.appendChild(script);
   if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
