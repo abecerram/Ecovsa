@@ -50,7 +50,7 @@ window.EcoUI = (function () {
 
   /* ════════ estado ════════
      fijo: lo que dicen los datos (reposo o alerta). paso: lo que dura un momento (pensando, listo). */
-  var U = { fijo: 'reposo', paso: '', mensaje: '', cuenta: 0, tareas: {}, externas: {}, resp: [], abierto: false, ocupado: 0, hist: false, armados: {}, prog: {}, base: {}, k: 0 }, tPaso, tPoll, tReloj, volver = null;
+  var U = { fijo: 'reposo', paso: '', mensaje: '', cuenta: 0, tareas: {}, externas: {}, resp: [], abierto: false, ocupado: 0, hist: false, armados: {}, prog: {}, base: {}, sabe: [], olvidadas: {}, k: 0 }, tPaso, tPoll, tReloj, volver = null;
   function estado() { return U.ocupado ? 'pensando' : U.paso || U.fijo; }
   function setEstado(e, o) {
     o = o || {}; if (ESTADOS.indexOf(e) < 0) e = 'reposo'; clearTimeout(tPaso);
@@ -103,7 +103,8 @@ window.EcoUI = (function () {
     if (L.indexOf(id) >= 0) return true; L.push(id); try { localStorage.setItem('eco_avisadas', JSON.stringify(L.slice(-40))); } catch (e) { /* sin memoria local */ } return false;
   }
   /* lo que dice el servidor manda; lo recién pedido se conserva hasta que él lo devuelva */
-  function recibir(L) {
+  function recibir(L, sabe) {
+    if (sabe) U.sabe = sabe;
     if (!Array.isArray(L)) return; var nuevas = {}, llegaron = [];
     L.forEach(function (t) { var a = U.tareas[t.id]; nuevas[t.id] = t; t.local = Date.now() - (Number(t.seg) || 0) * 1000; if (t.estado !== 'preparando' && !t.vista && !avisadas(t.id + '|' + t.fin) && (!a || a.estado !== t.estado)) llegaron.push(t); });
     Object.keys(U.tareas).forEach(function (k) { var t = U.tareas[k]; if (!nuevas[k] && (t.fuera || Date.now() - (t.pedida || 0) < 9000)) nuevas[k] = t; });
@@ -117,7 +118,7 @@ window.EcoUI = (function () {
   /* cada 6 segundos y solo mientras haya algo preparándose y la pestaña se esté viendo */
   function vigilar(ya) {
     clearTimeout(tPoll); if (!preparando().some(function (t) { return !t.fuera; }) || document.hidden) return;
-    tPoll = setTimeout(function () { pide('api_ecoTareas', [{ accion: 'estado' }], function (r) { if (r && r.ok) recibir(r.tareas); else vigilar(); }, function () { vigilar(); }); }, ya ? 300 : 6000);
+    tPoll = setTimeout(function () { pide('api_ecoTareas', [{ accion: 'estado' }], function (r) { if (r && r.ok) recibir(r.tareas, r.recetas); else vigilar(); }, function () { vigilar(); }); }, ya ? 300 : 6000);
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) vigilar(true); });
   function registrar(t) {
@@ -133,11 +134,11 @@ window.EcoUI = (function () {
   /* ════════ preguntar ════════ */
   function ahora() { return new Date(Date.now() - 18e6).toISOString().slice(11, 16); }
   function h12(t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); if (!m) return ''; var h = Number(m[1]); return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' a.\u00a0m.' : ' p.\u00a0m.'); }
-  function preguntarle(texto) {
+  function preguntarle(texto, pensar) {
     texto = String(texto || '').trim(); if (!texto || U.ocupado) return; abrir();
     U.ocupado = 1; U.espera = texto; pintarEstado(); cuerpo(); pie(); var c = $('eco-cuerpo'); if (c) c.scrollTop = 0;
     var fin = function () { U.ocupado = 0; U.espera = ''; };
-    pide('api_ecoConsulta', [{ texto: texto }], function (r) {
+    pide('api_ecoConsulta', [pensar ? { texto: texto, pensar: true } : { texto: texto }], function (r) {
       fin();
       if (!r || !r.ok) { respuesta(texto, [{ tipo: 'consulta', titulo: 'No pude responder', resumen: (r && r.error) || 'Vuelve a intentar.', acciones: [{ que: 'decir', t: 'Reintentar', texto: texto }] }]); }
       else if (r.via === 'diferida') { U.lote = ++U.k; registrar(Object.assign({ fuera: false }, r.tarea)); lee(r.tarea.mensaje); avisa(r.tarea.mensaje); }
@@ -166,7 +167,7 @@ window.EcoUI = (function () {
       '<div class="ec-hd"><b>' + esc(t.rotulo || TIPO[t.tipo] || 'Eco') + '</b><time>' + esc(t.cuando || h12(t.hora)) + '</time></div>' +
       (t.q ? '<p class="ec-q">' + esc(t.q) + '</p>' : '') + '<h3>' + esc(t.titulo) + '</h3>' + (t.resumen ? '<p>' + esc(t.resumen) + '</p>' : '') +
       ((t.metricas || []).length ? '<dl>' + t.metricas.map(function (m) { return '<div><dt>' + esc(m[0]) + '</dt><dd>' + esc(m[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-      (t.razon ? '<p class="ec-r">' + esc(t.razon) + '</p>' : '') + (t.extra || '') +
+      ((t.puntos || []).length ? '<ul>' + t.puntos.map(function (p) { return '<li>' + esc(junta(p)) + '</li>'; }).join('') + '</ul>' : '') + (t.razon ? '<p class="ec-r">' + esc(t.razon) + '</p>' : '') + (t.extra || '') +
       (A.length ? '<div class="ec-ft">' + A.map(function (a, i) { return boton(t.id, i, a); }).join('') + '</div>' : '') + '</article>';
   }
   function deEco(x) {
@@ -182,16 +183,19 @@ window.EcoUI = (function () {
     else {
       if (P && P.que === 'semana') A = [{ que: 'armado', t: 'Ver propuesta completa', p: 1, tarea: t.id }, { que: 'aplicar', t: 'Aplicar ajuste', tarea: t.id }];
       else if (P) A = [{ que: 'programar', t: P.que === 'ruta' ? 'Programar ruta' : 'Ponerlo ese día', p: r.conviene ? 1 : 0, id: t.id, off: U.prog[t.id] }, { que: 'detalle', t: U.det === t.id ? 'Ocultar propuesta' : 'Ver propuesta completa', id: t.id }];
+      if (r.receta && !conoce(r.receta.id) && !U.olvidadas[r.receta.id]) A.push({ que: 'aprender', t: 'Aprender esta pregunta', receta: r.receta.id });
       A.push({ que: 'tarea', ac: 'descartar', t: 'Descartar', id: t.id });
     }
     if ((r.puntos || []).length) x += '<ul>' + r.puntos.map(function (p) { return '<li>' + esc(junta(p)) + '</li>'; }).join('') + '</ul>';
     if ((r.pasos || []).length) x += '<details class="ec-base"' + (U.base[t.id] ? ' open' : '') + ' data-base="' + esc(t.id) + '"><summary>En qué me basé' + ic('ab') + '</summary><ul>' + r.pasos.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></details>';
+    if (r.receta && conoce(r.receta.id)) x += '<p class="ec-ok">Ya la aprendí: la próxima vez la contesto sin la IA.</p>';
     if (P && P.paradas && U.det === t.id) x += '<div class="ec-pr"><b>' + esc(P.placa + ' · ' + P.conductor) + (P.salida ? '<small>Sale ' + h12(P.salida) + '</small>' : '') + '</b><ol>' + P.paradas.map(function (p) { return '<li><span>' + esc(p.nombre) + '<small>' + esc(p.motivo) + '</small></span><time>' + esc(p.llega) + '</time></li>'; }).join('') + '</ol></div>';
     if (libre(t)) Object.assign(base, { q: t.pregunta, titulo: junta(r.conclusion) });   /* lo que se lee primero es la respuesta */
     return Object.assign(base, { resumen: libre(t) ? '' : junta(r.conclusion), razon: junta(r.razon), metricas: r.metricas || [], tono: r.tono, extra: x + (t.aplicada ? '<p class="ec-ok">Aplicado: quedó en borrador.</p>' : ''), acciones: A });
   }
   /* «11:00 a. m.» no se parte entre dos líneas */
   function junta(v) { return String(v || '').replace(/(\d) ([ap])\. ?m\./g, '$1\u00a0$2.\u00a0m.'); }
+  function conoce(id) { return U.sabe.some(function (z) { return z.id === id; }); }
   /* pregunta libre: su título es la misma pregunta */
   function libre(t) { var z = function (v) { return String(v || '').toLowerCase().slice(0, 40); }; return !!t.pregunta && z(t.titulo) === z(t.pregunta); }
   function ahoraDia() { return new Date(Date.now() - 18e6).toISOString().slice(0, 10); }
@@ -221,7 +225,7 @@ window.EcoUI = (function () {
       '<form id="eco-pie" class="ec-pie"><div id="eco-chips" class="ec-chips" role="group" aria-label="Consultas rápidas"></div><div class="ec-in"><input id="eco-texto" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="Preguntar a Eco sobre la operación…" aria-label="Preguntar a Eco sobre la operación"><button type="submit" aria-label="Preguntar">' + ic('ir') + '</button></div></form>';
     document.body.appendChild(p);
     p.addEventListener('submit', function (e) { e.preventDefault(); preguntarle($('eco-texto').value); });
-    p.addEventListener('click', alTocar); p.addEventListener('toggle', function (e) { if (e.target.id === 'eco-hist') U.hist = e.target.open; else if (e.target.dataset.base) U.base[e.target.dataset.base] = e.target.open; }, true);
+    p.addEventListener('click', alTocar); p.addEventListener('toggle', function (e) { if (e.target.id === 'eco-hist') U.hist = e.target.open; else if (e.target.id === 'eco-sabe') U.verSabe = e.target.open; else if (e.target.dataset.base) U.base[e.target.dataset.base] = e.target.open; }, true);
     return p;
   }
   function cabecera() {
@@ -241,6 +245,7 @@ window.EcoUI = (function () {
       var p = Number(t.progreso); return '<article class="ec-t ec-prep" data-tono="info" data-k="t:' + esc(t.id) + '" tabindex="-1"><div class="ec-hd"><b>' + (libre(t) ? 'Pensando' : 'Análisis') + '</b><time data-desde="' + t.local + '">' + lapso(t) + '</time></div><h3>' + esc(t.titulo) + '</h3>' + (p > 0 ? '<i class="ec-barra fija" role="progressbar" aria-valuenow="' + Math.min(100, p) + '" aria-valuemin="0" aria-valuemax="100"><em style="width:' + Math.min(100, p) + '%"></em></i>' : '<i class="ec-barra"></i>') + '<p class="ec-r">Puedes cerrar el panel y seguir. Te aviso cuando esté.</p></article>';
     }).join('');
     if (L.hist.length) h += '<details id="eco-hist"' + (U.hist ? ' open' : '') + '><summary>Resueltas<small>' + L.hist.length + '</small>' + ic('ab') + '</summary>' + L.hist.slice(0, 25).map(pinta).join('') + '</details>';
+    if (U.sabe.length) h += '<details id="eco-sabe"' + (U.verSabe ? ' open' : '') + '><summary>Lo que contesto sin la IA<small>' + U.sabe.length + '</small>' + ic('ab') + '</summary><ul class="ec-sabe">' + U.sabe.map(function (z) { return '<li><span>' + esc(z.tema) + '<small>' + (z.sola ? 'La he contestado ' + n(z.sola, 'vez', 'veces') : 'Aprendida, sin usar todavía') + '</small></span><button type="button" data-olvida="' + esc(z.id) + '" aria-label="Olvidar: ' + esc(z.tema) + '">Olvidar</button></li>'; }).join('') + '</ul></details>';
     if (b) h += '<div class="ec-mas">' + (b.estado === 'apagado' || b.pausado ? '<button type="button" data-h="reanudar">' + (b.pausado ? 'Reanudar a Eco' : 'Encender a Eco') + '</button>' : '<button type="button" data-h="pausar">Pausar 1 hora</button>') + '<button type="button" data-h="bandeja">Abrir la Bandeja de Eco</button></div>';
     var f = document.activeElement, fk = f && c.contains(f) ? [f.dataset.id, f.dataset.i] : null;
     c.innerHTML = h; c.scrollTop = y;
@@ -275,6 +280,7 @@ window.EcoUI = (function () {
   /* ════════ lo que hacen los botones ════════ */
   function alTocar(ev) {
     var b = ev.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.olvida) return receta('olvidar', b.dataset.olvida, b);
     if (b.dataset.ch) return preguntarle(CH[b.dataset.ch][1]);
     if (b.dataset.h) return ({ cerrar: cerrar, sonido: sonido, reglas: function () { quitaSiTapa(true); mostrarTab('asis'); }, bandeja: function () { cerrar(); Eco3133.bandeja(); }, pausar: function () { Eco3133.interruptor('pausa', new Date(Date.now() - 18e6 + 36e5).toISOString().slice(0, 16)); }, reanudar: function () { Eco3133.interruptor('encendido'); } })[b.dataset.h]();
     var t = VISTAS[b.dataset.id], a = t && t.acciones[Number(b.dataset.i)]; if (a) accion(a, t, b);
@@ -289,15 +295,25 @@ window.EcoUI = (function () {
     else if (a.que === 'deshacer') Eco3133.deshacer(a.eco);
     else if (a.que === 'ysiNuevo') { cerrar(); enSemana('', function () { f48Ysi_('nuevo'); }); }
     else if (a.que === 'detalle') { U.det = U.det === a.id ? '' : a.id; cuerpo(); }
+    else if (a.que === 'pensar') preguntarle(a.texto, true);
+    else if (a.que === 'aprender' || a.que === 'olvidar') receta(a.que, a.receta, b, t);
     else if (a.que === 'tarea') tarea(a, b);
     else if (a.que === 'programar') programar(a.id);
     else if (a.que === 'armado') { var r = armado(a, t); if (r) { cerrar(); U.enTablero = r; enSemana(r.lunes, function () { if (r.escenario) f48YsiResultado_(r.escenario, r); else f48Propuesta_(r, null); }); } }
     else if (a.que === 'aplicar') aplicar(a, t);
   }
+  /* lo aprendido: qué preguntas contesta Eco sin la IA */
+  function receta(ac, id, b, t) {
+    b.disabled = true; pide('api_ecoTareas', [{ accion: ac, id: id }], function (r) {
+      if (!r || !r.ok) { b.disabled = false; avisa((r && r.error) || 'No se pudo'); return; }
+      if (ac === 'olvidar') { U.olvidadas[id] = 1; if (t) t.acciones = t.acciones.filter(function (a) { return a.que !== 'olvidar'; }); }
+      recibir(r.tareas, r.recetas); cuerpo(); avisa(ac === 'aprender' ? 'Aprendida. La próxima vez la contesto sin la IA.' : 'Olvidada. La próxima vez la vuelvo a pensar.');
+    }, function (e) { b.disabled = false; avisa(e); });
+  }
   function tarea(a, b) {
     b.disabled = true; pide('api_ecoTareas', [{ accion: a.ac, id: a.id }], function (r) {
       if (!r || !r.ok) { b.disabled = false; avisa((r && r.error) || 'No se pudo'); return; }
-      delete U.tareas[a.id]; recibir(r.tareas); if (a.ac === 'reintentar') setEstado('pensando', { mensaje: 'Preparando el análisis otra vez' }); refrescarBuzon();
+      delete U.tareas[a.id]; recibir(r.tareas, r.recetas); if (a.ac === 'reintentar') setEstado('pensando', { mensaje: 'Preparando el análisis otra vez' }); refrescarBuzon();
     }, function (e) { b.disabled = false; avisa(e); });
   }
   function armado(a, t) { return a.tarea ? ((U.tareas[a.tarea] || {}).resultado || {}).armado : t.armado; }
@@ -346,7 +362,7 @@ window.EcoUI = (function () {
   /* lo llama eco3133.js cada vez que lee la Bandeja de Eco */
   function alDia(b, llegaron) {
     var ale = b.cuenta.ale; U.cuenta = ale + b.cuenta.pide;
-    if (b.tareas) recibir(b.tareas);
+    if (b.tareas) recibir(b.tareas, b.recetas);
     if (ale !== 0 && U.fijo !== 'alerta') { U.fijo = 'alerta'; if (llegaron) sonar('alerta'); } else if (ale && llegaron) sonar('alerta'); else if (!ale) U.fijo = 'reposo';
     pintarEstado(); cuerpo();
   }
