@@ -955,9 +955,17 @@
   document.head.prepend(estilo);
   const script = document.createElement('script');
   script.id = 'ag119b-script';
-  script.src = 'agenda-barra3119b.js?v=agenda-pantallas-3';
-  script.defer = true;
-  document.head.appendChild(script);
+  script.src = 'agenda-barra3119b.js?v=3149';
+  script.async = false;
+  /* 3.149: los mensajes van antes que la barra, que los usa. */
+  const estiloBuzon = document.createElement('link');
+  estiloBuzon.rel = 'stylesheet';
+  estiloBuzon.href = 'buzon-mensajes.css?v=3149';
+  document.head.append(estiloBuzon);
+  const mensajes = document.createElement('script');
+  mensajes.src = 'buzon-mensajes.js?v=3149';
+  mensajes.async = false;
+  document.head.append(mensajes, script);
   if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
     const pantallas = document.createElement('script');
     pantallas.src = 'agenda-pantallas.js?v=3';

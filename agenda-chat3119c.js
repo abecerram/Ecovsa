@@ -153,6 +153,8 @@
     MK.cerrarHoja();await actuar(action,x);
   }
   function nuevo(pre={}){
+    /* 3.149: «Convertir en actividad» del Buzón deja aquí la persona y el texto, una sola vez. */
+    try{const m=JSON.parse(sessionStorage.getItem('eco_ag_nueva')||'null');sessionStorage.removeItem('eco_ag_nueva');if(m&&Date.now()-m.h<60000)pre=Object.assign({para:m.para,t:m.t},pre);}catch(e){}
     const ps=personas();
     const responsables=Object.keys(ps).filter(id=>ps[id].activa&&id!==A.YO()).map(id=>'<option value="'+h(id)+'">'+h(ps[id].n)+'</option>').join('');
     const reuniones=A.B().caracteristicas?.reuniones===true;
@@ -174,6 +176,7 @@
     MK.hoja(html,{ancho:690});
     const form=$('#agc-new-form');
     estado.intento=null;
+    if(pre.t)$('#agc-new-title',form).value=pre.t;
     if(pre.para){const modo=pre.para===A.YO()?'self':'persona';$('[name=ag2-modo][value='+modo+']',form).checked=true;$('#agc-new-person',form).value=pre.para;}
     sincronizarCampos(form);
     form.addEventListener('change',()=>sincronizarCampos(form));
