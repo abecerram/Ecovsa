@@ -125,7 +125,7 @@
     if (grupo.length < 2) return lista;
     const eventos = grupo.map(x => 'op:eco-seg:' + x.titulo + '|' + x.texto);
     const nuevos = eventos.filter(e => !leidas[e]).length;
-    const fila = { ...grupo[0], id: 'op:eco-seg', titulo: `${grupo.length} clientes por revisar`, origen: 'Eco · agente de Logística',
+    const fila = { ...grupo[0], id: 'op:eco-seg', titulo: `${grupo.length} clientes por revisar`, origen: 'Eco',
       contexto: nuevos && nuevos < grupo.length ? `${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'} desde la última vez` : '',
       texto: grupo.map(x => x.titulo + '\n' + x.texto).join('\n\n'), evento: 'op:eco-seg:' + eventos.join('|'), eventos, noLeido: !!nuevos,
       fecha: grupo.map(x => x.fecha).sort().pop(), grupo: true, accion: 'Ver en la Bandeja', miembros: grupo.map(x => ({ t: x.titulo, s: x.texto, k: x.bandeja })) };
@@ -144,7 +144,7 @@
         const chat = clase === 'dsp';
         const incidencia = clase === 'inc';
         const evento = 'op:' + x.k + ':' + [x.f, x.h, x.b].filter(Boolean).join('|');
-        const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : clase === 'eco' ? 'Eco · agente de Logística' : x.o || 'Bandeja de Logística';
+        const origen = chat ? 'Mensaje del conductor' : incidencia ? 'Incidencia del conductor' : clase === 'eco' ? 'Eco' : x.o || 'Bandeja de Logística';
         return { id: 'op:' + x.k, titulo: x.t, origen, contexto: x.o, texto: x.s, urgente, conductor,
           icono: chat ? 'chat' : incidencia ? 'incidencia' : 'sobre', noLeido: !leidas[evento], evento, fecha: [x.f, x.h].filter(Boolean).join('T'),
           bandeja: x.k, categoria: x.cat, accion: /^eco:T/.test(x.k) ? 'Ver análisis' : chat ? 'Abrir chat' : incidencia ? 'Abrir reporte' : 'Abrir en Bandeja',
@@ -271,9 +271,12 @@
   function notificar(item) {
     if (!boton || panel?.open) return;
     boton.classList.add('ag119b-pulso');
+    const deEco = /^eco:/.test(item.bandeja || '');
+    if (deEco && window.EcoUI?.abierto) return;   // 3.150: ya lo está viendo en su panel
     ocultarAviso();
     aviso = nodo('div', 'ag119b-aviso');
     if (item.urgente || item.conductor) aviso.dataset.rojo = '';
+    if (deEco) aviso.dataset.eco = '';
     aviso.setAttribute('role', 'status');
     const texto = (item.urgente ? 'Urgente · ' : '') + item.origen + ': ' + item.titulo;
     aviso.append(control(texto, item.alAbrir || (() => abrirDestino(item))), control('Cerrar', ocultarAviso, 'ag119b-cerrar'));

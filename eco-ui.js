@@ -250,7 +250,7 @@ window.EcoUI = (function () {
     var i = $('eco-texto'), b = $('eco-pie').querySelector('[type=submit]'); i.readOnly = !!U.ocupado; b.disabled = !!U.ocupado; if (enfoca && U.abierto && matchMedia('(hover:hover)').matches) i.focus({ preventScroll: true });
   }
   function abrir(o) {
-    o = o || {}; var p = crear(), ya = U.abierto; if (!ya) { volver = document.activeElement; U.abierto = true; p.hidden = false; void p.offsetWidth; p.classList.add('ver'); document.body.classList.add('eco-abierto'); }
+    o = o || {}; var p = crear(), ya = U.abierto; if (!ya) { volver = document.activeElement; U.abierto = true; p.hidden = false; void p.offsetWidth; p.classList.add('ver'); document.body.classList.add('eco-abierto'); [].forEach.call(document.querySelectorAll('.ag119b-aviso[data-eco]'), function (e) { e.remove(); }); }
     if (o.historial) U.hist = true; if (!U.lote && !ya) U.lote = 0;
     cabecera(); cuerpo(); pie(); pintarEstado(); if (!ya && window.Eco3133 && !datos()) Eco3133.cargar();
     var d = o.ver && $('eco-cuerpo').querySelector('[data-k="' + CSS.escape(o.ver) + '"]') || (o.historial && $('eco-hist'));
@@ -285,7 +285,7 @@ window.EcoUI = (function () {
     else if (a.que === 'detalle') { U.det = U.det === a.id ? '' : a.id; cuerpo(); }
     else if (a.que === 'tarea') tarea(a, b);
     else if (a.que === 'programar') programar(a.id);
-    else if (a.que === 'armado') { var r = armado(a, t); if (r) { cerrar(); enSemana(r.lunes, function () { if (r.escenario) f48YsiResultado_(r.escenario, r); else f48Propuesta_(r, null); }); } }
+    else if (a.que === 'armado') { var r = armado(a, t); if (r) { cerrar(); U.enTablero = r; enSemana(r.lunes, function () { if (r.escenario) f48YsiResultado_(r.escenario, r); else f48Propuesta_(r, null); }); } }
     else if (a.que === 'aplicar') aplicar(a, t);
   }
   function tarea(a, b) {
@@ -312,7 +312,9 @@ window.EcoUI = (function () {
         if (!z || !z.ok) return fin((z && z.error) || 'No se pudo aplicar.'); var k = (z.rutas || []).length, er = z.errores || [];
         t.acciones = [{ que: 'dia', t: 'Ver en tablero', fecha: R[0] && R[0].fecha }]; t.extra = '<p class="ec-ok">Aplicado: ' + n(k, 'ruta quedó', 'rutas quedaron') + ' en borrador.</p>';
         if (a.tarea) { U.tareas[a.tarea].aplicada = true; pide('api_ecoTareas', [{ accion: 'aplicada', id: a.tarea }], function () { }, function () { }); }
-        fin(n(k, 'ruta quedó', 'rutas quedaron') + ' en borrador' + (er.length ? '. ' + er.length + ' con problema: ' + er[0] : '. Revisa y publica.'), true); tras();
+        fin(n(k, 'ruta quedó', 'rutas quedaron') + ' en borrador' + (er.length ? '. ' + er.length + ' con problema: ' + er[0] : '. Revisa y publica.'), true);
+        /* si esa misma prueba estaba abierta en el tablero, se cierra: ya quedó guardada */
+        try { if (U.enTablero === r && window.Planificar2) Planificar2.prSale(); } catch (e) { /* sigue */ } U.enTablero = null; tras();
       }, function (e) { fin(e); }, true);
     } });
   }
