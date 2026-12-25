@@ -1938,7 +1938,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 </style>
 <link rel="stylesheet" href="recibos-ficha.css?v=3115">
 <link rel="stylesheet" href="aurora-interna.css?v=5">
-<script src="aurora-interna.js?v=5" data-modulo="campo"></script>
+<script src="aurora-interna.js?v=6" data-modulo="campo"></script>
 
 <link id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
 <style>
@@ -5140,6 +5140,7 @@ function pintarMenuSup_(){
           '<div><b>' + esc(USUARIO.nombre || "") + '</b><span>Logística y administración</span></div></div>' +
           '<button class="pleg" onclick="plegarMenuSup_()" title="' + (pleg ? "Abrir menú" : "Plegar menú") + '"><span>' + (pleg ? "»" : "«") + '</span>' + (pleg ? "" : "Plegar menú") + '</button>';
   var opciones = esConsultaLogistica_() ? MENU_SUP.filter(function(it){ return it[0] === "Operación" || SECCIONES_CONSULTA_LOGISTICA.has(it[0]); }) : MENU_SUP;
+  if(window.LogisticaDiseno) opciones = LogisticaDiseno.ordenar(opciones);   /* 3.143 · grupos e íconos del menú */
   opciones.forEach(function(it){
     if(it.length === 1){ h += '<div class="g">' + esc(it[0]) + '</div>'; return; }
     var n = it[3] ? (m[it[3]] || 0) : 0, em = "";
@@ -20229,7 +20230,7 @@ function p42Pintar_(){
   var dias = S.dias.filter(function(d){ return d.dow <= 5 || d.rutas.length || (d.tipo !== "descanso" && !d.feriado); });
   var tot = dias.reduce(function(s, d){ return s + d.rutas.reduce(function(a, r){ return a + r.paradas.length; }, 0); }, 0);
   var ncam = {}; dias.forEach(function(d){ d.rutas.forEach(function(r){ ncam[r.vehiculo] = 1; }); });
-  var sub = "Semana del " + Number(S.lunes.slice(8)) + " al " + Number(S.sabado.slice(8)) + " · " + tot + " parada" + (tot === 1 ? "" : "s") + " · " + Object.keys(ncam).length + " camión" + (Object.keys(ncam).length === 1 ? "" : "es");
+  var sub = "Semana del " + Number(S.lunes.slice(8)) + " al " + Number(S.sabado.slice(8)) + " · " + tot + " parada" + (tot === 1 ? "" : "s") + " · " + Object.keys(ncam).length + (Object.keys(ncam).length === 1 ? " camión" : " camiones");
   P42.sub = sub; $("pl-sub").textContent = sub; var st = $("p42-semtx"); if(st) st.textContent = p42Dia_(S.lunes) + " – " + p42Dia_(S.sabado);
   var fi = $("pl-fecha"); if(fi) fi.value = S.lunes;
   var h = p42Asis_(S) + p42Faltan_(S);
@@ -28583,7 +28584,7 @@ window.addEventListener('resize',p399Alto_);
 </script>
 
 <!-- 3.120 · Calendario panorámico, solo lectura; opción A aprobada por Álvaro. -->
-<script id="js-3120" src="calendario3120.js?v=3120"></script>
+<script id="js-3120" src="calendario3120.js?v=3143"></script>
 
 <!-- 3.119a · Actividades recibidas en Mi día de Logística -->
 <script id="js-3119a-agenda" src="agenda-logistica3119a.js?v=3119a"></script>
@@ -28594,6 +28595,14 @@ window.addEventListener('resize',p399Alto_);
 <!-- 3.133 · Eco, el agente de Logística (fase 1): reemplaza al asistente de rutas; maqueta v2 aprobada por Álvaro el 16 dic. -->
 <link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3142">
 <script id="js-3133" src="eco3133.js?v=3142"></script>
+
+<!-- 3.143 · Diseño único de Logística: menú por grupos, mismo encabezado y mismos botones. Maqueta aprobada por Álvaro el 24 dic. -->
+<link id="estilo-3143" rel="stylesheet" href="logistica-diseno.css?v=3143">
+<script id="js-3143" src="logistica-diseno.js?v=3143"></script>
+
+<!-- 3.144 · Avisos a clientes, pantalla propia: toda la semana en una bandeja. Maqueta aprobada por Álvaro el 24 dic. -->
+<link id="estilo-3144" rel="stylesheet" href="avisos-clientes.css?v=3144">
+<script id="js-3144" src="avisos-clientes.js?v=3144"></script>
 </body>
 
 </html>

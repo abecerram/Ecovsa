@@ -94,7 +94,7 @@
     if (!allowed()) return;
     markActive();
     var r = root(), scroll = document.querySelector('body > #cuerpo > main'), top = scroll ? scroll.scrollTop : 0;
-    var h = '<div class="cl3120-heading"><div><span>Logística</span><h1>Mi calendario</h1></div><div class="cl3120-updated" role="status">' + (state.loading ? 'Actualizando…' : state.updated ? 'Consultado a las ' + escape(clock(state.updated)) : '') + '</div></div>';
+    var h = '<div class="cl3120-heading"><div><span>Logística</span><h1>Calendario de Logística</h1></div><div class="cl3120-updated" role="status">' + (state.loading ? 'Actualizando…' : state.updated ? 'Consultado a las ' + escape(clock(state.updated)) : '') + '</div></div>';
     h += '<div class="cl3120-toolbar"><div class="cl3120-period">' + button('move', icon('atras'), 'data-step="-1" aria-label="Período anterior"') + button('move', icon('flecha'), 'data-step="1" aria-label="Período siguiente"') + '<h2>' + escape(periodTitle()) + '</h2>' + button('today', 'Hoy') + '</div><div class="cl3120-viewgroup" aria-label="Vista del calendario">';
     [['dia', 'Día'], ['sem', 'Semana'], ['mes', 'Mes']].forEach(function (v) { h += button('view', v[1], 'data-view="' + v[0] + '" aria-pressed="' + (CAL38.vista === v[0]) + '"'); });
     h += '</div>' + button('refresh', icon('renovar') + '<span>Actualizar</span>', 'aria-label="Actualizar calendario"') + '</div>';

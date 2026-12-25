@@ -129,7 +129,9 @@
   const vista = 'piel';
   const pruebaBarra = 'propuesta';
   const clavePiel = 'eco_aurora_piel';
-  const claveRiel = 'eco_piel_riel_fijo';
+  /* 3.143 · Logística abre con los nombres a la vista; quien suelte la barra ahí la conserva suelta. */
+  const rielAbierto = window.EcovsaAurora?.pagina === 'campo';
+  const claveRiel = rielAbierto ? 'eco_piel_riel_fijo_logistica' : 'eco_piel_riel_fijo';
   const memoria = {
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
     set(key, value) { try { localStorage.setItem(key, value); } catch {} }
@@ -588,7 +590,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     if (esDocumento) return;
     if (llegaIris && (recursos.pagina !== 'campo' || !window.EcovsaApp)) recibirIris();
-    document.body.dataset.pgFijo = String(memoria.get(claveRiel) === '1');
+    document.body.dataset.pgFijo = String((memoria.get(claveRiel) ?? (rielAbierto ? '1' : '0')) === '1');
     decorar();
     let pendiente = false;
     new MutationObserver(() => {
@@ -958,7 +960,7 @@
   document.head.appendChild(script);
   if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
     const pantallas = document.createElement('script');
-    pantallas.src = 'agenda-pantallas.js?v=2';
+    pantallas.src = 'agenda-pantallas.js?v=3';
     document.head.appendChild(pantallas);
   }
 })();
