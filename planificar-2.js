@@ -145,7 +145,10 @@ window.Planificar2 = (function () {
       else if (!o.pedida && (r.sinCambio || !d.fecha || d.fecha !== o.f || !d.rutaId || d.rutaId === o.rutaId || r.agregada === false)) falla(o, 'El servidor no confirmó el cambio de ' + o.nombre + '. Se muestra como está guardado.');
       else {
         o.e = 'ok'; o.t = Date.now(); o.dest = d.rutaId || o.dest; p43QuitarOrigenTraslado_(o.rutaId, o.id); if (o.alMover) o.alMover();
-        if (!cola.length) p43Aviso_(o.lote > 1 ? n(o.lote, 'cliente asignado', 'clientes asignados') + ' al ' + p42Dia_(o.f) : o.nombre + ' pasó al ' + p42Dia_(o.f) + (d.nueva ? ' · ruta nueva en borrador' : ''));
+        var atras = vuelve1(o);
+        if (o.vuelta) { p43Aviso_('Deshecho: ' + o.nombre + ' volvió al ' + p42Dia_(o.f) + (o.como && o.como.pub ? ' · la ruta quedó en borrador' : '')); repintar(); reponer(o.dest, o.f, o.vord, 0, function (ok) { if (!ok) avisoToast(o.nombre + ' volvió, pero quedó al final de su ruta.'); refrescar(); }, o.como); return; }
+        else if (atras && !cola.length) ofrece(o.nombre + ' pasó al ' + p42Dia_(o.f) + (d.nueva ? ' · ruta nueva en borrador' : ''), atras);
+        else if (!cola.length) p43Aviso_(o.lote > 1 ? n(o.lote, 'cliente asignado', 'clientes asignados') + ' al ' + p42Dia_(o.f) : o.nombre + ' pasó al ' + p42Dia_(o.f) + (d.nueva ? ' · ruta nueva en borrador' : ''));
         if (P42.vista === 'dia' && ED && ED.rutaId === o.rutaId) { PL_KMG = null; plPintar_(); } else repintar();
         setTimeout(repintar, 1700);
       }
@@ -154,7 +157,7 @@ window.Planificar2 = (function () {
     var mal = function (e) { P43.moviendoDia = null; falla(o, e + ': ' + o.nombre + ' volvió a donde estaba.'); if (cola.length) siguiente(); else refrescar(); };
     if (o.pedida) pide('api_planPonerPedida', [PIN, o.pedida, o.f, o.dest || ''], fin, mal); else pide('api_moverParada', [PIN, o.rutaId || '', o.id, o.f, o.dest || ''], fin, mal);
   }
-  function enviar(o) { o.e = 'g'; o.t = Date.now(); o.id = Number(o.id); N.ops.push(o); cola.push(o); }
+  function enviar(o) { o.e = 'g'; o.t = Date.now(); o.id = Number(o.id); memoria(o); N.ops.push(o); cola.push(o); }
   /* el Mes y el Día siguen llamando a esta función de siempre */
   p43EnviarTraslado_ = function (rutaId, id, f, dest, nombre, alMover) { enviar({ rutaId: rutaId, id: id, f: f, dest: dest || '', nombre: nombre, alMover: alMover, ruta: rutaDe(rutaId) }); repintar(); siguiente(); };
   function rutaDe(rutaId) { var r = null, D = P42.vista === 'mes' ? P43.mes : P42.d; ((D && D.dias) || []).forEach(function (d) { d.rutas.forEach(function (x) { if (x.rutaId === rutaId) r = x; }); }); return r; }
@@ -164,10 +167,7 @@ window.Planificar2 = (function () {
     if (N.pr) { N.sel = {}; N.cajon = escr() === 'cel' ? '' : N.cajon; P42.dSel = f; cambia(function (T) { var k = 0; L.forEach(function (x) { if (pone(T, x.id, f, dest === 'nueva!' && k ? N.pr.ur : dest, null, x.rutaId)) k++; }); vacias(T); return k ? undefined : false; }); return; }
     var pend = L.some(function (x) { return x.rutaId && p399Pendiente_(null, x.rutaId); });
     if (pend) { avisoToast('Guarda o descarta primero los cambios del Día antes de modificar esta ruta.'); return; }
-    var r = d.rutas.filter(function (x) { return x.rutaId === dest; })[0] || d.rutas.filter(function (x) { return x.estadoPlan === 'borrador'; })[0] || (lugares(S, L[0].id, L[0].rutaId || '').filter(function (x) { return x.d.fecha === f; })[0] || {}).r || null;
-    var hoy = f48Hoy_(), vencido = function (id) { var c = p398Cliente_(id, S), v = c && p398VencePara_(c, f, L[0].rutaId); return !!v && v < hoy; };
-    /* a quien ya venció no se le puede poner fecha a tiempo: preguntar no ayuda */
-    var av = p398Avisos_(L.map(function (x) { return x.id; }), f, L[0].rutaId, S).filter(function (a) { return a.tipo !== 'info' && !(a.tipo === 'tarde' && vencido(a.clienteId)); }), pub = r && r.estadoPlan === 'publicada';
+    var r = recibe(S, d, dest, L[0].id, L[0].rutaId);
     var hacer = function () {
       L.forEach(function (x) {
         var t = !x.rutaId && S.toca.filter(function (y) { return Number(y.id) === Number(x.id) && y.g === 'pedida'; })[0];
@@ -175,10 +175,7 @@ window.Planificar2 = (function () {
       });
       N.sel = {}; N.cajon = escr() === 'cel' ? '' : N.cajon; P42.dSel = f; repintar(); siguiente();
     };
-    if (!av.length && !pub) return hacer();
-    var nom = L.length === 1 ? '<b>' + esc((S.clientes[L[0].id] || {}).nombre) + '</b>' : '<b>' + L.length + ' clientes</b>';
-    preguntar({ titulo: pub ? 'La ruta ya está publicada' : 'Revisar la fecha', icono: '!', boton: pub ? 'Sí, agregar' : 'Poner de todos modos',
-      texto: (pub ? 'La ruta del <b>' + p42Dia_(f) + '</b> ya la tiene <b>' + esc(r.conductor) + '</b>. Se le agrega ' + nom + ' al final y le llega en su teléfono.' : '') + (av.length ? (pub ? '<br><br>' : '') + av.slice(0, 5).map(function (a) { return '<b>' + esc(a.nombre) + '</b>: ' + esc(a.texto); }).join('.<br>') + '.' : ''), alAceptar: hacer });
+    unaPregunta(S, L.map(function (x) { return x.id; }), L[0].rutaId, f, publicadas(L.map(function (x) { return x.rutaId && rutaDe(x.rutaId); }).concat(r)), L.length === 1 ? (S.clientes[L[0].id] || {}).nombre : L.length + ' clientes', 0, hacer);
   }
   p42Mover_ = function (rutaId, id, f, dest) { mover([{ rutaId: rutaId, id: Number(id) }], f, dest); };
 
@@ -254,7 +251,7 @@ window.Planificar2 = (function () {
     var c = S.clientes[t.id], fr = p398Cliente_(t.id, S), sel = !!N.sel[t.id], libreS = t.g !== 'prog', sug = t.sug && libreS;
     var alerta = fr && (fr.programaciones || []).filter(function (p) { return p.alerta === 'tarde'; })[0];
     var det = t.en.length ? 'Va el ' + t.en.map(p42Dia_).join(' y el ') + (alerta ? ' · <em class="warn">' + n(Math.abs(alerta.desfaseDias), 'día', 'días') + ' tarde</em>' : '') : t.g === 'extra' || t.g === 'pedida' ? (t.folio ? esc(t.folio) + ' · ' : '') + esc(t.cuando || t.porque || 'La pidió el cliente') : estado(fr);
-    return '<div class="pn-cl' + (sel ? ' sel' : '') + ((N.malos || {})[t.id] ? ' prob' : '') + '" data-id="' + t.id + '" draggable="true" ondragstart="Planificar2.tomar(event,\'\',' + t.id + ')" ondragend="Planificar2.soltado()" onmouseenter="Planificar2.cerca(' + t.id + ')" onmouseleave="Planificar2.cerca(0)">' +
+    return '<div class="pn-cl' + (sel ? ' sel' : '') + ((N.malos || {})[t.id] ? ' prob' : '') + '" data-id="' + t.id + '"' + mv('', t.id, '') + ' onmouseenter="Planificar2.cerca(' + t.id + ')" onmouseleave="Planificar2.cerca(0)">' +
       '<label class="pn-ck"><input type="checkbox"' + (sel ? ' checked' : '') + ' onchange="Planificar2.marcar(' + t.id + ',this.checked)" aria-label="Elegir ' + att(c.nombre) + '"><i>' + I.ok + '</i></label>' +
       '<button type="button" class="tx" onclick="p42Elegir_(\'\',' + t.id + ')"><b>' + marca(c.nombre) + '</b><small>' + marca(titulo(c.zona) || 'Sin zona') + (c.kg ? ' · ' + Math.round(c.kg) + ' kg' : '') + (c.lat ? '' : ' · <em class="bad">Sin ubicación</em>') + '</small><small>' + det + '</small></button>' +
       (sug ? bot('pn-sg', "event.stopPropagation();Planificar2.poner(" + t.id + ",'" + t.sug + "','','')", I.chispa + 'Eco · ' + p42Dia_(t.sug), ' title="El día que sugiere Eco" aria-label="Poner a ' + att(c.nombre) + ' el ' + p42Dia_(t.sug) + ', el día que sugiere Eco"') : '') +
@@ -343,9 +340,8 @@ window.Planificar2 = (function () {
     var et = d.hoy ? '' : d.pasado ? 'Ya pasó' : d.feriado ? 'Feriado' : d.tipo === 'normal' ? '' : P42_TIPO[d.tipo] || d.tipo;
     var h = '<button type="button" class="pn-dh" onclick="p42AbrirDia_(\'' + d.fecha + '\')" title="Abrir el día"' + (d.hoy ? ' aria-current="date"' : '') + '><b>' + p42Dia_(d.fecha) + '</b>' + (et ? '<span>' + (d.tipo === 'viaje' && ab ? I.planta : '') + et + '</span>' : '') + (d.hoy ? '<span class="hoy">Hoy</span>' : '') + '<small>' + (ps ? n(ps, 'parada', 'paradas') : '') + '</small></button>';
     if (pk && ab && d.tipo !== 'descanso') h += medida('Planta', miles(kg) + ' de ' + miles(pk) + ' kg', kg / pk * 100, kg > pk, 'pl');
-    var sue = ab ? ' ondragover="Planificar2.sobre(event,this)" ondragleave="this.classList.remove(\'sob\')"' : '';
-    h += d.rutas.map(function (r) { return ruta(S, d, r, P.filter(function (x) { return x.rutaId === r.rutaId; }), sue); }).join('');
-    if (!d.rutas.length) h += '<div class="pn-vd"' + (sue ? sue + ' ondrop="Planificar2.soltar(event,\'' + d.fecha + '\',\'\')"' : '') + '>' + (d.feriado ? esc(d.feriado) : d.pasado ? 'Sin ruta' : d.tipo === 'colchon' ? 'Espacio para extras' : d.tipo === 'descanso' ? 'No se sale' : 'Sin ruta todavía') + (ab && d.tipo !== 'descanso' ? '<small>Suelta aquí un cliente para crearla</small>' : '') + '</div>';
+    h += d.rutas.map(function (r) { return ruta(S, d, r, P.filter(function (x) { return x.rutaId === r.rutaId; })); }).join('');
+    if (!d.rutas.length) h += '<div class="pn-vd">' + (d.feriado ? esc(d.feriado) : d.pasado ? 'Sin ruta' : d.tipo === 'colchon' ? 'Espacio para extras' : d.tipo === 'descanso' ? 'No se sale' : 'Sin ruta todavía') + (ab && d.tipo !== 'descanso' ? '<small>Suelta aquí un cliente para crearla</small>' : '') + '</div>';
     return h;
   }
   /* encuadre fino: Leaflet solo salta de zoom entero en entero y deja los puntos chicos */
@@ -358,17 +354,17 @@ window.Planificar2 = (function () {
     if (d.pasado) { var k = r.paradas.filter(function (p) { return p.hecha; }).length; return '<span class="pn-et ' + (k >= r.paradas.length ? 'pu' : 'bo') + '">' + k + ' de ' + r.paradas.length + ' hechas</span>'; }
     return r.estadoPlan === 'borrador' ? '<span class="pn-et bo">Borrador · ' + esc(pila(r.conductor)) + '</span>' : '<span class="pn-et pu">' + I.ok + 'Publicada · ' + esc(pila(r.conductor)) + '</span>';
   }
-  function ruta(S, d, r, P, sue) {
+  function ruta(S, d, r, P) {
     var K = p42Calc_(r, S), v = S.vehiculos.filter(function (x) { return x.placa === r.vehiculo; })[0] || {}, vt = v.tope || 14, cap = f48Cap_(r.vehiculo), tope = plMin_(S.config.tope) || 960, ab = abierta(d), rid = att(r.rutaId), planta = r.tipo === 'planta', bl = P.filter(function (x) { return x.t === 'camion'; })[0], pub = r.estadoPlan === 'publicada';
-    var h = '<article class="pn-ru ' + (N.pr && r._n ? 'prev ' : '') + (d.pasado ? 'pas' : pub ? 'pub' : 'bor') + (P.length ? ' prob' : '') + (r._pub === 'ok' ? ' recien' : '') + '" data-r="' + rid + '" aria-label="Ruta de ' + att(r.conductor) + ', ' + att(r.vehiculo) + '"' + (sue ? sue + ' ondrop="Planificar2.soltar(event,\'' + d.fecha + '\',\'' + rid + '\')"' : '') + '>' +
+    var h = '<article class="pn-ru ' + (N.pr && r._n ? 'prev ' : '') + (d.pasado ? 'pas' : pub ? 'pub' : 'bor') + (P.length ? ' prob' : '') + (r._pub === 'ok' ? ' recien' : '') + '" data-r="' + rid + '" aria-label="Ruta de ' + att(r.conductor) + ', ' + att(r.vehiculo) + '">' +
       '<header><i style="background:' + colorR(d, r) + '"></i><div><b>' + esc(r.vehiculo || 'Sin camión') + '</b></div>' + (ab && !planta && r.paradas.length ? bot('pn-ic', "event.stopPropagation();Planificar2.menuRuta('" + rid + "')", I.puntos, ' aria-label="Más acciones de esta ruta"') : '') + '</header>' + etRuta(d, r);
     if (bl) h += problema(bl);
     if (!d.pasado && r.paradas.length && !planta) h += '<div class="pn-pl pn-ms"><div>' + medida('Regresa', H(K.regreso), (K.regreso - K.salida) / Math.max(1, tope - K.salida) * 100, K.regreso > tope) + medida('Paradas', r.paradas.length + ' de ' + vt, r.paradas.length / vt * 100, r.paradas.length > vt) + (cap ? medida('Camión', miles(K.kg) + '/' + miles(cap) + ' kg', K.kg / cap * 100, K.kg > cap) : '') + '<p class="pn-km">' + (K.carretera ? '' : '≈ ') + K.km + ' km' + (cap ? '' : ' · ≈ ' + K.kg + ' kg') + '</p></div></div><p class="pn-re"><span>' + n(r.paradas.length, 'parada', 'paradas') + ' · ' + K.kg + ' kg</span><span>Regresa ' + H(K.regreso) + '</span></p>';
     h += '<ol>' + r.paradas.map(function (p, i) {
       var c = S.clientes[p.clienteId] || { nombre: 'Cliente ' + p.clienteId }, e = K.p[i], x = P.filter(function (y) { return Number(y.id) === Number(p.clienteId); })[0], puede = ab && !p.hecha && !p._g, de = p._de, cam = !N.pr || d.pasado ? '' : !de ? 'Nuevo en la semana' : de.f !== d.fecha ? 'Venía del ' + p42Dia_(de.f) : de.r !== r.rutaId && !r._n ? 'Venía de ' + esc(de.v) : '';
       var hr = p._g ? 'Guardando…' : p.hecha ? 'Hecha' + (p.kg ? ' · ' + Math.round(p.kg) + ' kg' : '') : d.pasado ? '<em class="warn">Sin recibo</em>' : rango(e.lleg - e.r, e.lleg + e.r);
-      return '<li class="pn-pa' + (p._g ? ' g' : '') + (p._ok ? ' ok' : '') + (p.hecha ? ' he' : '') + (x ? ' mal' : '') + (cam ? ' cam' : '') + (N.pr && N.pr.ult === Number(p.clienteId) ? ' llego' : '') + (N.vuelve === Number(p.clienteId) ? ' vuelve' : '') + '" data-cli="' + p.clienteId + '"' + (puede ? ' draggable="true" ondragstart="Planificar2.tomar(event,\'' + rid + '\',' + p.clienteId + ')" ondragend="Planificar2.soltado()"' : '') + '>' +
-        bot('pa', puede ? "p42Elegir_('" + rid + "'," + p.clienteId + ')' : '', '<span class="nu">' + (p._g ? '<i class="pn-gi"></i>' : p.hecha ? I.ok : i + 1) + '</span><span class="tx"><b>' + esc(p42Corto_(c.nombre)) + '</b><small>' + hr + (/^extra:/.test(p.origen) ? ' · Extra' : '') + '</small>' + (cam ? '<small class="q">' + cam + '</small>' : '') + '</span>', puede ? ' title="Pasar a otro día"' : ' disabled') + (x ? problema(x) : '') + '</li>';
+      return '<li class="pn-pa' + (p._g ? ' g' : '') + (p._ok ? ' ok' : '') + (p.hecha ? ' he' : '') + (x ? ' mal' : '') + (cam ? ' cam' : '') + (N.pr && N.pr.ult === Number(p.clienteId) ? ' llego' : '') + (N.vuelve === Number(p.clienteId) ? ' vuelve' : '') + '" data-cli="' + p.clienteId + '"' + (puede ? mv(r.rutaId, p.clienteId, d.fecha) : '') + '>' +
+        bot('pa', puede ? "p42Elegir_('" + rid + "'," + p.clienteId + ')' : '', '<span class="nu">' + (p._g ? '<i class="pn-gi"></i>' : p.hecha ? I.ok : i + 1) + '</span><span class="tx"><b>' + esc(p42Corto_(c.nombre)) + '</b><small>' + hr + (/^extra:/.test(p.origen) ? ' · Extra' : '') + '</small>' + (cam ? '<small class="q">' + cam + '</small>' : '') + '</span>', puede ? ' title="Arrástralo a otro día, o tócalo para elegir el día"' : ' disabled') + (x ? problema(x) : '') + '</li>';
     }).join('') + '</ol>';
     if (d.pasado && r.paradas.length) h += bot('pn-lk pn-pvr', "e41Abrir_('" + rid + "')", 'Planeado contra real');
     else if (ab && !planta && !pub && r.paradas.length && String(r.rutaId).indexOf('nueva') && !r.sinGuardar399 && !N.pr) h += botonPub(r);
@@ -499,18 +495,18 @@ window.Planificar2 = (function () {
     var m = P42.map, B = [], cf = S.config, base = cf.baseLat && cf.baseLng ? [cf.baseLat, cf.baseLng] : null, D = S.dias.filter(function (d) { return !P42.filtro || P42.filtro === d.fecha; }), R = [], clave = (P42.filtro || '') + S.lunes + el.offsetWidth, otra = nuevo || P43.encuadre !== clave; rueda(m, P399.semana === 'mapa');
     D.forEach(function (d) { d.rutas.forEach(function (r) {
       var o = { id: r.rutaId, c: colorR(d, r), et: p42Dia_(d.fecha), d: d, r: r, pts: [], P: [], pines: [], geo: null };
-      r.paradas.forEach(function (p, k) { var c = S.clientes[p.clienteId]; if (!c || !c.lat) return; var ll = [c.lat, c.lng]; o.pts.push(ll); o.P.push([k, p.clienteId, c.nombre]); B.push(ll); }); if (!r.paradas.length) return;
+      r.paradas.forEach(function (p, k) { var c = S.clientes[p.clienteId]; if (!c || !c.lat) return; var ll = [c.lat, c.lng]; o.pts.push(ll); o.P.push([k, p.clienteId, c.nombre, abierta(d) && !p.hecha && !p._g]); B.push(ll); }); if (!r.paradas.length) return;
       try { if (r.geo && r.geo.length) o.geo = r.geo.map(function (x) { return m36Dec_(x); }).reduce(function (a, b) { return a.concat(b); }, []); } catch (e) { o.geo = null; } R.push(o);
     }); });
     p43Poner_(document.querySelector('#p43-s-mc .pn-mh'), '<label><span>Ver</span><select aria-label="Qué ver en el mapa" onchange="P42.filtro=this.value;p42Mapa_()">' + [['', 'Toda la semana']].concat(S.dias.filter(function (d) { return d.rutas.length; }).map(function (d) { return [d.fecha, p42Dia_(d.fecha)]; }), [['toca', 'Solo sin día']]).map(function (o) { return '<option value="' + o[0] + '"' + (P42.filtro === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><div class="pn-rks">' + R.map(function (o) { return bot('pn-rk', "Planificar2.sRuta('" + att(o.id) + "')", '<i style="background:' + o.c + '"></i>' + o.et + ' · ' + esc(o.r.vehiculo) + '<small>' + o.r.paradas.length + '</small>', ' data-r="' + att(o.id) + '" aria-pressed="false" title="Ver solo esta ruta" onmouseenter="Planificar2.sRuta(\'' + att(o.id) + '\',1)" onmouseleave="Planificar2.sRuta(\'\',1)"'); }).join('') + (!P42.filtro || P42.filtro === 'toca' ? '<span><i class="sd"></i>Sin día</span>' : '') + '</div>', false);
-    var toca = !P42.filtro || P42.filtro === 'toca' ? sinDia(S).filter(function (t) { return S.clientes[t.id].lat; }) : [], firma = JSON.stringify([clave, base, R.map(function (o) { return [o.id, o.c, o.pts, !!o.geo]; }), toca.map(function (t) { return t.id; })]);
+    var toca = !P42.filtro || P42.filtro === 'toca' ? sinDia(S).filter(function (t) { return S.clientes[t.id].lat; }) : [], firma = JSON.stringify([clave, base, R.map(function (o) { return [o.id, o.c, o.pts, !!o.geo, o.P.map(function (q) { return [q[1], q[3]]; })]; }), toca.map(function (t) { return t.id; })]);
     m.invalidateSize({ pan: false }); toca.forEach(function (t) { B.push([S.clientes[t.id].lat, S.clientes[t.id].lng]); }); if (base) B.push(base);
     if (otra) { P43.encuadre = clave; N.rs2 = ''; if (B.length > 1) encuadra(m, B, 34); else m.setView(B[0] || [8.99, -79.52], 12); }
     if (N.fS !== firma || !N.eS) {
       N.fS = firma; var capa = P43.capa = otraCapa(m, nuevo ? null : P43.capa); N.pines = {};
       if (base) marcador(base, '<div class="pn-pm ba">' + I.casa + '</div>', 0, cf.baseNombre || 'Base').addTo(capa);
-      R.forEach(function (o, i) { o.car = i - (R.length - 1) / 2; o.P.forEach(function (q, j) { o.pines.push(marcador(o.pts[j], '<div class="pn-pm lle' + (otra ? ' cae' : '') + '" style="--c:' + o.c + ';--n:' + (i * 2 + j) + '">' + (q[0] + 1) + '</div>', 0, q[2] + ' · ' + o.et).addTo(capa).on('click', function () { if (abierta(o.d)) p42Elegir_(o.id, q[1]); })); }); });
-      toca.forEach(function (t) { var c = S.clientes[t.id]; N.pines[t.id] = marcador([c.lat, c.lng], '<div class="pn-pm sd"></div>', 600, c.nombre + ' · sin día').addTo(capa).on('click', function () { p42Elegir_('', t.id); }); });
+      R.forEach(function (o, i) { o.car = i - (R.length - 1) / 2; o.P.forEach(function (q, j) { o.pines.push(marcador(o.pts[j], '<div class="pn-pm lle' + (otra ? ' cae' : '') + '" style="--c:' + o.c + ';--n:' + (i * 2 + j) + '"' + (q[3] ? mv(o.id, q[1], o.d.fecha) : '') + '>' + (q[0] + 1) + '</div>', 0, q[2] + ' · ' + o.et + (q[3] ? ' · arrástralo a otro día' : '')).addTo(capa).on('click', function () { if (abierta(o.d)) p42Elegir_(o.id, q[1]); })); }); });
+      toca.forEach(function (t) { var c = S.clientes[t.id]; N.pines[t.id] = marcador([c.lat, c.lng], '<div class="pn-pm sd"' + mv('', t.id, '') + '></div>', 600, c.nombre + ' · sin día · arrástralo a un día').addTo(capa).on('click', function () { p42Elegir_('', t.id); }); });
       N.eS = trazar(m, capa, base, R, { aj: otra ? function (b) { encuadra(m, b, 40); } : null, g: P399.semana === 'mapa' ? 5 : 4, sep: P399.semana === 'mapa' ? 4 : 2.5, anima: otra, et: R.length > 1, toca: sRuta, caja: B.length > 1 ? L.latLngBounds(B) : null });
     }
     if (N.rs2 && !R.some(function (o) { return o.id === N.rs2; })) N.rs2 = ''; sRuta('', 1);
@@ -772,9 +768,6 @@ window.Planificar2 = (function () {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && d && d.on && g.isConnected) { e.stopPropagation(); fin(1); } }, true);
     g.addEventListener('keydown', function (e) { var b = e.target.closest('.bk'), x = b && b.closest('.lr'); if (!b || !abierta(N.sk[x.dataset.r].d)) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); p42Elegir_(x.dataset.r, Number(b.dataset.id)); return; } var i = e.altKey && { ArrowLeft: -1, ArrowRight: 1 }[e.key], k = Number(b.dataset.k); if (!i || !N.sk[x.dataset.r].p[k + i]) return; e.preventDefault(); var id = b.dataset.id, r = x.dataset.r; rutaPr(r, function (R) { var p = R.paradas.splice(k, 1)[0]; R.paradas.splice(k + i, 0, p); }); var o = g.querySelector('[data-r="' + r + '"] [data-id="' + id + '"]'); if (o) o.focus(); });
     g.addEventListener('focusin', function (e) { var b = e.target.closest('.bk'); if (!b || d || N.play2) return; var x = b.closest('.lr'), K = N.sk[x.dataset.r]; lecSem({ f: K.d.fecha, m: K.p[b.dataset.k].l, r: x.dataset.r }); });
-    /* los clientes de la lista también se sueltan aquí */
-    g.addEventListener('dragover', function (e) { if (!N.drag) return; var x = e.target.closest('.lr,.lv'), s = x && x.closest('section'), D = s && P42.d.dias.filter(function (q) { return q.fecha === s.dataset.f; })[0]; if (!D || !abierta(D) || (x.classList.contains('lv') && !x.dataset.v)) { marca2(null); return; } e.preventDefault(); marca2(x); });
-    g.addEventListener('drop', function (e) { var x = e.target.closest('.lr,.lv'), s = x && x.closest('section'), q = N.drag; if (!q || !s) return; e.preventDefault(); marca2(null); API.soltado(); var L = N.sel[q.id] ? Object.keys(N.sel).map(Number) : [Number(q.id)]; N.sel = {}; cambia(function (S) { var k = 0; L.forEach(function (id) { if (pone(S, id, s.dataset.f, x.dataset.r || (k ? N.pr.ur : 'nueva!'))) k++; }); return k ? undefined : false; }); });
   }
 
   /* ════════ EL MES: mapa grande, recorrido por los días y mesa de prueba ════════ */
@@ -917,8 +910,8 @@ window.Planificar2 = (function () {
       if (N.playM) { (N.hu || []).forEach(function (h) { if (h.g) L.polyline(h.g, { color: h.c, weight: 3, opacity: .34, interactive: false }).addTo(capa); }); N.hu = (N.hu || []).concat(R); }
       if (modo === 'mes') {
         var V = {}; R.forEach(function (o) { o.P.forEach(function (q, j) { var x = V[q[1]] = V[q[1]] || { n: 0, ll: o.pts[j], R: [] }; x.n++; x.R.push(o); }); });
-        Object.keys(V).forEach(function (id, i) { var x = V[id], q = pinM(capa, id, x.ll, '<div class="pn-pm vi' + (fa[id] ? ' fa' : '') + (anima ? ' cae' : '') + '" style="--c:#14306b;--n:' + (i % 24) + ';--t:' + (G ? 21 : 18) + 'px">' + x.n + '</div>', 0, M.clientes[id].nombre + ' · ' + n(x.n, 'visita', 'visitas')); x.R.forEach(function (o) { (o.vis = o.vis || []).push(q); }); });
-        Object.keys(fa).forEach(function (id) { var c = M.clientes[id]; if (!V[id] && c && c.lat) pinM(capa, id, [+c.lat, +c.lng], '<div class="pn-pm sd"></div>', 500, c.nombre + ' · sin día'); });
+        Object.keys(V).forEach(function (id, i) { var x = V[id], ab = x.R.filter(function (o) { return abierta(o.d); }), q = pinM(capa, id, x.ll, '<div' + (ab.length === 1 ? mv(ab[0].id, id, ab[0].d.fecha) : '') + ' class="pn-pm vi' + (fa[id] ? ' fa' : '') + (anima ? ' cae' : '') + '" style="--c:#14306b;--n:' + (i % 24) + ';--t:' + (G ? 21 : 18) + 'px">' + x.n + '</div>', 0, M.clientes[id].nombre + ' · ' + n(x.n, 'visita', 'visitas')); x.R.forEach(function (o) { (o.vis = o.vis || []).push(q); }); });
+        Object.keys(fa).forEach(function (id) { var c = M.clientes[id]; if (!V[id] && c && c.lat) pinM(capa, id, [+c.lat, +c.lng], '<div class="pn-pm sd"' + mv('', id, '') + '></div>', 500, c.nombre + ' · sin día · arrástralo a un día'); });
       } else R.forEach(function (o, i) { numeros(o, capa, anima, R.length > 2 ? i * 2 : 0); });
       R.forEach(function (o, i) { o.car = modo === 'mes' ? (new Date(o.d.fecha + 'T12:00:00').getDay() + 6) % 7 - 2.5 + (Math.floor((Number(o.d.fecha.slice(8)) - 1) / 7) - 2) * .3 : i - (R.length - 1) / 2; });
       if (N.playM && R.length) N.pB = N.pB || L.latLngBounds(B); else N.pB = null;
@@ -931,12 +924,12 @@ window.Planificar2 = (function () {
   };
   function chipR(o) { return bot('pn-rk', "Planificar2.mRuta('" + att(o.id) + "')", '<i style="background:' + o.c + '"></i>' + o.et + '<small>' + o.r.ids.length + '</small>', ' data-r="' + att(o.id) + '" aria-pressed="false"'); }
   function pinM(capa, id, ll, html, z, t) { return N.mp[id] = marcador(ll, html, z, t).addTo(capa).on('click', function () { clienteM(id); }); }
-  function numeros(o, capa, anima, des) { var M = P43.mes; o.P.forEach(function (q, j) { o.pines.push(pinM(capa, q[1], o.pts[j], '<div class="pn-pm lle' + (anima ? ' cae' : '') + '" style="--c:' + o.c + ';--n:' + (des + j) + '">' + (q[0] + 1) + '</div>', 0, q[2] + ' · ' + o.et + ' · ' + o.r.vehiculo)); }); }
+  function numeros(o, capa, anima, des) { var M = P43.mes; o.P.forEach(function (q, j) { o.pines.push(pinM(capa, q[1], o.pts[j], '<div class="pn-pm lle' + (anima ? ' cae' : '') + '" style="--c:' + o.c + ';--n:' + (des + j) + '"' + (abierta(o.d) ? mv(o.id, q[1], o.d.fecha) : '') + '>' + (q[0] + 1) + '</div>', 0, q[2] + ' · ' + o.et + ' · ' + o.r.vehiculo + (abierta(o.d) ? ' · arrástralo a otro día' : ''))); }); }
   /* elegir una ruta en el mapa o en la lista (o pasar por ella): se levanta, corre por su camino y las demás quedan de fondo */
   function mRuta(id, pasa) {
     var E = N.eM; if (!E) return; if (!pasa) { N.rf = N.rf === id ? '' : id; var o = E.R.filter(function (x) { return x.id === N.rf; })[0]; if (o) { P43.mesSel = o.d.fecha; marcaM(); if (o.pts.length) encuadraM(o.pts.concat(o.g || [], N.base ? [N.base] : []), true); } else { var B = [].concat.apply([], E.R.map(function (x) { return x.pts.concat(x.g || []); })); if (B.length > 1) encuadraM(B, true); } mesPanel(); }
     var v = pasa ? id || N.rf : N.rf, s = {}; if (typeof v === 'object') s = v; else if (v) s[v] = 1; var hay = Object.keys(s).length; realza(E, hay ? s : null);
-    if (N.capaR) { N.capaR.remove(); N.capaR = null; } var K = hay ? E.R.filter(function (x) { return s[x.id]; }) : [], ve = {}; if (E.R[0] && E.R[0].vis) { K.forEach(function (x) { x.vis.forEach(function (q) { ve[q._leaflet_id] = 1; }); }); E.R.forEach(function (x) { x.vis.forEach(function (q) { if (q._icon) q._icon.classList.toggle('apaga', !!hay); }); }); if (hay && K.length < 4) { var L0 = N.capaR = L.layerGroup().addTo(E.m); K.forEach(function (x) { x.P.forEach(function (q, j) { marcador(x.pts[j], '<div class="pn-pm lle" style="--c:' + x.c + '">' + (q[0] + 1) + '</div>', 700, q[2] + ' · ' + x.et).addTo(L0).on('click', function () { clienteM(q[1]); }); }); }); } }
+    if (N.capaR) { N.capaR.remove(); N.capaR = null; } var K = hay ? E.R.filter(function (x) { return s[x.id]; }) : [], ve = {}; if (E.R[0] && E.R[0].vis) { K.forEach(function (x) { x.vis.forEach(function (q) { ve[q._leaflet_id] = 1; }); }); E.R.forEach(function (x) { x.vis.forEach(function (q) { if (q._icon) q._icon.classList.toggle('apaga', !!hay); }); }); if (hay && K.length < 4) { var L0 = N.capaR = L.layerGroup().addTo(E.m); K.forEach(function (x) { x.P.forEach(function (q, j) { marcador(x.pts[j], '<div class="pn-pm lle" style="--c:' + x.c + '"' + (abierta(x.d) ? mv(x.id, q[1], x.d.fecha) : '') + '>' + (q[0] + 1) + '</div>', 700, q[2] + ' · ' + x.et).addTo(L0).on('click', function () { clienteM(q[1]); }); }); }); } }
     [].forEach.call(document.querySelectorAll('#p43-m-pd .pn-rr'), function (b) { b.classList.toggle('hov', !!s[b.dataset.r]); }); [].forEach.call(document.querySelectorAll('#pn-mrk .pn-rk'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.r === N.rf)); });
   }
   /* la lista de rutas del panel cuando se ve la semana o el mes entero en el mapa: es la leyenda */
@@ -1351,11 +1344,11 @@ window.Planificar2 = (function () {
     var h = '<div class="gh">' + ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(function (x, i) { return '<span' + (i > 4 ? ' class="fin"' : '') + '>' + x + '</span>'; }).join('') + (cel ? '' : '<span>Semana</span>') + '</div><div class="gb">';
     M.dias.forEach(function (d, i) {
       var k = d.rutas.reduce(function (a, r) { return a + r.ids.length; }, 0), kd = d.rutas.reduce(function (a, r) { return a + (Number(r.kg) || 0); }, 0), ab = abierta(d);
-      h += '<div class="di' + (d.mes ? '' : ' otro') + (d.dow > 5 ? ' fin' : '') + (d.pasado ? ' pas' : '') + (d.hoy ? ' hoy' : '') + ' t-' + (d.feriado ? 'feriado' : d.tipo) + (P43.mesSel === d.fecha ? ' sel' : '') + '" role="button" tabindex="0" data-f="' + d.fecha + '" aria-pressed="' + (P43.mesSel === d.fecha) + '" aria-label="' + att(fechaLargaIni_(d.fecha)) + ', ' + n(k, 'parada', 'paradas') + '" onclick="Planificar2.mesDia(\'' + d.fecha + '\')" ondblclick="p42AbrirDia_(\'' + d.fecha + '\')" onkeydown="Planificar2.mesTecla(event,\'' + d.fecha + '\')"' + (ab ? ' ondragover="p43MSobre_(event,this)" ondragleave="this.classList.remove(\'sob\')" ondrop="p43MSoltar_(event,\'' + d.fecha + '\')"' : '') + '><p><b>' + Number(d.fecha.slice(8)) + '</b>' + (kd && !cel ? '<small>' + miles(kd) + ' kg</small>' : '') + '</p>';
+      h += '<div class="di' + (d.mes ? '' : ' otro') + (d.dow > 5 ? ' fin' : '') + (d.pasado ? ' pas' : '') + (d.hoy ? ' hoy' : '') + ' t-' + (d.feriado ? 'feriado' : d.tipo) + (P43.mesSel === d.fecha ? ' sel' : '') + '" role="button" tabindex="0" data-f="' + d.fecha + '" aria-pressed="' + (P43.mesSel === d.fecha) + '" aria-label="' + att(fechaLargaIni_(d.fecha)) + ', ' + n(k, 'parada', 'paradas') + '" onclick="Planificar2.mesDia(\'' + d.fecha + '\')" ondblclick="p42AbrirDia_(\'' + d.fecha + '\')" onkeydown="Planificar2.mesTecla(event,\'' + d.fecha + '\')"><p><b>' + Number(d.fecha.slice(8)) + '</b>' + (kd && !cel ? '<small>' + miles(kd) + ' kg</small>' : '') + '</p>';
       if (cel) h += k ? '<span class="ct' + (d.rutas.some(function (r) { return r.estadoPlan === 'borrador'; }) && !d.pasado ? ' bor' : '') + '">' + k + '</span>' : d.feriado ? '<span class="fe">Feriado</span>' : '';
       else {
         if (d.feriado) h += '<span class="fe">' + esc(d.feriado) + '</span>';
-        h += d.rutas.slice(0, 3).map(function (r) { return '<div class="mr ' + (r._n ? 'prev ' : '') + (N.pm && r.ids.some(function (id) { var q = (r._o || {})[id]; return !q || q.f !== d.fecha; }) ? 'cam ' : '') + (d.pasado ? 'pas' : r.estadoPlan === 'borrador' ? 'bor' : 'pub') + (r._g === 'g' ? ' g' : r._g === 'ok' ? ' ok' : '') + '"' + (ab ? ' draggable="true" ondragstart="p43MTomarRuta_(event,\'' + att(r.rutaId) + '\',\'' + d.fecha + '\')"' : '') + ' title="' + att(r.conductor) + ' · ' + (d.pasado ? 'ya pasó' : r._n ? 'nueva en la prueba' : r.estadoPlan) + '" style="--c:' + colorR(d, r) + '"><b><i></i>' + esc(r.vehiculo) + '</b><small>' + (d.pasado && r.hechas !== null && r.hechas !== undefined ? r.hechas + ' de ' + r.ids.length + '<span> hechas</span>' : n(r.ids.length, 'parada', 'paradas')) + '</small></div>'; }).join('');
+        h += d.rutas.slice(0, 3).map(function (r) { return '<div class="mr ' + (r._n ? 'prev ' : '') + (N.pm && r.ids.some(function (id) { var q = (r._o || {})[id]; return !q || q.f !== d.fecha; }) ? 'cam ' : '') + (d.pasado ? 'pas' : r.estadoPlan === 'borrador' ? 'bor' : 'pub') + (r._g === 'g' ? ' g' : r._g === 'ok' ? ' ok' : '') + '"' + (ab && r.tipo !== 'planta' && r.ids.length && !grande() ? mv(r.rutaId, '', d.fecha) + ' data-r="' + att(r.rutaId) + '" onclick="event.stopPropagation();Planificar2.mAbre(\'' + att(r.rutaId) + '\',this)"' : '') + ' title="' + (ab && !grande() ? 'Tócala para ver sus clientes o arrástrala completa · ' : '') + att(r.conductor) + ' · ' + (d.pasado ? 'ya pasó' : r._n ? 'nueva en la prueba' : r.estadoPlan) + '" style="--c:' + colorR(d, r) + '"><b><i></i>' + esc(r.vehiculo) + '</b><small>' + (d.pasado && r.hechas !== null && r.hechas !== undefined ? r.hechas + ' de ' + r.ids.length + '<span> hechas</span>' : n(r.ids.length, 'parada', 'paradas')) + '</small></div>'; }).join('');
         if (!d.rutas.length && d.mes && ab && d.tipo !== 'normal' && d.dow < 6) h += '<span class="ti">' + P42_TIPO[d.tipo] + '</span>';
       }
       h += '</div>';
@@ -1369,8 +1362,8 @@ window.Planificar2 = (function () {
     var M = P43.mes, D = M.dias.filter(function (x) { return x.fecha === P43.mesSel; })[0]; if (!D || !$('p43-m-pd')) return;
     var ab = abierta(D), k = D.rutas.reduce(function (a, r) { return a + r.ids.length; }, 0); var todas = grande() && N.mm !== 'dia' && !N.playM; $('pn-m-t').textContent = todas && !N.rf ? (N.mm === 'mes' ? 'Rutas del mes' : 'Semana del ' + p42Dia_(lunes(D.fecha))) : fechaLargaIni_(D.fecha).replace(/^./, function (x) { return x.toUpperCase(); }); var t1 = document.querySelector('#pn-mt button'); if (t1) { p43Poner_(t1, todas ? 'Rutas' : 'Rutas del día', false); pastilla($('pn-mt')); } if (todas && !N.rf) { [].forEach.call(document.querySelectorAll('#p43-m-pd .mp'), function (x) { x.hidden = x.dataset.t !== N.mesTab; }); p43Poner_(document.querySelector('#p43-m-pd .mp[data-t=dia]'), listaRutas(M), false); if (N.mesTab === 'clientes') { pv26ActualizarFiltros_('mes'); pv26MesResultados_(); } return; }
     [].forEach.call(document.querySelectorAll('#p43-m-pd .mp'), function (x) { x.hidden = x.dataset.t !== N.mesTab; });
-    p43Poner_(document.querySelector('#p43-m-pd .mp[data-t=dia]'), (todas ? listaRutas(M) : '') + '<p class="pn-ay">' + (D.feriado ? 'Feriado: ' + esc(D.feriado) : D.pasado ? 'Ya pasó' : D.tipo === 'normal' ? 'Día normal' : P42_TIPO[D.tipo] || D.tipo) + ' · ' + n(k, 'parada', 'paradas') + '</p>' + (D.rutas.filter(function (r) { return !todas || !N.rf || r.rutaId === N.rf; }).map(function (r) {
-      return '<article class="pn-ru ' + (D.pasado ? 'pas' : r.estadoPlan === 'borrador' ? 'bor' : 'pub') + '"><header><i style="background:' + colorR(D, r) + '"></i><div><b>' + esc(r.vehiculo) + '</b><small>' + esc(pila(r.conductor)) + '</small></div><span class="pn-et ' + (D.pasado ? '' : r.estadoPlan === 'borrador' ? 'bo">Borrador' : 'pu">' + I.ok + 'Publicada') + (D.pasado ? '">' + (r.hechas || 0) + ' de ' + r.ids.length + ' hechas' : '') + '</span></header><ol>' + r.ids.map(function (id, i) { var cl = M.clientes[id] || { nombre: 'Cliente ' + id }, g = N.ops.filter(function (o) { return o.id === Number(id) && o.f === D.fecha; })[0]; return '<li class="pn-pa' + (g && g.e === 'g' ? ' g' : g && g.e === 'ok' && Date.now() - g.t < 1600 ? ' ok' : '') + '"' + (ab ? ' draggable="true" ondragstart="p43MTomar_(event,' + id + ",'" + att(r.rutaId) + "','" + D.fecha + '\')"' : '') + '><div class="pa"><span class="nu">' + (g && g.e === 'g' ? '<i class="pn-gi"></i>' : i + 1) + '</span><span class="tx"><b>' + esc(cl.nombre) + '</b><small>' + esc(titulo(cl.zona)) + '</small>' + (N.pm && !D.pasado ? (function (q) { return !q ? '<small class="q">Nuevo en el mes</small>' : q.f !== D.fecha ? '<small class="q">Venía del ' + p42Dia_(q.f) + '</small>' : ''; })((r._o || {})[id]) : '') + '</span>' + (ab ? bot('pn-as', "p43MElegir_(" + id + ",'" + att(r.rutaId) + "','" + D.fecha + "')", 'Mover', ' aria-label="Mover a ' + att(cl.nombre) + ' a otro día"') : '') + '</div></li>'; }).join('') + '</ol></article>';
+    p43Poner_(document.querySelector('#p43-m-pd .mp[data-t=dia]'), (todas ? listaRutas(M) : '') + '<p class="pn-ay">' + (D.feriado ? 'Feriado: ' + esc(D.feriado) : D.pasado ? 'Ya pasó' : D.tipo === 'normal' ? 'Día normal' : P42_TIPO[D.tipo] || D.tipo) + ' · ' + n(k, 'parada', 'paradas') + (k && ab ? '. <span>Arrastra un cliente a otro día' + (escr() === 'esc' ? '' : ' (mantenlo presionado)') + '</span>' : '') + '</p>' + (D.rutas.filter(function (r) { return !todas || !N.rf || r.rutaId === N.rf; }).map(function (r) {
+      return '<article class="pn-ru ' + (D.pasado ? 'pas' : r.estadoPlan === 'borrador' ? 'bor' : 'pub') + '"><header><i style="background:' + colorR(D, r) + '"></i><div><b>' + esc(r.vehiculo) + '</b><small>' + esc(pila(r.conductor)) + '</small></div><span class="pn-et ' + (D.pasado ? '' : r.estadoPlan === 'borrador' ? 'bo">Borrador' : 'pu">' + I.ok + 'Publicada') + (D.pasado ? '">' + (r.hechas || 0) + ' de ' + r.ids.length + ' hechas' : '') + '</span></header><ol>' + r.ids.map(function (id, i) { var cl = M.clientes[id] || { nombre: 'Cliente ' + id }, g = N.ops.filter(function (o) { return o.id === Number(id) && o.f === D.fecha; })[0]; return '<li class="pn-pa' + (g && g.e === 'g' ? ' g' : g && g.e === 'ok' && Date.now() - g.t < 1600 ? ' ok' : '') + '"' + (ab && !(g && g.e === 'g') ? mv(r.rutaId, id, D.fecha) : '') + '><div class="pa"><span class="nu">' + (g && g.e === 'g' ? '<i class="pn-gi"></i>' : i + 1) + '</span><span class="tx"><b>' + esc(cl.nombre) + '</b><small>' + esc(titulo(cl.zona)) + '</small>' + (N.pm && !D.pasado ? (function (q) { return !q ? '<small class="q">Nuevo en el mes</small>' : q.f !== D.fecha ? '<small class="q">Venía del ' + p42Dia_(q.f) + '</small>' : ''; })((r._o || {})[id]) : '') + '</span>' + (ab ? bot('pn-as', "p43MElegir_(" + id + ",'" + att(r.rutaId) + "','" + D.fecha + "')", 'Mover', ' aria-label="Mover a ' + att(cl.nombre) + ' a otro día"') : '') + '</div></li>'; }).join('') + '</ol></article>';
     }).join('') || '<div class="pn-vd gr">Sin rutas este día</div>') + '<div class="pn-pi">' + bot('pn-b', "Planificar2.semana('" + D.fecha + "')", 'Abrir la semana') + bot('pn-b', "p42AbrirDia_('" + D.fecha + "')", 'Abrir el día') + '</div>', false);
     if (N.mesTab === 'clientes') { pv26ActualizarFiltros_('mes'); pv26MesResultados_(); }
   }
@@ -1378,13 +1371,186 @@ window.Planificar2 = (function () {
     var M = P43.mes, e = $('pv26-m-resultados'); if (!M || !e) return; var q = PV26.mesQ.trim().toLowerCase(), D = M.dias.filter(function (d) { return d.fecha === P43.mesSel; })[0];
     p43Poner_(e, (M.frecuencias398 || []).filter(function (c) { var cl = M.clientes[c.clienteId] || {}; return pv26Coincide_(c, PV26.mes) && (!q || ((c.nombre || cl.nombre) + ' ' + (cl.zona || '')).toLowerCase().indexOf(q) >= 0); }).map(function (c) {
       var id = Number(c.clienteId), cl = M.clientes[id] || {}, en = D && D.rutas.some(function (r) { return r.ids.some(function (x) { return Number(x) === id; }); }), pr = fechasM(M, id).filter(function (f) { return f >= M.hoy; }).map(p42Dia_);
-      return '<div class="pn-cl"' + (en ? '' : ' draggable="true" ondragstart="pv26MesTomar_(event,' + id + ')" ondragend="p43Fin_()"') + '><button type="button" class="tx" onclick="Planificar2.mCliente(' + id + ')" title="Ver sus días en el calendario y en el mapa"><b>' + marca(c.nombre || cl.nombre) + '</b><small>' + marca(titulo(cl.zona || ((P42.d && P42.d.clientes[id]) || {}).zona) || 'Sin zona') + ' · ' + estado(c) + '</small><small>' + (pr.length ? 'Va el ' + pr.slice(0, 3).join(', ') : 'Sin día') + '</small></button>' + bot('pn-as', 'pv26MesAbrir_(' + id + ",'" + (D || {}).fecha + "')", en ? 'Ya está' : 'Agregar', en || !D || !abierta(D) ? ' disabled' : ' title="' + (N.pm ? 'Lo pone en este día, solo en la prueba' : 'Abre el día con este cliente ya puesto, para revisar y guardar') + '"') + '</div>';
+      return '<div class="pn-cl"' + (en ? '' : mv('', id, '')) + '><button type="button" class="tx" onclick="Planificar2.mCliente(' + id + ')" title="Ver sus días en el calendario y en el mapa"><b>' + marca(c.nombre || cl.nombre) + '</b><small>' + marca(titulo(cl.zona || ((P42.d && P42.d.clientes[id]) || {}).zona) || 'Sin zona') + ' · ' + estado(c) + '</small><small>' + (pr.length ? 'Va el ' + pr.slice(0, 3).join(', ') : 'Sin día') + '</small></button>' + bot('pn-as', 'pv26MesAbrir_(' + id + ",'" + (D || {}).fecha + "')", en ? 'Ya está' : 'Agregar', en || !D || !abierta(D) ? ' disabled' : ' title="' + (N.pm ? 'Lo pone en este día, solo en la prueba' : 'Abre el día con este cliente ya puesto, para revisar y guardar') + '"') + '</div>';
     }).join('') || '<p class="pn-va">Nadie con este filtro.</p>', false);
   };
   p43MElegir_ = function (id, rutaId, f) {
-    var M = P43.mes, O = M.dias.filter(function (d) { return d.mes && abierta(d) && d.dow <= 6 && d.fecha !== f; });
-    abrirHojaIni_('<div class="pn-hoja"><header><div><h2>Mover a otro día</h2><p>' + esc((M.clientes[id] || {}).nombre) + '</p></div>' + bot('pn-ic', 'cerrarHojaIni_()', I.x, ' aria-label="Cerrar"') + '</header><div class="pn-cua">' + O.map(function (d) { var k = d.rutas.reduce(function (a, r) { return a + r.ids.length; }, 0); return bot('', "cerrarHojaIni_();p43MMover_(" + id + ",'" + att(rutaId) + "','" + f + "','" + d.fecha + "')", '<b>' + p42Dia_(d.fecha) + '</b><small>' + (k ? n(k, 'parada', 'paradas') : P42_TIPO[d.tipo] === 'Normal' ? 'Sin ruta' : P42_TIPO[d.tipo]) + '</small>'); }).join('') + '</div></div>'); document.querySelector('.ini-velo').classList.add('pn-velo');
+    var M = P43.mes, O = M.dias.filter(function (d) { return (d.mes || !N.pm) && abierta(d) && d.dow <= 6 && d.fecha !== f; }), g = { rutaId: rutaId, ids: [Number(id)], f: f };
+    abrirHojaIni_('<div class="pn-hoja"><header><div><h2>Mover a otro día</h2><p>' + esc((M.clientes[id] || {}).nombre) + '</p></div>' + bot('pn-ic', 'cerrarHojaIni_()', I.x, ' aria-label="Cerrar"') + '</header><div class="pn-cua">' + O.map(function (d) { var J = juicio(M, g, d, ''), k = J.no ? 0 : d.rutas.length ? J.k : 0; return bot('', "cerrarHojaIni_();p43MMover_(" + id + ",'" + att(rutaId) + "','" + f + "','" + d.fecha + "')", '<b>' + p42Dia_(d.fecha) + '</b><small>' + (J.no || (k ? n(k, 'parada', 'paradas') : P42_TIPO[d.tipo] === 'Normal' ? 'Sin ruta' : P42_TIPO[d.tipo])) + '</small>' + (J.mal ? '<small class="warn">' + J.mal + '</small>' : ''), J.no ? ' disabled' : ''); }).join('') + '</div></div>'); document.querySelector('.ini-velo').classList.add('pn-velo');
   };
+
+  /* ════════ 3.152: mover clientes arrastrando, igual en Semana y Mes, con ratón o con el dedo ════════
+     Se toma de donde se vea: una lista, la tarjeta del camión o el punto en el mapa. data-mv = ruta|cliente|día; sin cliente es la
+     ruta completa. Mientras se lleva, cada día dice con cuántas paradas quedaría y si llega a tiempo. Al soltar, a lo sumo una pregunta. */
+  function mv(rutaId, id, f) { return ' data-mv="' + att((rutaId || '') + '|' + (id || '') + '|' + (f || '')) + '"'; }
+  function datosV() { return P42.vista === 'mes' ? P43.mes : P42.vista === 'semana' ? P42.d : null; }
+  function idsDe(r) { return (r.ids || r.paradas.map(function (p) { return p.clienteId; })).map(Number); }
+  function buscaR(T, rutaId) { var o = null; T.dias.forEach(function (d) { d.rutas.forEach(function (r) { if (r.rutaId === rutaId) o = { d: d, r: r }; }); }); return o; }
+  function topeR(T, placa) { return Number(((T.vehiculos || []).filter(function (v) { return v.placa === placa; })[0] || {}).tope) || 14; }
+  /* la ruta que lo recibiría si se suelta en ese día */
+  function recibe(T, d, dest, id, de) {
+    var R = d.rutas.filter(function (r) { return r.tipo !== 'planta'; }), q = dest && R.filter(function (r) { return r.rutaId === dest; })[0]; if (q) return q;
+    return R.filter(function (r) { return r.estadoPlan === 'borrador'; })[0] || (P42.vista === 'semana' && id ? (lugares(T, id, de || '').filter(function (x) { return x.d === d; })[0] || {}).r : null) || R[0] || null;
+  }
+  /* cómo quedaría: k paradas ese día · no: por qué no se puede · mal: aviso · bien: lo que está en orden */
+  function juicio(T, g, d, dest) {
+    var k = d.rutas.reduce(function (a, r) { return a + idsDe(r).length; }, 0), J = { k: k, no: '', mal: '', bien: '' }, L = g.ids, x = g.rutaId && buscaR(T, g.rutaId), nuevos = x && x.d === d ? 0 : L.length;
+    if (d.pasado) { J.no = 'ya pasó'; return J; } if (d.feriado) { J.no = 'es feriado'; return J; } if (N.pm && !d.mes) { J.no = 'es de otro mes'; return J; }
+    if (x && x.d === d && (g.toda || !dest || dest === g.rutaId)) { J.no = 'está aquí'; J.igual = 1; return J; }
+    var pr = N.pr || N.pm, ot = g.toda && x && d.rutas.filter(function (r) { return r.conductor === x.r.conductor; })[0]; if (ot && !pr) { J.no = pila(ot.conductor) + ' ya tiene ruta ese día'; return J; }
+    if (!(ot && pr) && d.rutas.some(function (r) { return r.rutaId !== g.rutaId && idsDe(r).some(function (i) { return L.indexOf(i) >= 0; }); })) { J.no = L.length > 1 ? 'uno de ellos ya va ese día' : 'ya va ese día'; return J; }
+    var r = g.toda ? null : recibe(T, d, dest, L.length === 1 ? L[0] : 0, g.rutaId); J.k = k + nuevos; J.r = r;
+    if (r && !pr && idsDe(r).length + L.length > topeR(T, r.vehiculo)) { J.no = r.vehiculo + ' ya va lleno'; return J; }
+    var ta = 0, an = 0, mx = 0; L.forEach(function (id) { var c = p398Cliente_(id, T); if (!c || c.recurrente || c.estado === 'recurrente') return; var v = p398VencePara_(c, d.fecha, g.rutaId), dl = v ? p398Dias_(v, d.fecha) : 0; if (dl > 0) { ta++; mx = Math.max(mx, dl); } else if (dl < 0) { an++; mx = Math.max(mx, -dl); } });
+    if (ta) J.mal = L.length > 1 ? n(ta, 'queda tarde', 'quedan tarde') : n(mx, 'día', 'días') + ' tarde'; else if (L.length === 1) J.bien = an ? n(mx, 'día', 'días') + ' antes de su fecha' : p398Cliente_(L[0], T) ? 'a tiempo' : '';
+    if (r && L.length === 1 && P42.vista === 'semana') { var q = lugares(T, L[0], g.rutaId).filter(function (y) { return y.r === r; })[0]; if (q && q.mal) J.mal = (J.mal ? J.mal + ' · ' : '') + q.mal; }
+    J.ti = P42.vista === 'mes' && !g.rutaId && !pr ? 'se abre el día para revisarlo y guardarlo' : r ? (r.vehiculo + ' · ' + pila(r.conductor)) : g.toda ? '' : 'abre una ruta nueva'; return J;
+  }
+  var A = null; /* lo que se está llevando */
+  function sinDestinos() { var m = escr(); return P42.vista === 'semana' ? m === 'cel' || areaSem() === 'mapa' : m === 'cel' || (N.mesAb && m !== 'esc' && !grande()); }
+  function toma(el, e) {
+    var T = datosV(), v = el.dataset.mv.split('|'), id = Number(v[1]) || 0; if (!T) return null; var x = v[0] && buscaR(T, v[0]); if (v[0] && !x) return null;
+    var g = { rutaId: v[0], ids: id ? [id] : x ? idsDe(x.r) : [], toda: !id, f: x ? x.d.fecha : '', el: el, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, p: e.pointerId, dedo: e.pointerType !== 'mouse' };
+    if (!g.ids.length || (x && !abierta(x.d))) return null; if (!g.rutaId && id && N.sel[id] && P42.vista === 'semana') g.ids = Object.keys(N.sel).map(Number);
+    var c = T.clientes[id] || {}; g.nom = g.toda ? 'Toda la ruta de ' + x.r.vehiculo : g.ids.length > 1 ? n(g.ids.length, 'cliente', 'clientes') : c.nombre || 'Cliente ' + id; g.sub = g.toda ? n(g.ids.length, 'parada', 'paradas') + ' del ' + p42Dia_(g.f) : g.f ? 'Sale del ' + p42Dia_(g.f) : 'Sin día';
+    g.c = x ? colorR(x.d, x.r) : '#14306b'; return g;
+  }
+  function empieza() {
+    var g = A, T = datosV(), p = $('pantalla-plan'); g.on = 1; clearTimeout(g.t); if (P42.vista === 'mes') { previaM(''); paraMes(); } else cerca(0); N.drag = g; P43.drag = { t: 'pn' };
+    g.el.classList.add('pn-sale'); p.classList.add('lleva'); document.documentElement.classList.add('pn-mano'); try { getSelection().removeAllRanges(); } catch (x) { /* sin selección */ } try { p.setPointerCapture(g.p); } catch (x) { /* puntero ya suelto */ }
+    if (g.dedo && navigator.vibrate) try { navigator.vibrate(12); } catch (x) { /* no vibra */ }
+    var f = g.fan = document.createElement('div'); f.id = 'pn-fan'; f.setAttribute('role', 'status'); f.style.setProperty('--c', g.c); f.innerHTML = '<i></i><div><b>' + esc(g.nom) + '</b><small>' + esc(g.sub) + '</small></div>'; p.appendChild(f);
+    if (sinDestinos()) {
+      var D = T.dias.filter(function (d) { return P42.vista === 'semana' || d.mes || !N.pm; }), b = g.ban = document.createElement('div'); if (P42.vista === 'mes') D = D.filter(function (d) { return d.fecha >= lunes(T.hoy); }); b.id = 'pn-ban'; b.className = P42.vista === 'mes' ? 'm' : ''; b.setAttribute('aria-label', 'Días');
+      b.innerHTML = '<p>Suéltalo en un día</p><div class="g">' + D.map(function (d, i) { var q = p42Dia_(d.fecha).split(' '); return '<div class="bdd" data-f="' + d.fecha + '"' + (i || P42.vista !== 'mes' ? '' : ' style="grid-column:' + d.dow + '"') + '><small>' + q[0] + '</small><b>' + q[1] + '</b></div>'; }).join('') + '</div>'; p.appendChild(b);
+      p.classList.add('conban');
+    }
+    marcaD(); lleva(g); borde();
+  }
+  /* cada día, con lo que pasaría si se suelta ahí */
+  function marcaD() {
+    var g = A, T = datosV(); if (!g || !T) return; g.J = {}; T.dias.forEach(function (d) { g.J[d.fecha] = juicio(T, g, d, ''); });
+    [].forEach.call(document.querySelectorAll('#p43-s-tb>.pn-co,#p43-s-li section,#p43-m-cal .di,#p43-m-ti .bd,#pn-ban .bdd'), function (e) { var J = g.J[e.dataset.f]; if (!J) return; e.dataset.ar = J.igual ? 'igual' : J.no ? 'no' : J.mal ? 'mal' : 'si'; e.dataset.k = J.no && !J.igual ? '' : J.k; e.dataset.kt = J.igual ? 'Está aquí' : J.no ? '' : n(J.k, 'parada', 'paradas'); });
+  }
+  function blanco(g) {
+    var u = document.elementFromPoint(g.x, g.y), e = u && u.closest('#pn-ban .bdd,#p43-s-tb>.pn-co,#p43-m-cal .di,#p43-m-ti .bd,#p43-s-li :is(.lr,.lv)'); if (!e) return null; if (g.ban && !e.closest('#pn-ban')) return null;
+    if (e.matches('.lr,.lv')) { var s = e.closest('section'); if (e.matches('.lv') && !e.dataset.v) return null; return { e: e, f: s.dataset.f, r: e.dataset.r || '', lin: 1 }; }
+    var r = e.matches('.pn-co') && u.closest('.pn-ru'); return { e: r || e, dia: e, f: e.dataset.f, r: r ? r.dataset.r : '' };
+  }
+  function lleva(g) {
+    if (!g.on) return; var B = blanco(g), T = datosV(), a = g.fan; if (B && B.dia && !B.dia.dataset.ar) marcaD();
+    var cl = B ? B.f + '|' + B.r : ''; if (cl === g.cl) { pon(g); return; } g.cl = cl; g.B = B; [].forEach.call(document.querySelectorAll('#pantalla-plan .pn-aqui'), function (x) { x.classList.remove('pn-aqui'); });
+    var s = a.querySelector('small'); if (!B || !T) { a.className = ''; s.textContent = g.sub; pon(g); return; }
+    var d = T.dias.filter(function (y) { return y.fecha === B.f; })[0], J = g.Jb = d ? juicio(T, g, d, B.r) : { no: 'no se puede' }; if (!J.no) B.e.classList.add('pn-aqui'); a.className = J.igual ? '' : J.no ? 'no' : J.mal ? 'mal' : 'si';
+    s.innerHTML = '<strong>' + p42Dia_(B.f) + '</strong> · ' + (J.no ? J.no : 'quedaría con ' + n(J.k, 'parada', 'paradas') + (J.mal || J.bien ? ' · <em>' + (J.mal || J.bien) + '</em>' : '')) + (J.ti && !J.no ? '<span>' + esc(J.ti) + (J.r && J.r.estadoPlan === 'publicada' && !N.pr && !N.pm ? ' · ya publicada' : '') + '</span>' : ''); pon(g);
+  }
+  /* la ficha sigue al puntero sin tapar el día donde se va a soltar */
+  function pon(g) {
+    var a = g.fan, w = a.offsetWidth, h = a.offsetHeight, x = g.x + (g.dedo ? -w / 2 : 14), y = g.y + (g.dedo ? -h - 26 : 16), t = g.ban && g.ban.offsetTop; if (t && y + h > t - 8) y = t - h - 8;
+    a.style.transform = 'translate(' + Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px,' + Math.max(6, Math.min(innerHeight - h - 6, y)) + 'px)';
+  }
+  /* cerca de un borde, la página (o el tablero) corre sola */
+  function borde() {
+    var g = A; if (!g || !g.on) return; var v = 0; if (!g.ban) { if (g.y < 90) v = -(90 - g.y) / 6; else if (g.y > innerHeight - 60) v = (g.y - innerHeight + 60) / 5; if (v) { window.scrollBy(0, v); lleva(g); } }
+    var t = $('p43-s-tb'); if (!g.ban && t && P42.vista === 'semana' && t.scrollWidth > t.clientWidth + 4) { var r = t.getBoundingClientRect(), h = g.x > r.right - 50 ? 9 : g.x < r.left + 40 && g.x > r.left - 30 ? -9 : 0; if (h) { t.scrollLeft += h; lleva(g); } }
+    requestAnimationFrame(borde);
+  }
+  function suelta(no) {
+    var g = A; A = null; if (!g) return; clearTimeout(g.t); if (g.mapa) g.mapa.dragging.enable(); if (!g.on) return; N.tv = Date.now(); N.drag = null; P43.drag = null;
+    var B = no ? null : g.B, J = B && g.Jb, si = B && J && !J.no, a = g.fan, p = $('pantalla-plan'); p.classList.remove('lleva', 'conban'); document.documentElement.classList.remove('pn-mano'); g.el.classList.remove('pn-sale');
+    [].forEach.call(document.querySelectorAll('#pantalla-plan [data-ar]'), function (e) { e.removeAttribute('data-ar'); }); [].forEach.call(document.querySelectorAll('#pantalla-plan .pn-aqui'), function (e) { e.classList.remove('pn-aqui'); });
+    /* la ficha entra en el día, o vuelve a su lugar */
+    var z = (si ? B.e : g.el).getBoundingClientRect(), x = si ? z.left + z.width / 2 - a.offsetWidth / 2 : z.width ? z.left : g.x0, y = si ? z.top + Math.min(z.height / 2, 60) - a.offsetHeight / 2 : z.width ? z.top : g.y0;
+    if (sinMov()) a.remove(); else { a.style.transition = 'transform .28s cubic-bezier(.22,1,.36,1),opacity .28s'; a.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (si ? .35 : .9) + ')'; a.style.opacity = '0'; setTimeout(function () { a.remove(); }, 300); }
+    if (g.ban) { g.ban.classList.add('fin'); setTimeout(function () { g.ban.remove(); }, sinMov() ? 0 : 220); }
+    if (si) { cierraR(); if (!sinMov()) B.e.animate([{ boxShadow: '0 0 0 0 rgba(11,83,148,.5)' }, { boxShadow: '0 0 0 14px rgba(11,83,148,0)' }], { duration: 520 }); hazlo(g, B); } else if (B && J.no && !J.igual) avisoToast((g.toda ? 'La ruta' : g.ids.length > 1 ? 'Esos clientes' : p42Corto_(g.nom)) + ' no se movió: ' + (J.no === 'ya pasó' || J.no.indexOf('es ') === 0 ? 'ese día ' : '') + J.no + '.');
+  }
+  function hazlo(g, B) {
+    if (B.lin) { N.sel = {}; cambia(function (S) { var k = 0; g.ids.forEach(function (id) { if (pone(S, id, B.f, B.r || (k ? N.pr.ur : 'nueva!'), null, g.rutaId)) k++; }); return k ? undefined : false; }); return; }
+    if (g.toda) return p43MMoverRuta_(g.rutaId, g.f, B.f);
+    if (P42.vista === 'semana') return mover(g.ids.map(function (id) { return { rutaId: g.rutaId, id: id }; }), B.f, B.r);
+    if (g.rutaId) p43MMover_(g.ids[0], g.rutaId, g.f, B.f); else pv26MesAbrir_(g.ids[0], B.f);
+  }
+  (function () {
+    var raiz = $('pantalla-plan'); if (!raiz) return;
+    document.addEventListener('pointerdown', function (e) {
+      if (A && e.pointerId !== A.p) { suelta(1); return; } if (e.button || !e.target.closest) return; var cr = $('pn-cr'); if (cr && !e.target.closest('#pn-cr')) { if (!e.target.closest('.mr')) cierraR(); }
+      var el = e.target.closest('#pantalla-plan [data-mv]'); if (!el || e.target.closest('input,label,.pn-as,.pn-sg,.pn-ar')) return; var g = toma(el, e); if (!g) return; A = g;
+      /* si se toma un punto del mapa, el mapa se queda quieto */
+      var m = el.closest('.leaflet-container') && (P42.vista === 'mes' ? PV26.mapaMes : P42.map); if (m && m.dragging.enabled()) { g.mapa = m; m.dragging.disable(); m._pnU = 1; }
+      if (g.dedo) g.t = setTimeout(function () { if (A === g) empieza(); }, 330);
+    }, true);
+    document.addEventListener('pointermove', function (e) { var g = A; if (!g || e.pointerId !== g.p) return; g.x = e.clientX; g.y = e.clientY; if (!g.on) { var d = Math.hypot(g.x - g.x0, g.y - g.y0); if (g.dedo) { if (d > 9) suelta(1); return; } if (d < 6) return; empieza(); } lleva(g); });
+    document.addEventListener('pointerup', function (e) { if (A && e.pointerId === A.p) { A.x = e.clientX; A.y = e.clientY; if (A.on) lleva(A); suelta(); } }, true);
+    document.addEventListener('pointercancel', function (e) { if (A && e.pointerId === A.p) suelta(1); }, true);
+    /* con el dedo: mientras se lleva algo, la página no se desliza */
+    document.addEventListener('touchmove', function (e) { if (A && A.on) e.preventDefault(); }, { passive: false });
+    document.addEventListener('contextmenu', function (e) { if (A && A.dedo) e.preventDefault(); });
+    document.addEventListener('dragstart', function (e) { if (e.target.closest && e.target.closest('#pantalla-plan [data-mv]')) e.preventDefault(); }, true);
+    document.addEventListener('click', function (e) { if (N.tv && Date.now() - N.tv < 350 && e.target.closest('#pantalla-plan')) { e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (A && A.on) { e.stopPropagation(); suelta(1); } else if ($('pn-cr')) { e.stopPropagation(); cierraR(); } }, true);
+    window.addEventListener('blur', function () { if (A) suelta(1); }); window.addEventListener('scroll', function () { if (!A) cierraR(); }, { passive: true });
+  })();
+  /* ── la tarjeta del camión en el Mes se abre ahí mismo, con sus clientes ── */
+  function cierraR() { var c = $('pn-cr'); if (c) c.remove(); [].forEach.call(document.querySelectorAll('.mr.abre'), function (x) { x.classList.remove('abre'); }); }
+  function abreR(rutaId, el) {
+    var ya = $('pn-cr') && $('pn-cr').dataset.r === rutaId, x = buscaR(P43.mes, rutaId), M = P43.mes; cierraR(); if (ya || !x) return; if (P43.mesSel !== x.d.fecha) { paraMes(); miraM(x.d.fecha); }
+    el = document.querySelector('#p43-m-cal .di[data-f="' + x.d.fecha + '"] .mr[data-r="' + rutaId + '"]') || el; el.classList.add('abre'); var c = document.createElement('div'), r = el.getBoundingClientRect(); c.id = 'pn-cr'; c.dataset.r = rutaId; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'Clientes de ' + x.r.vehiculo);
+    c.innerHTML = '<header><i style="background:' + colorR(x.d, x.r) + '"></i><div><b>' + esc(x.r.vehiculo) + ' · ' + esc(pila(x.r.conductor)) + '</b><small>' + p42Dia_(x.d.fecha) + ' · arrastra un cliente a otro día</small></div>' + bot('pn-ic', 'Planificar2.mCierra()', I.x, ' aria-label="Cerrar"') + '</header><ol>' + idsDe(x.r).map(function (id, i) { var k = M.clientes[id] || { nombre: 'Cliente ' + id }; return '<li class="pn-pa"' + mv(rutaId, id, x.d.fecha) + '>' + bot('pa', 'Planificar2.mCierra();p43MElegir_(' + id + ",'" + att(rutaId) + "','" + x.d.fecha + "')", '<span class="nu">' + (i + 1) + '</span><span class="tx"><b>' + esc(k.nombre) + '</b><small>' + esc(titulo(k.zona)) + '</small></span><span class="asa">' + ASA + '</span>', ' title="Arrástralo a otro día, o tócalo para elegir el día"') + '</li>'; }).join('') + '</ol><footer>' + bot('pn-b', "Planificar2.mCierra();Planificar2.mRutaDia('" + att(rutaId) + "')", 'Mover toda la ruta') + '</footer>';
+    $('pantalla-plan').appendChild(c); var w = c.offsetWidth, h = c.offsetHeight, l = r.right + 8 + w < innerWidth - 8 ? r.right + 8 : r.left - 8 - w > 8 ? r.left - 8 - w : Math.max(8, innerWidth - w - 8); c.style.left = l + 'px'; c.style.top = Math.max(66, Math.min(innerHeight - h - 10, r.top - 10)) + 'px'; c.style.transformOrigin = (l > r.left ? '0' : '100%') + ' 30px';
+  }
+  var ASA = s_('<path d="M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1"/>');
+  function s_(d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">' + d + '</svg>'; }
+  function rutaDia(rutaId) {
+    var M = P43.mes, x = buscaR(M, rutaId); if (!x) return; var g = { rutaId: rutaId, ids: idsDe(x.r), toda: 1 };
+    abrirHojaIni_('<div class="pn-hoja"><header><div><h2>Mover toda la ruta</h2><p>' + esc(x.r.vehiculo) + ' · ' + esc(pila(x.r.conductor)) + ' · ' + n(g.ids.length, 'parada', 'paradas') + ' del ' + p42Dia_(x.d.fecha) + '</p></div>' + bot('pn-ic', 'cerrarHojaIni_()', I.x, ' aria-label="Cerrar"') + '</header><div class="pn-cua">' + M.dias.filter(function (d) { return (d.mes || !N.pm) && abierta(d) && d.dow <= 6 && d !== x.d; }).map(function (d) { var J = juicio(M, g, d, ''); return bot('', "cerrarHojaIni_();p43MMoverRuta_('" + att(rutaId) + "','" + x.d.fecha + "','" + d.fecha + "')", '<b>' + p42Dia_(d.fecha) + '</b><small>' + (J.no || n(J.k, 'parada', 'paradas')) + '</small>', J.no ? ' disabled' : ''); }).join('') + '</div></div>'); var v = document.querySelector('.ini-velo'); if (v) v.classList.add('pn-velo');
+  }
+  /* ── una sola pregunta al mover: junta lo de la fecha y lo de la ruta publicada; si todo está en orden, no pregunta ── */
+  function unaPregunta(T, L, de, f, pubs, nom, toda, hacer) {
+    var hoy = T.hoy || f48Hoy_(), av = p398Avisos_(L, f, de, T).filter(function (a) { if (a.tipo === 'info') return false; if (a.tipo !== 'tarde') return true; var c = p398Cliente_(a.clienteId, T), v = c && p398VencePara_(c, f, de); return !(v && v < hoy); }); /* a quien ya venció no se le puede poner fecha a tiempo: preguntar no ayuda */
+    if (!pubs.length && !av.length) return hacer();
+    preguntar({ titulo: pubs.length ? 'La ruta ya está publicada' : 'Revisar la fecha', icono: '!', boton: !pubs.length ? 'Poner de todos modos' : de ? 'Sí, mover' : 'Sí, agregar',
+      texto: '<b>' + esc(nom) + '</b> ' + (de ? (toda ? 'pasa completa al' : 'pasa al') : L.length > 1 ? 'quedan el' : 'queda el') + ' <b>' + p42Dia_(f) + '</b>.' + (pubs.length ? ' A <b>' + pubs.map(esc).join('</b> y a <b>') + '</b> le cambia la ruta en su teléfono.' : '') + (av.length ? '<br><br>' + av.slice(0, 5).map(function (a) { return '<b>' + esc(a.nombre) + '</b>: ' + esc(a.texto); }).join('.<br>') + (av.length > 5 ? '.<br>y ' + (av.length - 5) + ' más' : '') + '.' : ''), alAceptar: hacer });
+  }
+  function publicadas(L) { var P = L.filter(function (q) { return q && q.estadoPlan === 'publicada'; }).map(function (q) { return q.conductor; }); return P.filter(function (c, i) { return P.indexOf(c) === i; }); }
+  function libreD(rutaId) { if (rutaId && p399Pendiente_(null, rutaId)) { avisoToast('Guarda o descarta primero los cambios del Día antes de modificar esta ruta.'); return false; } return true; }
+  function movM(id, rutaId, de, a) {
+    var M = P43.mes, x = M && buscaR(M, rutaId), d = M && diaM(M, a); if (!x || !d || !libreD(rutaId)) return; var r = recibe(M, d, '', id, rutaId); if (r && !libreD(r.rutaId)) return;
+    unaPregunta(M, [id], rutaId, a, publicadas([x.r, r]), (M.clientes[id] || {}).nombre || 'Cliente ' + id, 0, function () { p43EnviarTraslado_(rutaId, id, a, r && String(r.rutaId).indexOf('nueva') ? r.rutaId : '', p42Corto_((M.clientes[id] || {}).nombre || ''), function () { if (P42.vista === 'mes') P43.mesSel = a; }); });
+  }
+  function movR(rutaId, de, a, vuelta) {
+    var M = P43.mes, x = M && buscaR(M, rutaId), d = M && diaM(M, a); if (!x || !d) { if (vuelta) avisoToast('Abre ese mes para poder deshacer.'); return; } if (!libreD(rutaId)) return; var r = x.r, hacer = function () {
+      x.d.rutas = x.d.rutas.filter(function (q) { return q !== r; }); d.rutas.push(r); r._g = 'g'; P43.mesSel = a; p43Mes_(false); p43Aviso_('Guardando la ruta de ' + pila(r.conductor) + '…', 'g');
+      var mal = function (t) { r._g = 0; avisoToast(t); refrescar(); };
+      pide('api_planMoverRuta', [PIN, rutaId, a], function (z) { if (!z || !z.ok) return mal((z && z.error) || 'No se pudo mover la ruta.'); r._g = 'ok'; P42.d = null; if (vuelta) p43Aviso_('Deshecho: la ruta volvió al ' + p42Dia_(a)); else ofrece('La ruta de ' + pila(r.conductor) + ' pasó al ' + p42Dia_(a), function () { movR(rutaId, a, de, 1); }); refrescar(); }, function (e) { mal(e + ': la ruta no se movió.'); });
+    }; if (vuelta) return hacer(); unaPregunta(M, idsDe(r), rutaId, a, publicadas([r]), 'La ruta de ' + pila(r.conductor), 1, hacer);
+  }
+  p43MMover_ = function (id, rutaId, de, a) { if (N.pm) { cambiaM(function (M) { return poneM(M, id, a, rutaId); }); return; } movM(Number(id), rutaId, de, a); };
+  p43MMoverRuta_ = (function (o) { return function (rutaId, de, a) { if (N.pm) return o.apply(this, arguments); movR(rutaId, de, a); }; })(p43MMoverRuta_);
+  /* ── «Deshacer»: unos segundos después de mover ── */
+  function ofrece(t, fn) {
+    var e = $('pn-dz'), a = $('p43-av'); if (a) a.classList.remove('on'); if (e) e.remove(); e = document.createElement('div'); e.id = 'pn-dz'; e.setAttribute('role', 'status'); e.innerHTML = '<span>' + I.ok + esc(t) + '</span><button type="button">Deshacer</button><i></i>'; (P42.vista && $('pantalla-plan') || document.body).appendChild(e);
+    var q = function () { clearTimeout(e._t); e.classList.add('fin'); setTimeout(function () { e.remove(); }, 260); }; e.lastChild.previousSibling.onclick = function () { q(); fn(); }; var arma = function () { e._t = setTimeout(q, 9000); }; arma(); e.addEventListener('pointerenter', function () { clearTimeout(e._t); e.classList.add('quieto'); }); e.addEventListener('pointerleave', function () { e.classList.remove('quieto'); clearTimeout(e._t); arma(); });
+  }
+  /* de dónde salió, para poder volver: la ruta, su día y el orden que tenía */
+  function memoria(o) { var T = datosV(), x = T && o.rutaId && buscaR(T, o.rutaId); if (!x) return; o.de = x.d.fecha; o.ord = idsDe(x.r); o.otras = x.d.rutas.length > 1; o.era = { conductor: x.r.conductor, vehiculo: x.r.vehiculo, horaSalida: x.r.horaSalida, pub: x.r.estadoPlan === 'publicada' }; }
+  function vuelve1(o) {
+    if (o.lote > 1 || o.pedida || o.vuelta) return null; var solo = o.ord && o.ord.length < 2; if (o.rutaId && (!o.de || (solo && o.otras))) return null;
+    return function () {
+      N.ops = N.ops.filter(function (x) { return x !== o; }); if (o.de) { if (P42.vista === 'mes') P43.mesSel = o.de; else P42.dSel = o.de; }
+      if (!o.rutaId) { p43Aviso_('Deshaciendo…', 'g'); reponer(o.dest, o.f, null, o.id, function (ok, e) { if (ok) p43Aviso_('Deshecho: ' + o.nombre + ' quedó sin día'); else avisoToast(e || 'No se pudo deshacer.'); refrescar(); }); return; }
+      enviar({ rutaId: o.dest, id: o.id, f: o.de, dest: solo ? '' : o.rutaId, nombre: o.nombre, ruta: o.ruta, vuelta: 1, vord: o.ord, como: solo ? o.era : null }); repintar(); siguiente();
+    };
+  }
+  /* deja una ruta con el orden dado (ord) o sin un cliente (fuera), leyendo antes cómo está guardada */
+  function reponer(rutaId, f, ord, fuera, listo, como) {
+    var mal = function (e) { listo(false, e); }; pide('api_planSemana', [PIN, f], function (S) {
+      var x = S && S.ok && buscaR(S, rutaId); if (!x) return mal('No encontré la ruta.'); var P = x.r.paradas.slice(), ids = P.map(function (p) { return Number(p.clienteId); }); if (P.some(function (p) { return p.hecha; })) return ord ? listo(true) : mal('Esa ruta ya empezó.');
+      if (fuera) { P = P.filter(function (p) { return Number(p.clienteId) !== Number(fuera); }); if (P.length === ids.length) return listo(true); if (!P.length) { pide('api_borrarPlan', [PIN, rutaId], function (z) { listo(!!(z && z.ok), z && z.error); }, mal); return; } }
+      else { if (ids.length !== ord.length || ids.some(function (i) { return ord.indexOf(i) < 0; }) || (ids.join() === ord.join() && !(como && (como.conductor !== x.r.conductor || como.vehiculo !== x.r.vehiculo)))) return listo(true); P.sort(function (a, b) { return ord.indexOf(Number(a.clienteId)) - ord.indexOf(Number(b.clienteId)); }); }
+      var r = como ? Object.assign({}, x.r, { conductor: como.conductor, vehiculo: como.vehiculo, horaSalida: como.horaSalida || x.r.horaSalida }) : x.r, K = p42Calc_({ horaSalida: r.horaSalida, paradas: P }, S); pide('api_guardarPlan', [PIN, { rutaId: rutaId, fecha: f, conductor: r.conductor, vehiculo: r.vehiculo, horaSalida: r.horaSalida || '', estadoPlan: r.estadoPlan, tipo: r.tipo || 'recoleccion', regresoMin: Math.round(K.regreso), paradas: P.map(function (p, i) { return { clienteId: p.clienteId, origen: p.origen || '', horaPlan: plHH_(K.p[i].lleg) }; }) }], function (z) { listo(!!(z && z.ok), z && z.error); }, mal);
+    }, mal);
+  }
 
   /* ════════ acciones ════════ */
   p399Barra_ = function () { /* los selectores viven en el encabezado */ }; p399Banner_ = function () { /* el aviso va bajo la barra de pulso */ }; p399Alto_ = function () { /* el alto lo da la hoja de estilo */ };
@@ -1479,8 +1645,7 @@ window.Planificar2 = (function () {
     prDescarta: function () { if (!cambios().L.length) return salePrueba(); preguntar({ titulo: 'Descartar la prueba', icono: '!', boton: 'Descartar', texto: 'La semana vuelve a como está guardada.', alAceptar: function () { salePrueba(); p43Aviso_('Prueba descartada. No se guardó nada.'); } }); },
     prRuta: function (id, k, v) { rutaPr(id, function (r) { r[k] = v; }); }, prVacia: function (id) { rutaPr(id, function (r, d, S) { r.paradas.slice().forEach(function (p) { saca(S, p.clienteId, id); }); d.rutas = d.rutas.filter(function (x) { return x !== r; }); }); },
     simFechas: function () { fechas(N.pr.nota.fe, 'Fuera de su fecha', 'La propuesta los pone antes o después del día que les toca.'); }, noCaben: function () { var r = N.pr.nota; abrirHojaIni_('<div class="pn-hoja"><header><div><h2>No caben esta semana</h2><p>Quedan sin día, en Clientes</p></div>' + bot('pn-ic', 'cerrarHojaIni_()', I.x, ' aria-label="Cerrar"') + '</header><ul class="pn-ul">' + r.nc.map(function (x) { return '<li><b>' + esc(r.nom[x.id] || (P42.d.clientes[x.id] || {}).nombre || x.id) + '</b><small>' + esc(x.motivo || '') + '</small></li>'; }).join('') + '</ul></div>'); document.querySelector('.ini-velo').classList.add('pn-velo'); },
-    tomar: function (e, rutaId, id) { cerca(0); N.drag = { rutaId: rutaId, id: id }; try { e.dataTransfer.setData('text/plain', String(id)); e.dataTransfer.effectAllowed = 'move'; } catch (x) { /* navegador viejo */ } setTimeout(function () { $('p43-sem').classList.add('arr'); }, 0); }, soltado: function () { N.drag = null; $('p43-sem').classList.remove('arr'); [].forEach.call(document.querySelectorAll('#p43-sem .sob'), function (x) { x.classList.remove('sob'); }); },
-    sobre: function (e, el) { if (!N.drag) return; e.preventDefault(); el.classList.add('sob'); }, soltar: function (e, f, rutaId) { e.preventDefault(); e.stopPropagation(); var g = N.drag; API.soltado(); if (!g || (g.rutaId && g.rutaId === rutaId)) return; var L = !g.rutaId && N.sel[g.id] ? Object.keys(N.sel).map(function (x) { return { rutaId: '', id: Number(x) }; }) : [{ rutaId: g.rutaId, id: g.id }]; mover(L, f, rutaId); },
+    mAbre: abreR, mCierra: cierraR, mRutaDia: rutaDia,
     salir: function (h) { ED.horaSalida = h; plSucio_(); }, tecla: function (e, k) { if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault(); var j = k + (e.key === 'ArrowUp' ? -1 : 1); if (j < 0 || j >= ED.paradas.length) return; plMoverA_(k, j); var b = document.querySelector('#p43-dia .pn-fp[data-i="' + j + '"] .nu'); if (b) b.focus(); },
     mProbar: function () { entraM(); }, mSale: saleM, mAtras: function () { saltaM('at', 'ad'); }, mAdelante: function () { saltaM('ad', 'at'); }, mAcomoda: acomodaM, mBlanco: blancoM, mAplica: aplicaM, mLista: listaM, mRecorre: recorreM, mCliente: function (id) { clienteM(id || N.mc); }, mModo: function (v) { paraMes(); N.mm = v; N.mh = N.rf = ''; N.mc = 0; selM(); marcaM(); mesPanel(); pv26MesMapa_(true); }, mRuta: mRuta, sRuta: sRuta, mPanel: function () { N.mesP = !N.mesP; $('p43-mes').classList.toggle('solo', N.mesP); $('pn-mpa').setAttribute('aria-pressed', String(!N.mesP)); pv26MesMapa_(); },
     mDescarta: function () { if (!cambiosM().L.length) return saleM(); preguntar({ titulo: 'Descartar la prueba', icono: '!', boton: 'Descartar', texto: 'El mes vuelve a como está guardado.', alAceptar: function () { saleM(); p43Aviso_('Prueba descartada. No se guardó nada.'); } }); },
