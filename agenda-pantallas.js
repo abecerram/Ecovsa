@@ -207,6 +207,7 @@
     const integrada = window.parent !== window ? parametros.get('integrada') : '';
     if (integrada) {
       document.body.classList.add('ag2-integrada');
+      document.documentElement.classList.toggle('lg-agenda', integrada === 'logistica');
       try {
         const interfaz = parent.document.documentElement;
         const tema = () => { document.documentElement.dataset.pgPiel = interfaz.dataset.pgPiel || 'clara'; };
