@@ -2614,13 +2614,8 @@ Escribe parte del número — <b>0412</b> encuentra <b>ECV-2026-0412</b> — o e
 <div id="mt-cuerpo"></div>
 </section>
 
-<section id="pantalla-dfin" class="pantalla">
-<div class="cr-tt"><div><h1>Disposición final</h1><div class="sub" id="df-sub"></div></div><span class="sp"></span>
-<div class="ini-seg" id="df-seg"></div>
-<div id="df-rango" style="display:none;gap:6px;align-items:center"><input type="date" id="df-d"><input type="date" id="df-h"><button class="pl-btn a" onclick="dfRango_()">Ver</button></div>
-<input id="df-q" class="df-q" placeholder="🔍 Buscar acta o recibo…" onkeydown="if(event.key==='Enter')dfBuscar_(this.value)"></div>
-<div id="df-cuerpo"></div>
-</section>
+<!-- 3.161 · la pinta entregas-planta.js -->
+<section id="pantalla-dfin" class="pantalla"><div id="en3" class="pn"></div></section>
 
 <!-- api 3.36 · Fumigación (equipo propio, calendario aparte) -->
 <section id="pantalla-fumigacion" class="pantalla">
@@ -7346,127 +7341,11 @@ fHistorialC2_ = function(F){
     '<div class="c2-act"><button class="c2-btn" onclick="c2Certificados_()">📄 Certificados</button><button class="c2-btn" onclick="exportarVisitasC2_()">⬇ Exportar</button></div>';
 };
 
-/* ── 3a · Disposición final (logística) ── */
-var DF = { per: "mes", d: "", h: "", vista: "entrega", data: null, vuelo: false };
+/* ── 3a · Entregas a planta (logística) ── desde la 3.161 la pantalla vive en entregas-planta.js */
 var DF_MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-function dfIso_(d){ return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
-function dfRangoPer_(){
-  var h = hoyISO(), d = new Date(h + "T12:00:00");
-  if(DF.per === "semana"){ d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [dfIso_(d), h]; }
-  if(DF.per === "mes") return [h.slice(0, 8) + "01", h];
-  if(DF.per === "anio") return [h.slice(0, 5) + "01-01", h];
-  return [DF.d || h.slice(0, 8) + "01", DF.h || h];
-}
-function dfPer_(p){ DF.per = p; $("df-rango").style.display = p === "rango" ? "flex" : "none"; if(p !== "rango") dfCargar_(); else dfSeg_(); }
-function dfRango_(){ DF.d = $("df-d").value; DF.h = $("df-h").value; if(!DF.d || !DF.h || DF.d > DF.h){ toast("Revisa las dos fechas"); return; } dfCargar_(); }
-function dfSeg_(){
-  $("df-seg").innerHTML = [["semana","Semana"],["mes","Mes"],["anio","Año"],["rango","Rango…"]].map(function(x){ return '<button class="' + (DF.per === x[0] ? "on" : "") + '" onclick="dfPer_(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join("");
-}
-function dfCargar_(){
-  if(!esSupervisor()) return;
-  dfSeg_();
-  var r = dfRangoPer_();
-  if(DF.vuelo) return; DF.vuelo = true;
-  if(!DF.data) $("df-cuerpo").innerHTML = '<div class="pl-vacio">Cargando…</div>';
-  google.script.run.withSuccessHandler(function(x){
-    DF.vuelo = false;
-    if(!x || !x.ok){ $("df-cuerpo").innerHTML = '<div class="pl-vacio">' + esc((x && x.error) || "No se pudo cargar") + '</div>'; return; }
-    DF.data = x; dfPintar_();
-  }).withFailureHandler(function(){ DF.vuelo = false; $("df-cuerpo").innerHTML = '<div class="pl-vacio">Sin conexión. <button class="ini-lnk" onclick="dfCargar_()">Reintentar</button></div>'; })
-    .api_disposicionLogistica(PIN, r[0], r[1]);
-}
 function dfFecha_(iso){ if(!iso) return "—"; var p = iso.split("-"); return Number(p[2]) + " " + DF_MES[Number(p[1]) - 1]; }
-function dfSemana_(lunes){ var d = new Date(lunes + "T12:00:00"), f = new Date(d); f.setDate(f.getDate() + 6);
-  return d.getMonth() === f.getMonth() ? d.getDate() + "–" + f.getDate() + " " + DF_MES[f.getMonth()] : dfFecha_(lunes) + " – " + dfFecha_(dfIso_(f)); }
-function dfMesTxt_(m){ var M = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"]; return M[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4); }
-function dfPintar_(){
-  var x = DF.data; if(!x) return;
-  var A = x.acopio, h = "";
-  $("df-sub").textContent = "Recolección → acopio → entrega en planta → acta · " + dfFecha_(x.desde) + " al " + dfFecha_(x.hasta);
-  h += '<div class="df-flujo"><div><small>Recolectado</small><b>' + nIni_(x.recolectado.kg) + ' kg</b><span>' + x.recolectado.recibos + ' recibos · ' + x.recolectado.rutas + ' rutas</span></div>' +
-    '<div><small>En acopio · sin entregar</small><b class="am">' + nIni_(A.kg, 1) + ' kg</b><span>' + (A.kg ? A.recibos + ' recibos · lo más viejo: ' + A.diasViejo + (A.diasViejo === 1 ? ' día' : ' días') : 'nada pendiente') + '</span></div>' +
-    '<div><small>Entregado a planta</small><b>' + nIni_(x.entregado.kg) + ' kg</b><span>' + x.entregado.actas + (x.entregado.actas === 1 ? ' entrega · ' : ' entregas · ') + nIni_(x.entregado.bultos) + ' bultos</span></div>' +
-    '<div><small>Tratado en planta</small><b>' + nIni_(x.tratado.kg) + ' kg</b><span>' + x.tratado.ciclos + ' ciclos' + (x.tratado.porTratar ? ' · ' + nIni_(x.tratado.porTratar) + ' kg por tratar en el año' : '') + '</span></div></div>';
-  /* acopio */
-  var dias = A.porDia.slice(-8), mx = Math.max.apply(null, dias.map(function(d){ return d.kg; }).concat([1]));
-  h += '<div class="cr-card"><h3><span>Acopio · lo que falta entregar</span><button class="ini-lnk" onclick="mostrarTab(\'plan\')">Programar entrega en planta ›</button></h3>';
-  if(!A.kg) h += '<div class="df-ok">✓ Todo lo recolectado en los últimos 30 días tiene acta.</div>';
-  else h += '<div class="df-acop"><div><div class="big"><b>' + nIni_(A.kg, 1) + ' kg</b><span>' + A.recibos + ' recibos · ' + nIni_(A.bultos) + ' bultos · desde el ' + esc(nombreDia_(A.desde)) + '</span></div>' +
-      '<div class="mini"><div><b class="' + (A.diasViejo > Math.max(x.cadaDias || 0, 7) ? 'bad' : 'am') + '">' + A.diasViejo + (A.diasViejo === 1 ? ' día' : ' días') + '</b><small>lo más viejo</small></div>' +
-      '<div><b>bio ' + nIni_(A.tipos.bio, 1) + ' · punzo ' + nIni_(A.tipos.punzo, 1) + (A.tipos.anato ? ' · anato ' + nIni_(A.tipos.anato, 1) : '') + '</b><small>por tipo</small></div></div>' +
-      '<button class="pl-btn" style="margin-top:10px" onclick="dfDetalle_(\'\')">Ver los recibos en acopio</button></div>' +
-      '<div><div class="df-bars">' + dias.map(function(d){ return '<div title="' + esc(d.conductores.join(", ")) + '"><em>' + nIni_(d.kg) + '</em><i style="height:' + Math.max(4, d.kg / mx * 78) + '%"></i></div>'; }).join("") + '</div>' +
-      '<div class="df-bl">' + dias.map(function(d){ return '<span>' + esc(nombreDia_(d.fecha).split(" ").slice(0, 2).join(" ")) + '</span>'; }).join("") + '</div>' +
-      '<div class="df-nota">Lo recolectado cada día que todavía no entra en un acta.</div></div></div>';
-  h += '</div>';
-  /* balance */
-  h += '<div class="cr-card"><h3><span>Balance por ' + (DF.vista === "entrega" ? "entrega en planta" : (DF.vista === "semana" ? "semana" : "mes")) + '</span><span style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0">' +
-    '<span class="ini-seg">' + [["entrega","Por entrega"],["semana","Por semana"],["mes","Por mes"]].map(function(v){ return '<button class="' + (DF.vista === v[0] ? "on" : "") + '" onclick="DF.vista=\'' + v[0] + '\';dfPintar_()">' + v[1] + '</button>'; }).join("") + '</span>' +
-    '<button class="ini-lnk" onclick="dfInforme_(\'' + x.desde + '\',\'' + x.hasta + '\')">📄 Informe del periodo</button></span></h3>';
-  h += '<div class="df-tw"><table class="df-t">';
-  if(DF.vista === "entrega"){
-    h += '<tr><th>Entrega en planta</th><th>Recibos que cubre</th><th class="r">Recolectado</th><th class="r">En el acta</th><th class="r">Diferencia</th><th class="r">Días en acopio</th><th>Acta</th></tr>';
-    if(A.kg) h += '<tr class="pend" onclick="dfDetalle_(\'\')"><td><b>Pendiente</b><small>aún en acopio</small></td><td>' + (A.porDia.length ? dfFecha_(A.porDia[0].fecha) + (A.porDia.length > 1 ? ' al ' + dfFecha_(A.porDia[A.porDia.length - 1].fecha) : '') + ' · ' + A.recibos + ' rec.' : '—') + '</td><td class="r">' + nIni_(A.kg, 1) + ' kg</td><td class="r">—</td><td class="r am">' + nIni_(A.kg, 1) + ' kg</td><td class="r am">' + A.diasViejo + '</td><td class="am">sin acta</td></tr>';
-    x.entregas.forEach(function(e){
-      h += '<tr onclick="dfDetalle_(\'' + esc(e.actaId) + '\')"><td><b>' + esc(nombreDia_(e.fecha)) + '</b><small>' + esc(e.vehiculo || "—") + ' · ' + esc(String(e.operador).split(" ")[0]) + (e.llegada ? ' · ' + esc(e.llegada) : '') + '</small></td>' +
-        '<td>' + dfFecha_(e.desde) + (e.hasta && e.hasta !== e.desde ? ' al ' + dfFecha_(e.hasta) : '') + ' · ' + e.nRecibos + ' rec.</td>' +
-        '<td class="r">' + nIni_(e.kgRecibos, 1) + ' kg</td><td class="r">' + nIni_(e.kgActa, 1) + ' kg</td>' +
-        '<td class="r ' + (e.cuadra ? 'ok' : 'bad') + '">' + (e.cuadra ? '✓ 0' : '⚠ ' + (e.diferencia > 0 ? '+' : '') + nIni_(e.diferencia, 1) + ' kg') + '</td>' +
-        '<td class="r">' + e.diasAcopio + '</td><td class="lnk">' + esc(e.actaId) + '</td></tr>';
-    });
-    if(!x.entregas.length && !A.kg) h += '<tr><td colspan="7" class="df-vac">Sin entregas en este periodo.</td></tr>';
-  } else {
-    var L = DF.vista === "semana" ? x.semanas : x.meses, mxb = Math.max.apply(null, L.map(function(s){ return Math.max(s.recolectado, s.entregado); }).concat([1]));
-    h += '<tr><th>' + (DF.vista === "semana" ? "Semana" : "Mes") + '</th><th style="width:30%">Entregado · pendiente</th><th class="r">Recolectado</th><th class="r">Entregado</th><th class="r">Pendiente</th><th>Actas</th>' + (DF.vista === "mes" ? '<th></th>' : '') + '</tr>';
-    L.forEach(function(s){
-      var ult = DF.vista === "mes" ? [s.clave + "-01", dfIso_(new Date(Number(s.clave.slice(0, 4)), Number(s.clave.slice(5, 7)), 0, 12))] : null;
-      h += '<tr><td><b>' + (DF.vista === "semana" ? dfSemana_(s.clave) : dfMesTxt_(s.clave)) + '</b></td>' +
-        '<td><div class="df-bar"><i style="width:' + (s.entregado / mxb * 100) + '%;background:var(--ini-verde)"></i><i style="width:' + (s.pendiente / mxb * 100) + '%;background:var(--ini-ambar)"></i></div></td>' +
-        '<td class="r">' + nIni_(s.recolectado, 1) + ' kg</td><td class="r">' + (s.entregado ? nIni_(s.entregado, 1) + ' kg' : '—') + '</td><td class="r ' + (s.pendiente ? 'am' : '') + '">' + (s.pendiente ? nIni_(s.pendiente, 1) + ' kg' : '0') + '</td>' +
-        '<td>' + (s.actas.length ? s.actas.map(function(a){ return '<button class="ini-lnk" onclick="dfDetalle_(\'' + esc(a) + '\')">' + esc(a) + '</button>'; }).join(" ") : '<span class="am">' + (s.pendiente ? 'en acopio' : '—') + '</span>') + '</td>' +
-        (ult ? '<td><button class="ini-lnk" onclick="dfInforme_(\'' + ult[0] + '\',\'' + ult[1] + '\')">📄 Informe</button></td>' : '') + '</tr>';
-    });
-    if(!L.length) h += '<tr><td colspan="6" class="df-vac">Sin movimiento en este periodo.</td></tr>';
-  }
-  h += '</table></div>';
-  if(DF.vista === "entrega") h += '<div class="df-nota">Cada fila es una entrega en planta, con el camión que la hizo. «Diferencia» compara lo que suman sus recibos hoy con lo que dice el acta. Toca una fila para ver sus recibos.</div>';
-  else h += '<div class="df-leg"><span><i style="background:var(--ini-verde)"></i>entregado con acta</span><span><i style="background:var(--ini-ambar)"></i>recolectado, todavía sin acta</span></div>';
-  h += '</div>';
-  /* por tipo + atención */
-  var T = x.tipos, tt = T.bio + T.punzo + T.anato || 1;
-  h += '<div class="df-dos"><div class="cr-card"><h3><span>Por tipo de desecho · recolectado</span></h3><table class="df-t">' +
-    [["Bioinfeccioso", T.bio, T.cantBio, "#C0392B"], ["Punzocortante", T.punzo, T.cantPunzo, "#F5B301"], ["Anatomopatológico", T.anato, T.cantAnato, "#8E24AA"]].map(function(r){
-      return '<tr><td>' + r[0] + '</td><td style="width:40%"><div class="df-bar"><i style="width:' + (r[1] / tt * 100) + '%;background:' + r[3] + '"></i></div></td><td class="r">' + nIni_(r[1], 1) + ' kg</td><td class="r">' + Math.round(r[1] / tt * 100) + '%</td><td class="r">' + nIni_(r[2]) + ' bultos</td></tr>'; }).join("") + '</table></div>' +
-    '<div class="cr-card"><h3><span>Lo que llama la atención</span></h3>' + (x.alertas.length ? x.alertas.map(function(a){
-      return '<div class="df-al ' + a.tipo + '"' + (a.actaId ? ' onclick="dfDetalle_(\'' + esc(a.actaId) + '\')" style="cursor:pointer"' : '') + '><b>' + esc(a.titulo) + '</b>' + esc(a.texto) + '</div>'; }).join("") : '<div class="df-ok">Nada fuera de lo normal en este periodo.</div>') + '</div></div>';
-  $("df-cuerpo").innerHTML = h;
-}
+function dfCargar_(){ if(window.PlantaLinea) PlantaLinea.abre(); }
 function dfInforme_(d, h){ conUrlApp(function(u){ window.open(u + "?p=rplanta&desde=" + d + "&hasta=" + h, "_blank"); }); }
-function dfDetalle_(id){
-  abrirHojaIni_('<div class="ini-pt">' + (id ? esc(id) : 'Recibos en acopio') + '</div><div class="ini-ps">Cargando…</div>');
-  google.script.run.withSuccessHandler(function(r){
-    if(!r || !r.ok){ abrirHojaIni_('<div class="ini-pt">' + esc(id || "Acopio") + '</div><div class="ini-ps">' + esc((r && r.error) || "No se pudo abrir") + '</div>'); return; }
-    var a = r.acta, e = DF.data && DF.data.entregas.find(function(z){ return z.actaId === id; });
-    var tot = r.recibos.reduce(function(s, z){ return s + z.kg; }, 0);
-    var h = '<div class="ini-pt">' + (a ? 'Acta ' + esc(a.actaId) : 'Recibos en acopio') + '</div>' +
-      '<div class="ini-ps">' + (a ? esc(nombreDia_(a.fecha)) + ' ' + esc(a.hora) + ' · ' + esc(a.vehiculo || "—") + ' · ' + esc(a.operador) + ' · recibió ' + esc(a.recibe || "—") : 'Todo lo que todavía no entra en un acta') + '</div>';
-    if(a) h += '<div class="df-kv"><div><b>' + nIni_(a.kg, 1) + ' kg</b><span>dice el acta</span></div><div><b>' + nIni_(tot, 1) + ' kg</b><span>suman sus ' + r.recibos.length + ' recibos</span></div><div><b class="' + (e && !e.cuadra ? 'bad' : 'ok') + '">' + (e && !e.cuadra ? '⚠ no cuadra' : '✓ cuadra') + '</b><span>' + (e ? e.diasAcopio + ' días en acopio' : '') + '</span></div></div>' +
-      (e && !e.cuadra ? '<div class="df-al r" style="margin-top:8px"><b>Algún recibo se corrigió después de generar el acta</b>Revisa los kilos de los recibos contra el papel del acta.</div>' : '');
-    else h += '<div class="df-kv"><div><b>' + nIni_(tot, 1) + ' kg</b><span>' + r.recibos.length + ' recibos sin acta</span></div></div>';
-    var viejo = ""; if(!a){ var lim = new Date(hoyISO() + "T12:00:00"); lim.setDate(lim.getDate() - 30); viejo = dfIso_(lim); }
-    h += '<div class="df-lis">' + r.recibos.map(function(z){
-      return '<button onclick="verReciboEnPantalla(\'' + esc(z.recibo).replace(/'/g, "\\'") + '\')"' + (viejo && z.fecha < viejo ? ' class="viejo"' : '') + '><span><b>' + esc(z.recibo || "—") + ' · ' + esc(z.cliente) + '</b><small>' + esc(nombreDia_(z.fecha)) + ' · ' + esc(String(z.conductor).split(" ")[0]) + (z.vehiculo ? ' · ' + esc(z.vehiculo) : '') + (viejo && z.fecha < viejo ? ' · más de 30 días' : '') + '</small></span><em>' + nIni_(z.kg, 1) + ' kg</em></button>'; }).join("") + '</div>' +
-      '<div class="ini-acc" style="margin-top:12px">' + (a ? '<button class="pl-btn a" onclick="abrirActa(\'' + esc(a.actaId) + '\')">📄 Ver el acta</button>' : '<button class="pl-btn a" onclick="cerrarHojaIni_();mostrarTab(\'plan\')">Programar entrega en planta</button>') + '<button class="pl-btn" onclick="cerrarHojaIni_()">Cerrar</button></div>';
-    abrirHojaIni_(h);
-  }).withFailureHandler(function(){ toast("Sin conexión"); cerrarHojaIni_(); }).api_entregaDetalle(PIN, id);
-}
-function dfBuscar_(q){
-  q = String(q || "").trim(); if(!q) return;
-  var E = (DF.data && DF.data.entregas) || [], a = E.find(function(e){ return e.actaId.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
-  if(a){ dfDetalle_(a.actaId); return; }
-  if(/^act/i.test(q)){ dfDetalle_(q.toUpperCase()); return; }
-  verReciboEnPantalla(q);
-}
 
 /* ── 3b · Entrega en planta del conductor, paso a paso ── */
 var EN = { data: null, paso: 1, sel: {}, abiertos: {}, verViejos: false, vehiculo: "", destino: "", recibe: "", obs: "", llegada: "", res: null, vuelo: false };
@@ -7479,7 +7358,10 @@ function enCargar_(){
     EN.vuelo = false;
     if(!r || !r.ok){ $("en-cuerpo").innerHTML = '<div class="vacio">' + esc((r && r.error) || "No se pudo cargar") + '</div>'; return; }
     EN.data = r; EN.sel = {}; EN.abiertos = {};
-    r.grupos.forEach(function(g){ if(!g.viejo) EN.sel[g.clave] = true; });
+    /* 3.161: si logística programó el viaje de hoy, se proponen sus días; el conductor puede cambiarlos */
+    var vj = r.viaje && r.viaje.grupos && r.viaje.grupos.length ? r.viaje : null;
+    r.grupos.forEach(function(g){ if(vj ? vj.grupos.indexOf(g.clave) >= 0 : !g.viejo) EN.sel[g.clave] = true; });
+    if(vj && vj.destino && EN.viaje !== vj.rutaId){ EN.viaje = vj.rutaId; EN.destino = vj.destino; }
     EN.vehiculo = EN.vehiculo || RUTA.vehiculo || "";
     EN.destino = EN.destino || (r.destinos || [])[0] || "";
     if(EN.paso === 4) EN.paso = 1;
@@ -7516,7 +7398,7 @@ function enPaso1_(){
   if(quedan.length) h += '<div class="en-av">' + p7Kg_(tq.kg) + ' kg de ' + quedan.length + (quedan.length === 1 ? ' día se quedan' : ' días se quedan') + ' en acopio.</div>';
   if(viejos.length) h += '<div class="en-card"><button class="en-viejos" onclick="EN.verViejos=!EN.verViejos;enPintar_()">⚠ ' + viejos.reduce(function(s, g){ return s + g.recibos.length; }, 0) + ' recibos de hace más de ' + EN.data.diasViejo + ' días siguen sin acta ' + (EN.verViejos ? '▴' : '▾') + '</button>' +
     (EN.verViejos ? '<div class="en-nota">Márcalos solo si de verdad van en este viaje. Si no, avísale a logística.</div>' + viejos.map(enFila_).join("") : '') + '</div>';
-  h += '<div class="en-txt">Quita la marca del día que no va en este viaje. Lo que quites sigue en acopio.</div>' + enMisActas_() + '</div>';
+  h += '<div class="en-txt">' + (EN.data.viaje ? 'Marcado como lo programó logística' + (EN.data.viaje.destino ? ' para ' + esc(EN.data.viaje.destino) : '') + '. ' : '') + 'Quita la marca del día que no va en este viaje. Lo que quites sigue en acopio.</div>' + enMisActas_() + '</div>';
   h += '<div class="en-pie"><div class="t"><small>VA A PLANTA</small><b>' + p7Kg_(t.kg) + ' kg</b></div><button class="en-b v" ' + (S.length ? '' : 'disabled') + ' onclick="enIr_(2)">Siguiente ›</button></div>';
   return h;
 }
@@ -28644,6 +28526,10 @@ window.addEventListener('resize',p399Alto_);
 <!-- 3.159 · Inicio de Logística, el Tablero. Va al final: reemplaza el Inicio de la computadora y «Mi día» del teléfono. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3159" rel="stylesheet" href="tablero-inicio.css?v=3159">
 <script id="js-3159" src="tablero-inicio.js?v=3159"></script>
+
+<!-- 3.161 · Entregas a planta, la línea (antes Disposición final). Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
+<link id="estilo-3161" rel="stylesheet" href="entregas-planta.css?v=3161">
+<script id="js-3161" src="entregas-planta.js?v=3161"></script>
 </body>
 
 </html>
