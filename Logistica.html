@@ -21917,11 +21917,38 @@ function c44PideFoto_(id){
   try{ if(localStorage.getItem(k)) return; }catch(e){}
   google.script.run.withSuccessHandler(function(r){
     if(!r || !r.ok || !r.pide || !(r.pedida || !r.ultima)) return;   /* api 3.46: solo si no hay foto o logística la pidió (se acabó la regla de los 6 meses) */
+    if(r.pedida && typeof c38Es_ === "function" && c38Es_()) return;   /* 3.158: la pedida ya sale dentro de la parada */
     try{ localStorage.setItem(k, "1"); }catch(e){}
     cdHoja_('<h3>Foto de la entrada</h3><p>' + esc(r.cliente || "") + ' · ' + (r.pedida ? 'logística la pidió' : r.ultima ? 'la última es de hace más de 6 meses' : 'todavía no tiene') + '. Ayuda al próximo conductor a reconocer el local.</p>' +
       '<label class="btn c44-tomar">' + c44Ic_("cam", 18) + ' Tomar la foto<input type="file" accept="image/*" capture="environment" style="display:none" onchange="c44SubirFoto_(this,' + id + ')"></label>' +
       '<button class="btn sec" style="margin-top:8px" onclick="cdCerrarHoja_()">Ahora no</button>');
   }).withFailureHandler(function(){}).api_fotoLocalPide(PIN, id);
+}
+/* 3.158 · la foto que pidió logística sale dentro de la parada abierta, en la tablet y en el teléfono, se abra como se abra, hasta que se tome */
+var PF158 = {};
+function pf158Ver_(id){
+  var v = PF158[id] || (PF158[id] = { en: 0, pedida: false, va: false });
+  if(v.va || Date.now() - v.en < 300000) return;
+  v.va = true;
+  google.script.run.withSuccessHandler(function(r){ v.va = false; if(!r || !r.ok) return; v.en = Date.now(); v.pedida = !!r.pedida; pf158Pintar_(); }).withFailureHandler(function(){ v.va = false; }).api_fotoLocalPide(PIN, id);
+}
+function pf158Pintar_(){
+  var p = ABIERTA >= 0 && (RUTA.paradas || [])[ABIERTA], card = p && $("parada-" + ABIERTA), v = p && PF158[p.clienteId], hay = $("pf158");
+  if(!card || !v || !v.pedida){ if(hay) hay.remove(); return; }
+  if(hay && card.contains(hay)) return;
+  if(hay) hay.remove();
+  var d = document.createElement("div"); d.id = "pf158"; d.className = "pf158";
+  d.innerHTML = c44Ic_("cam", 22) + '<span><b>Logística pidió una foto de la entrada</b><small>Ayuda a reconocer el local en la próxima visita</small></span><button type="button" class="c38-btn pri">Tomar la foto</button>';
+  d.querySelector("button").onclick = function(e){ e.stopPropagation(); FOT47.elegir(p.clienteId, true, function(){ v.pedida = false; v.en = Date.now(); pf158Pintar_(); }); };
+  var tras = card.querySelector(".c38-hero") || card.querySelector(".enc"); if(tras) tras.insertAdjacentElement("afterend", d); else card.insertBefore(d, card.firstChild);
+}
+if(typeof renderParadas === "function"){
+  renderParadas = (function(o){ return function(){
+    var r = o.apply(this, arguments);
+    try{ var p = c38Es_() && ABIERTA >= 0 && (RUTA.paradas || [])[ABIERTA]; if(p && p.clienteId > 0){ pf158Pintar_(); if(navigator.onLine !== false) pf158Ver_(p.clienteId); } }catch(e){ console.error(e); }
+    return r;
+  }; })(renderParadas);
+  addEventListener("online", function(){ try{ var p = c38Es_() && ABIERTA >= 0 && (RUTA.paradas || [])[ABIERTA]; if(p && p.clienteId > 0) pf158Ver_(p.clienteId); }catch(e){} });
 }
 function c44SubirFoto_(inp, id){
   leerFoto_(inp, function(d){
@@ -21940,6 +21967,8 @@ function c44SubirFoto_(inp, id){
 
 </script>
 <style id="estilo-346">
+.pf158{display:flex;align-items:center;gap:12px;margin:12px 0;padding:12px 14px;border:1px solid #cfdcf0;border-radius:14px;background:#eef4fc;color:#14306b}.pf158 svg{flex:none}.pf158>span{flex:1;min-width:0}.pf158 b{display:block;font:700 15px/1.3 Archivo,sans-serif}.pf158 small{display:block;margin-top:2px;font:500 13px/1.35 Archivo,sans-serif;color:#46587a}.pf158 .c38-btn{flex:none;width:auto;min-height:46px;margin:0;padding:0 16px}
+@media(max-width:480px){.pf158{flex-wrap:wrap}.pf158 .c38-btn{width:100%}}
 /* app 1.6 · «Mi tablet» (el menú del nombre) */
 .mt38-g{margin:14px 0 4px}
 .mt38-g>b{display:block;font:800 13px Archivo,sans-serif;color:#14306b;margin-bottom:7px}
@@ -22399,7 +22428,7 @@ FOT47.subir = function(id, dataUrl, fin){
     if(!r || !r.ok){ toast((r && r.error) || "No se pudo subir"); fin(false); return; }
     if(!r.subida){ toast(r.almacenError || "El espacio de archivos no respondió. Intente en un rato."); fin(false); return; }
     ARCH.subir(r.subida, { blob: blob, meta: { mime: "image/jpeg", tamano: blob.size } }).then(function(){
-      google.script.run.withSuccessHandler(function(){ fin(true); }).withFailureHandler(function(){ toast("Sin señal · no se guardó"); fin(false); }).api_registrarFotoLocal(PIN, id, r.archivoId);
+      google.script.run.withSuccessHandler(function(q){ if(!q || !q.ok){ toast((q && q.error) || "No se guardó la foto"); fin(false); return; } fin(true); }).withFailureHandler(function(){ toast("Sin señal · no se guardó"); fin(false); }).api_registrarFotoLocal(PIN, id, r.archivoId);
     }, function(){ toast("No se pudo subir la foto"); fin(false); });
   }).withFailureHandler(function(){ toast("Sin señal · no se guardó"); fin(false); }).api_subirFotoLocal(PIN, id, { nombre: "entrada.jpg", mime: "image/jpeg", tamano: blob.size });
 };
@@ -28610,7 +28639,7 @@ window.addEventListener('resize',p399Alto_);
 <script id="js-3147" src="planificar-2.js?v=3157"></script>
 
 <!-- 3.157 · Mapa del día, con el mapa grande de Planificar. Va después de planificar-2.js porque usa sus piezas. Maqueta aprobada por Álvaro el 25 dic. -->
-<script id="js-3157" src="mapa-dia.js?v=3157"></script>
+<script id="js-3157" src="mapa-dia.js?v=3158"></script>
 </body>
 
 </html>

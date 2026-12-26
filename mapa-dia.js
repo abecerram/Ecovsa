@@ -1,4 +1,4 @@
-/* 3.157 · Mapa del día: el mismo mapa grande de Planificar, para el día que está corriendo. Maqueta aprobada por Álvaro el 25 dic 2026.
+/* 3.157, corregida en la 3.158 · Mapa del día: el mismo mapa grande de Planificar, para el día que está corriendo. Maqueta aprobada por Álvaro el 25 dic 2026.
    Vuelve a pintar la pantalla con los mismos datos (MD, de api_mapaDia y api_ubiMapa) y las mismas llamadas de siempre.
    Reemplaza el dibujo de mdPintar_ y lo que hacían mapa-visitas.js y mapa-clientes.js. Se carga después de planificar-2.js. */
 window.MapaDia = (function () {
@@ -100,7 +100,7 @@ window.MapaDia = (function () {
   function dibujaRutas(cambio) {
     var viejo = E.X, B = []; E.X = MD.rutas.map(modelo); var firma = JSON.stringify([MD.fecha, E.X.map(function (x) { return [x.r.rutaId, x.c, x.S.map(function (q) { return q.ll; })]; })]);
     if (!cambio && firma === E.firma && E.modo === 'hoy') { E.X.forEach(function (x, i) { var v = viejo[i]; ['casa', 'pen', 'hec', 'flu', 'tz'].forEach(function (k) { x[k] = v[k]; }); x.pines = v.pines; if (v.g) medir(x, v.g); if (v.mk) x.mk = v.mk; }); aplica(); panel(); lineas(); chips(); return; }
-    E.firma = firma; E.modo = 'hoy'; E.play = 0; E.t = null; if (!map) return; otraCapa(); var b = MD.base ? [MD.base.lat, MD.base.lng] : null; if (b) { B.push(b); marcador(b, '<div class="pn-pm ba">' + I.casa + '</div>', 0, MD.base.nombre || 'Base').addTo(capa); }
+    if (firma !== E.firma || E.modo !== 'hoy') { para(); E.t = null; } E.firma = firma; E.modo = 'hoy'; if (!map) return; otraCapa(); var b = MD.base ? [MD.base.lat, MD.base.lng] : null; if (b) { B.push(b); marcador(b, '<div class="pn-pm ba">' + I.casa + '</div>', 0, MD.base.nombre || 'Base').addTo(capa); }
     var c0 = capa, faltan = E.X.length, k = 0;
     E.X.forEach(function (x, i) {
       x.car = i - (E.X.length - 1) / 2; var op = { interactive: true, bubblingMouseEvents: false, lineCap: 'round', lineJoin: 'round' };
@@ -174,8 +174,10 @@ window.MapaDia = (function () {
   /* el cambio entre lista, ruta y parada se desliza hacia donde va */
   function cambiaPanel(h, k) {
     setTimeout(vistazo, 0); var c = $('mx-pc'), antes = E.kp, hondo = function (z) { return z === undefined ? -1 : /\|-1$/.test(z) ? (z.length > 5 ? 1 : 0) : 2; }; E.kp = k; var y = c.querySelector('.mx-pb'), sc = y ? y.scrollTop : 0, cam = poner(c, h); if (cam) medidas(); if (!cam || antes === undefined) return; y = c.querySelector('.mx-pb'); if (antes === k) { if (y) y.scrollTop = sc; return; }
-    if (!sinMov()) c.animate([{ opacity: 0, transform: 'translateX(' + (hondo(k) >= hondo(antes) ? 26 : -26) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)' });
+    desliza(c, hondo(k) >= hondo(antes) ? 26 : -26);
   }
+  /* La lista nunca se vuelve transparente: si el navegador deja la animación a medias, el texto sigue a la vista. Y al terminar se suelta siempre. */
+  function desliza(c, d) { if (c._an) c._an.cancel(); clearTimeout(c._at); if (sinMov()) return; c._an = c.animate([{ transform: 'translateX(' + d + 'px)' }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)' }); c._at = setTimeout(function () { if (c._an) c._an.cancel(); c._an = null; }, 420); }
   function atras(txt, f) { return bot('mx-bk', f, I.izq + txt); }
   function detalle(x) {
     var r = x.r, tot = r.paradas.length, id = att(r.rutaId), s = sigue(x), nv = van(x), vi = hoy() && window.INI && INI.vivo ? INI.vivo.filter(function (v) { return v.rutaId === r.rutaId; })[0] : null, tel = vi && vi.telefono ? String(vi.telefono).replace(/[^\d+]/g, '') : '';
@@ -343,11 +345,15 @@ window.MapaDia = (function () {
     fecha: function (f) { para(); f = f || hoyISO(); if (f === MD_F && MD && MD.fecha === f) return; E.r = ''; E.p = -1; E.sigue = false; E.toco = false; poner(document.querySelector('#mx-nav .pn-fe span'), fechaLargaIni_(f)); mdCargar_(f); },
     refresca: function (yo) { mdCargar_(MD_F, !yo); }, hov: resalta,
     ruta: function (id, sinSoltar, quieto) { para(); if (id && id === E.r && E.p < 0 && !sinSoltar) id = ''; E.r = id; E.p = -1; E.hov = ''; E.sigue = false; E.gps = false; MD_RSEL = id ? MD.rutas.findIndex(function (r) { return r.rutaId === id; }) : null; aplica(); panel(); chips(); reloj(); var B = []; if (id) B = puntos(X(id)); else E.X.forEach(function (x) { B = B.concat(puntos(x)); }); E.toco = true; if (!quieto) encuadra(B, true); },
-    parada: function (id, i) { if (!id || i < 0) return; para(); if (E.p < 0) E.de = E.r; else if (E.r !== id) E.de = ''; E.r = id; E.p = i; E.lugar = false; E.vzNo = ''; E.hov = ''; E.sigue = false; aplica(); panel(); chips(); reloj(); if (cel()) { E.ab = X(id).S[i].hecha; hoja(); } var q = X(id).S[i]; if (q.ll) centra(q.ll, 14, !q.hecha); },
+    parada: function (id, i) { var z = X(id), w = z && z.S[i]; if (!w || !w.p) return; para(); if (E.p < 0) E.de = E.r; else if (E.r !== id) E.de = ''; E.r = id; E.p = i; E.lugar = false; E.vzNo = ''; E.hov = ''; E.sigue = false; aplica(); panel(); chips(); reloj(); if (cel()) { E.ab = X(id).S[i].hecha; hoja(); } var q = X(id).S[i]; if (q.ll) centra(q.ll, 14, !q.hecha); },
     mira: function (id, i) { E.X.forEach(function (x) { x.S.forEach(function (q) { var m = x.pines[q.i]; if (m && m._icon) m._icon.classList.toggle('late', x.r.rutaId === id && q.i === i); }); }); [].forEach.call(document.querySelectorAll('#mx-pc .mx-l button'), function (b) { b.classList.toggle('hov', !!id && id === E.r && Number(b.dataset.i) === i); }); [].forEach.call(document.querySelectorAll('#mx-ti .ca b'), function (b) { b.classList.toggle('mi', !!id && b.dataset.r === id && Number(b.dataset.i) === i); }); },
     seguir: function () { E.sigue = !E.sigue; botones(); var x = X(E.r); if (E.sigue) { if (E.t !== null) mueve(null); if (x && x.mk) centra(x.mk.getLatLng(), 14); } }, gps: function () { E.gps = !E.gps; if (E.t !== null) mueve(null); aplica(); panel(); },
     ahora: function () { para(); mueve(null); },
-    recorre: function () { if (E.play) { para(); reloj(); return; } var a = Math.min.apply(0, E.X.map(function (x) { return x.sal; })) - 4, b = hoy() ? Math.max(quieto(), a + 30) : Math.max.apply(0, E.X.map(function (x) { return x.reg; })), t = E.t !== null && E.t > a && E.t < b - 3 ? E.t : a, v = (b - a) / 13000, ant = performance.now(); E.play = requestAnimationFrame(function paso(z) { if (!E.play) return; t += (z - ant) * v; ant = z; if (t >= b || cli()) { E.play = 0; mueve(null); return; } E.play = requestAnimationFrame(paso); mueve(t); }); E.t = t; reloj(); },
+    /* de la salida al regreso, siempre el día entero: lo hecho según los recibos y lo que falta estimado. Se queda un momento en el final y vuelve a ahora */
+    recorre: function () {
+      if (E.play) { para(); reloj(); return; } if (!E.X.length) return; var a = Math.min.apply(0, E.X.map(function (x) { return x.sal; })) - 4, b = Math.max.apply(0, E.X.map(function (x) { return x.reg; })), t = E.t !== null && E.t > a && E.t < b - 3 ? E.t : a, v = (b - a) / 13000, ant = performance.now(), fin = 0;
+      E.play = requestAnimationFrame(function paso(z) { if (!E.play) return; if (cli()) { E.play = 0; return; } t = Math.min(b, t + Math.min(250, Math.max(0, z - ant)) * v); ant = z; if (t >= b) { fin = fin || z; if (z - fin > 2200) { E.play = 0; mueve(null); return; } } E.play = requestAnimationFrame(paso); if (E.t !== t) mueve(t); }); E.t = t; reloj();
+    },
     panel: function () { E.solo = !E.solo; $('mx').classList.toggle('solo', E.solo); $('mx-pa').setAttribute('aria-pressed', String(!E.solo)); }, abre: function (v) { E.ab = v === undefined ? !E.ab : v; hoja(); },
     lugar: function () { E.lugar = !E.lugar; E.vzNo = ''; $('mx-lu').setAttribute('aria-pressed', String(E.lugar)); vistazo(); var x = X(E.r), q = x && x.S[E.p]; if (E.lugar && q) centra(q.ll, 14, true); }, verRecibo: function (f) { verReciboEnPantalla(f); },
     estudiar: function (id) { e41Abrir_(id); }, planificar: function () { PL_F = MD.fecha; mostrarTab('plan'); }, ficha: function (id) { mostrarTab('cli2'); if (INI_TAB === 'cli2') abrirFichaC2_(id); }, recibo: function () { $('mx-de')._f = 0; desglose(); },
@@ -378,7 +384,7 @@ window.MapaDia = (function () {
   var viva = function () { return MD && $('mx') && $('pantalla-mapadia').classList.contains('activa') && document.visibilityState === 'visible'; };
   setInterval(function () { if (viva() && hoy() && !cli() && E.t === null && !E.cargando) mdCargar_(MD_F, true); }, 120000);
   setInterval(function () { if (!viva()) return; vivo(); if (hoy() && !cli() && E.t === null && !E.play && W && !$('mx-t').classList.contains('ag')) { var m = ahoraMin_(); if (m !== E.min) { E.min = m; E.X = E.X.map(function (x) { var y = modelo(x.r, x.k); ['g', 'L', 'pines', 'casa', 'pen', 'hec', 'flu', 'mk', 'tz', 'car'].forEach(function (k) { y[k] = x[k]; }); y.S.forEach(function (q, i) { q.s = x.S[i].s; }); return y; }); aplica(); if (E.p < 0) panel(); lineas(); } } }, 15000);
-  var tab0 = mostrarTab; mostrarTab = function (t) { if (t !== 'mapadia') { para(); E.sigue = false; } return tab0.apply(this, arguments); };
+  var tab0 = mostrarTab; mostrarTab = function (t) { if (t !== 'mapadia') { para(); E.sigue = false; E.t = null; } return tab0.apply(this, arguments); };
   var rz = 0; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (viva()) { E.enc = ''; pinta(true); } }, 180); });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !viva() || document.querySelector('dialog[open],.ini-velo')) return; if (E.ub) API.ubFin(); else if (cli() && E.cli) API.cliente(0); else if (!cli() && E.p >= 0) API.ruta(E.r, 1); else if (!cli() && E.r) API.ruta(''); });
   return API;
