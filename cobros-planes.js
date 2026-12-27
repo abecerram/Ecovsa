@@ -239,5 +239,7 @@
     fac: function (n, b) { var L = S.d.no, i = L.indexOf(n); if (i >= 0) L.splice(i, 1); else L.push(n); b.setAttribute('aria-pressed', i >= 0); S.d.man = null; mide(); },
     anula: function (i, m) { cierra(); anula(i, m); }, imp: function () { document.body.classList.add('pz-imprime'); setTimeout(function () { print(); document.body.classList.remove('pz-imprime'); }, 60); }, todo: function (k) { cierra(); Cob2.todo(k); }
   };
+  /* al abrir Cobros sin sección escrita, la primera pantalla es el Inicio nuevo (la de siempre arrancaba en «Mi día») */
+  if (!MK.op.paginas.some(function (p) { return p.id === MK.seccion; })) { MK.seccion = MK.op.inicio; if (MK.base) MK.repintar(); }
   MK.pintarMenu();
 })();
