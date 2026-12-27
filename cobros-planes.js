@@ -55,6 +55,7 @@
   function delMes(k) { var F = h.facs(k).slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).slice(0, 3); return F.length ? suma(F, function (f) { return f.total; }) / F.length : 0; }
   function abre0(k) { S.d = { k: k, no: [], ab: 0, mm: 0, cada: 0, f: MK.masMeses(hoy().slice(0, 8) + '15', 1) }; var T = debe(), p = paso(T); S.d.mm = Math.max(p, Math.ceil(T / 4 / p) * p); }
   function borr() {
+    var d0 = S.d; if (d0.man) { var c0 = cta(d0.k); return { planId: 'nuevo', clave: d0.k, cliente: c0.cliente, ruc: c0.ruc, tipo: 'medida', facturas: elegidas().map(function (f) { return f.factura; }), total: debe(), cuotas: d0.man.map(function (q) { return { fecha: q.fecha, monto: r2(+q.monto || 0), facturas: [] }; }) }; }
     var d = S.d, c = cta(d.k), T = debe(), ab = Math.min(d.ab, r2(T * .8)), re = r2(T - ab), n = Math.max(1, Math.ceil(re / d.mm - .0001)), b = Math.floor(re / n * 100) / 100, Q = [], i; if (ab > 0) Q.push({ fecha: hoy(), monto: ab, facturas: [] });
     var f0 = ab > 0 ? hoy() : d.f, k0 = ab > 0 ? 1 : 0; for (i = 0; i < n; i++) Q.push({ fecha: d.cada ? MK.masDias(f0, (i + k0) * d.cada) : MK.masMeses(f0, i + k0), monto: i === n - 1 ? r2(re - b * (n - 1)) : b, facturas: [] });
     return { planId: 'nuevo', clave: d.k, cliente: c.cliente, ruc: c.ruc, tipo: ab > 0 ? 'abono' : 'iguales', facturas: elegidas().map(function (f) { return f.factura; }), total: T, cuotas: Q };
@@ -65,7 +66,7 @@
     var p = borr(); if (!p.facturas.length) return; h.guarda(); var B = COB.base, an = hoy().slice(0, 4), id = 'PP-' + an + '-' + ('000' + (B.planes.filter(function (x) { return x.planId.indexOf('PP-' + an) === 0; }).length + 1)).slice(-3);
     B.planes.forEach(function (x) { if (x.clave === p.clave && x.estado === 'ROTO' && x.estadoGuardado === 'ACTIVO') { x.estadoGuardado = 'ANULADO'; x.motivo = 'Se cambió por el ' + id; CobF.encola('api_cobEstadoPlan', [x.planId, 'ANULADO', x.motivo], 'anular acuerdo'); } });
     p.planId = id; p.estadoGuardado = ok ? 'ACTIVO' : 'PROPUESTO'; p.creadoPor = (MK.usuario && MK.usuario.nombre) || ''; p.creadoEn = hoy(); p.aceptadoEn = ok ? hoy() : ''; p.motivo = ''; p._nuevo = 1; B.planes.push(p);
-    var d = S.d, A = { clave: p.clave, facturas: p.facturas, tipo: d.ab > 0 ? 'abono' : 'iguales', primera: d.ab > 0 ? hoy() : d.f, cuotas: p.cuotas.length - (d.ab > 0 ? 1 : 0), abono: d.ab > 0 ? p.cuotas[0].monto : 0, cadaDias: d.cada || 0, aceptado: !!ok, notas: '' };
+    var d = S.d, A = d.man ? { clave: p.clave, facturas: p.facturas, tipo: 'medida', primera: p.cuotas[0].fecha, lista: p.cuotas.map(function (q) { return { fecha: q.fecha, monto: q.monto }; }), aceptado: !!ok, notas: '' } : { clave: p.clave, facturas: p.facturas, tipo: d.ab > 0 ? 'abono' : 'iguales', primera: d.ab > 0 ? hoy() : d.f, cuotas: p.cuotas.length - (d.ab > 0 ? 1 : 0), abono: d.ab > 0 ? p.cuotas[0].monto : 0, cadaDias: d.cada || 0, aceptado: !!ok, notas: '' };
     PEND[id] = { q: CobF.encola('api_cobCrearPlan', [A], 'crear acuerdo'), a: A };
     calc(); S.d = null; S.ab = id; S.fil = ok ? 'mar' : 'pro'; S.mes = ''; S.q = ''; cierra(1); Car.S.tab = 'pla'; h.pon(); if (MK.seccion !== 'cartera') MK.ir('cartera');
     if (!ok) { mensaje(id); Cob2.di('Propuesta guardada', 1); return; } Cob2.di('Acuerdo guardado con ' + p.cliente, 1); al(id);
@@ -148,17 +149,31 @@
   /* ── partir la deuda ── */
   function mide() {
     var d = S.d, F = elegidas(), z = $('#pz-12'), p, P, u, v; $('#pz-mv').textContent = D(d.mm); $('#pz-av').textContent = d.ab > 0 ? D(d.ab) : 'Nada'; $$('.pz-cp .pz-bt .cb-b').forEach(function (b) { b.disabled = !F.length; }); if (!F.length) { $('#pz-rs').textContent = 'Elige al menos una factura.'; $('#pz-ql').innerHTML = ''; return; }
-    p = borr(); P = p.cuotas.slice(d.ab > 0 ? 1 : 0); u = P[P.length - 1]; v = delMes(d.k); $('#pz-dt').textContent = 'Debe ' + D(p.total) + ' en ' + pl(F.length, 'factura', 'facturas') + '.';
+    var am = $('#pz-am'); if (am) am.hidden = !!d.man; if (d.man) return medida(F); p = borr(); P = p.cuotas.slice(d.ab > 0 ? 1 : 0); u = P[P.length - 1]; v = delMes(d.k); $('#pz-dt').textContent = 'Debe ' + D(p.total) + ' en ' + pl(F.length, 'factura', 'facturas') + '.';
     $('#pz-rs').innerHTML = '<b>' + (d.ab > 0 ? D(d.ab) + ' hoy y ' : '') + pl(P.length, 'pago', 'pagos') + ' de ' + D(P[0].monto) + '</b><span>Termina el ' + fl(u.fecha, 1) + '.' + (v > 1 && !d.cada ? ' Con su factura del mes pagaría cerca de ' + D(Math.round(v + P[0].monto)) + '.' : '') + '</span>';
     var n = p.cuotas.length, vi = z.children.length; $('#pz-ql').innerHTML = p.cuotas.map(function (q, i) { return '<li' + (i >= (S.nq || 0) ? ' class="nv" style="--n:' + (i - (S.nq || 0)) + '"' : '') + '><span>' + (q.fecha === hoy() ? 'Hoy' : fl(q.fecha, q.fecha.slice(0, 4) !== p.cuotas[0].fecha.slice(0, 4))) + '</span><b class="num">' + D(q.monto) + '</b></li>'; }).join(''); S.nq = n;
     if (vi !== 12) z.innerHTML = Array(13).join('<div><i></i><small></small></div>'); var G = {}, mxx = 0, a = d.f.slice(0, 7), M = [], i; if (d.ab > 0 && hoy().slice(0, 7) < a) a = hoy().slice(0, 7); p.cuotas.forEach(function (q) { var m = q.fecha.slice(0, 7); G[m] = (G[m] || 0) + q.monto; mxx = Math.max(mxx, G[m]); }); for (i = 0; i < 12; i++) M.push(MK.masMeses(a + '-01', i).slice(0, 7));
     M.forEach(function (m, j) { var e = z.children[j], t = G[m]; e.className = t ? 'on' : ''; e.firstChild.style.height = (t ? Math.max(9, t / mxx * 100) : 4) + '%'; e.lastChild.textContent = mesN(m, 1); });
   }
+  /* ── a su medida: cada cuota con su fecha y su monto (api 3.169). Se parte de lo que se armó arriba ── */
+  function aMano() { var d = S.d, p = borr(); d.man = p.cuotas.map(function (q) { return { fecha: q.fecha, monto: q.monto.toFixed(2) }; }); S.nq = 0; mide(); }
+  function cuadra() { var d = S.d, T = debe(), t = r2(suma(d.man, function (q) { return +q.monto || 0; })), mal = d.man.some(function (q, i) { return !q.fecha || q.fecha < hoy() || !(+q.monto > 0) || (i && q.fecha <= d.man[i - 1].fecha); }); return { T: T, t: t, r: r2(T - t), mal: mal }; }
+  function resumenM() {
+    var x = cuadra(), d = S.d, ok = !x.mal && Math.abs(x.r) < .01 && d.man.length <= 36;
+    $('#pz-rs').innerHTML = '<b>' + pl(d.man.length, 'pago', 'pagos') + ' a su medida</b><span class="' + (ok ? '' : 'pz-fx') + '">' + (x.mal ? 'Revisa las fechas: van en orden, de hoy en adelante, y cada pago con su monto.' : Math.abs(x.r) < .01 ? 'Suman ' + D(x.T) + '. Termina el ' + fl(d.man[d.man.length - 1].fecha, 1) + '.' : x.r > 0 ? 'Faltan ' + D(x.r) + ' por repartir.' : 'Sobran ' + D(-x.r) + '.') + '</span>';
+    $$('.pz-cp .pz-c2 .pz-bt .cb-b').forEach(function (b) { b.disabled = !ok; });
+  }
+  function medida(F) {
+    var d = S.d; $('#pz-dt').textContent = 'Debe ' + D(debe()) + ' en ' + pl(F.length, 'factura', 'facturas') + '.'; $('#pz-12').innerHTML = '';
+    $('#pz-ql').innerHTML = d.man.map(function (q, i) { return '<li class="pz-mn"><input class="pz-fe" type="date" min="' + hoy() + '" value="' + q.fecha + '" aria-label="Fecha del pago ' + (i + 1) + '" onchange="Pla.mq(' + i + ',\'fecha\',this.value)"><input class="pz-fe num" inputmode="decimal" value="' + q.monto + '" aria-label="Monto del pago ' + (i + 1) + '" oninput="Pla.mq(' + i + ',\'monto\',this.value)">' + (d.man.length > 1 ? '<button class="pz-mx" aria-label="Quitar el pago ' + (i + 1) + '" onclick="Pla.mq(' + i + ',\'quita\')">' + XX + '</button>' : '<i></i>') + '</li>'; }).join('') +
+      '<li class="pz-ma">' + (d.man.length < 36 ? '<button class="cb-lk" onclick="Pla.mq(-1,\'mas\')">' + ic('mas', 15) + 'Agregar un pago</button>' : '') + '<button class="cb-lk" onclick="Pla.mq(-1,\'auto\')">Volver a cuotas iguales</button></li>';
+    resumenM();
+  }
   function ventC(k) {
     abre0(k); S.nq = 0; var d = S.d, c = cta(k), T = c.saldo, p = paso(T), F = abiertas(k), m = costumbre(k); venta('<div class="pz-cp"><div class="pz-c1"><h2>' + esc(c.cliente) + '</h2><p id="pz-dt"></p>' + (F.length > 1 ? '<div class="pz-fa">' + F.map(function (f) { return '<button aria-pressed="true" onclick="Pla.fac(\'' + f.factura + '\',this)" aria-label="Factura ' + nu(f.factura) + ', ' + D(f.saldo) + '" style="--c:' + TN[f.mora > 0 ? Math.min(4, Math.ceil(f.mora / 30)) : 0] + '"><i><u></u><u></u><u></u></i><small>' + mesN(f.periodo, 1) + '</small></button>'; }).join('') + '</div>' : '') +
       '<label for="pz-mm">¿Hasta cuánto puede pagar' + '<span id="pz-ca"> al mes</span>?</label><b class="num pz-gr2" id="pz-mv"></b><input class="pz-ra" id="pz-mm" type="range" min="' + Math.max(p, Math.ceil(T / 12 / p) * p) + '" max="' + Math.ceil(T / p) * p + '" step="' + p + '" value="' + d.mm + '" oninput="Pla.mm(this.value)">' + '<p class="pz-cb">' + (m > 1 ? 'En los últimos seis meses pagó ' + D(m) + ' en total.' : 'No ha pagado nada en los últimos seis meses.') + '</p>' +
       '<div class="pz-ct2"><label for="pz-aa">Da algo hoy<b class="num" id="pz-av"></b></label><input class="pz-ra" id="pz-aa" type="range" min="0" max="' + Math.floor(T * .6 / p) * p + '" step="' + p + '" value="0" oninput="Pla.aa(this.value)"></div><div class="pz-c3"><div><label>Cada cuánto</label>' + h.seg('pzca', [['0', 'Un mes'], ['15', '15 días']], '0', 'Pla.cada') + '</div><div><label for="pz-fe">Primer pago</label><input class="pz-fe" id="pz-fe" type="date" min="' + hoy() + '" value="' + d.f + '" onchange="Pla.fecha(this.value)"></div></div></div>' +
-      '<div class="pz-c2"><small>Así queda</small><p class="pz-rs" id="pz-rs"></p><div class="pz-12" id="pz-12"></div><ol id="pz-ql"></ol><div class="pz-bt"><button class="cb-b pri" onclick="Pla.crea(1)">' + ic('check', 16) + 'Ya lo aceptó</button><button class="cb-b" onclick="Pla.crea(0)">' + ic('whatsapp', 16) + 'Enviar propuesta</button></div></div></div>', 'pz-an2'); h.segs($('#pz-gl')); mide();
+      '<div class="pz-c2"><small>Así queda</small><p class="pz-rs" id="pz-rs"></p><div class="pz-12" id="pz-12"></div><ol id="pz-ql"></ol><button class="cb-lk pz-am" id="pz-am" onclick="Pla.aMano()">Ajustar las fechas y los montos a mano</button><div class="pz-bt"><button class="cb-b pri" onclick="Pla.crea(1)">' + ic('check', 16) + 'Ya lo aceptó</button><button class="cb-b" onclick="Pla.crea(0)">' + ic('whatsapp', 16) + 'Enviar propuesta</button></div></div></div>', 'pz-an2'); h.segs($('#pz-gl')); mide();
   }
 
   /* ── escribirle: el mensaje cambia según lo que toca, uno solo o uno tras otro ── */
@@ -213,8 +228,15 @@
     },
     paga: function (id, n) { cierra(1); var p = plan(id), q = p.cuotas[n - 1]; registrarPago(p.clave); if (window.RP && RP.k === p.clave) { var F = RP.F, f = p.facturas; RP.F = F.slice().sort(function (a, b) { return (f.indexOf(b.factura) >= 0) - (f.indexOf(a.factura) >= 0); }); RP.monto = resta(q); repartir(); pintarPago(); } },
     md: function (v) { var m = S.md; m.f = MK.masDias(m.b, +v); $('#pz-mf').value = m.f; $$('[data-seg=pzmd] button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('onclick').indexOf("'" + v + "'") > 0); }); h.segs($('#pz-gl')); avisaD(); }, mf: function (v) { if (v) { S.md.f = v; avisaD(); } }, mt: function (v) { S.md.t = v; avisaD(); }, mok: function () { var m = S.md; mueve(m.id, m.n, MK.dias(plan(m.id).cuotas[m.n - 1].fecha, m.f), m.t); },
-    mm: function (v) { S.d.mm = +v; mide(); }, aa: function (v) { S.d.ab = +v; mide(); }, cada: function (v) { S.d.cada = +v; $$('[data-seg=pzca] button').forEach(function (b, i) { b.setAttribute('aria-pressed', (i ? '15' : '0') === String(v)); }); h.segs($('#pz-gl')); $('#pz-ca').textContent = +v ? ' cada 15 días' : ' al mes'; mide(); }, fecha: function (f) { if (f && f >= hoy()) { S.d.f = f; mide(); } },
-    fac: function (n, b) { var L = S.d.no, i = L.indexOf(n); if (i >= 0) L.splice(i, 1); else L.push(n); b.setAttribute('aria-pressed', i >= 0); mide(); },
+    mm: function (v) { S.d.mm = +v; S.d.man = null; mide(); }, aa: function (v) { S.d.ab = +v; S.d.man = null; mide(); }, cada: function (v) { S.d.cada = +v; $$('[data-seg=pzca] button').forEach(function (b, i) { b.setAttribute('aria-pressed', (i ? '15' : '0') === String(v)); }); h.segs($('#pz-gl')); $('#pz-ca').textContent = +v ? ' cada 15 días' : ' al mes'; mide(); }, fecha: function (f) { if (f && f >= hoy()) { S.d.f = f; mide(); } },
+    aMano: aMano,
+    mq: function (i, k, v) {
+      var d = S.d, M = d.man; if (k === 'auto') { d.man = null; S.nq = 0; return mide(); }
+      if (k === 'mas') { var u = M[M.length - 1], x = cuadra(); M.push({ fecha: d.cada ? MK.masDias(u.fecha, d.cada) : MK.masMeses(u.fecha, 1), monto: (x.r > 0 ? x.r : 0).toFixed(2) }); return mide(); }
+      if (k === 'quita') { M.splice(i, 1); return mide(); }
+      M[i][k] = k === 'monto' ? String(v).replace(/[^\d.]/g, '') : v; resumenM();
+    },
+    fac: function (n, b) { var L = S.d.no, i = L.indexOf(n); if (i >= 0) L.splice(i, 1); else L.push(n); b.setAttribute('aria-pressed', i >= 0); S.d.man = null; mide(); },
     anula: function (i, m) { cierra(); anula(i, m); }, imp: function () { document.body.classList.add('pz-imprime'); setTimeout(function () { print(); document.body.classList.remove('pz-imprime'); }, 60); }, todo: function (k) { cierra(); Cob2.todo(k); }
   };
   MK.pintarMenu();
