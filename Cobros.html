@@ -320,7 +320,7 @@ function contacto(k) {
 function guardarContacto(k, btn) {
   MK.ocupado(btn, true);
   MK.llamar('api_cobGuardarContacto', k, { contacto: MK.val('ct-per'), telefono: MK.val('ct-tel'), correo: MK.val('ct-cor') })
-    .then(function () { MK.cerrarLado(); MK.aviso('Contacto guardado'); recargar(); }, function () { MK.ocupado(btn, false); });
+    .then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Contacto guardado'); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 /* ═══════════ MENSAJE (plantilla según el escalón) ═══════════ */
@@ -359,7 +359,7 @@ function yaEnvie(btn) {
   MK.ocupado(btn, true);
   MK.llamar('api_cob_registrarEnvio', { cliente: c.cliente, razon: c.razon, ruc: c.ruc || c.rucFactura, canal: MSG.canal, saldo: c.saldo, facturas: abiertas.join(', '),
     mensaje: document.getElementById('ms-tx').value, original: o.cuerpo, plantilla: MSG.sel })
-    .then(function () { MK.cerrarLado(); MK.aviso('Anotado: se le escribió por ' + MSG.canal); recargar(); }, function () { MK.ocupado(btn, false); });
+    .then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Anotado: se le escribió por ' + MSG.canal); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 /* ═══════════ ANOTAR RESULTADO ═══════════ */
@@ -444,7 +444,7 @@ function pedirSuspension(k) {
 function guardarPedirSusp(k, btn) {
   var m = MK.val('ps-mot'); if (!m) { MK.aviso('Escribe por qué se pide.'); return; }
   MK.ocupado(btn, true, 'Enviando…');
-  MK.llamar('api_cobPedirSuspension', k, m).then(function () { MK.cerrarLado(); MK.aviso('Pedida · Mercadeo la ve en la ficha del cliente'); recargar(); }, function () { MK.ocupado(btn, false); });
+  MK.llamar('api_cobPedirSuspension', k, m).then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Pedida · Mercadeo la ve en la ficha del cliente'); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 function retirarSusp(id) {
   MK.hoja('<h2>Retirar la solicitud</h2><p class="muted">Mercadeo deja de verla. Queda escrito quién la retiró y por qué.</p><label class="lb">Por qué</label><input class="in" id="rs-mot" autofocus placeholder="p. ej. abonó la mitad y prometió el resto">' +
@@ -506,7 +506,7 @@ function enviarCarta(canal) {
 }
 function cartaEnviada(btn) {
   MK.ocupado(btn, true);
-  MK.llamar('api_cobCartaEnviada', CARTA.r.cartaId, CARTA.canal || 'correo').then(function () { MK.cerrarLado(); MK.aviso('Carta anotada en la cuenta'); recargar(); }, function () { MK.ocupado(btn, false); });
+  MK.llamar('api_cobCartaEnviada', CARTA.r.cartaId, CARTA.canal || 'correo').then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Carta anotada en la cuenta'); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 /* ── pasar a incobrable (Cobros, con la autorización de gerencia) ── */
@@ -839,7 +839,7 @@ function marcaFacPlan(n, si) { var i = NP.sel.indexOf(n); if (si && i < 0) NP.se
 function crearPlan(btn) {
   MK.ocupado(btn, true);
   MK.llamar('api_cobCrearPlan', { clave: NP.k, facturas: NP.sel, tipo: NP.tipo, primera: NP.primera, cuotas: NP.n, abono: NP.abono, aceptado: NP.aceptado })
-    .then(function (r) { MK.cerrarLado(); SEL_PLAN = r.planId; MK.aviso('Plan ' + r.planId + ' creado'); recargar().then(function () { MK.ir('planes'); }); }, function () { MK.ocupado(btn, false); });
+    .then(function (r) { MK.ocupado(btn, false); MK.cerrarLado(); SEL_PLAN = r.planId; MK.aviso('Plan ' + r.planId + ' creado'); recargar().then(function () { MK.ir('planes'); }); }, function () { MK.ocupado(btn, false); });
 }
 function estadoPlan(id, est) {
   MK.confirmar('El plan queda activo: desde hoy los pagos de la cuenta se aplican a las cuotas y la agenda recuerda cada una 7 días antes.', function () {
@@ -1011,7 +1011,7 @@ function guardarPagador(id, btn) {
     nombresFactura: MK.val('pg-fac').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean),
     contacto: MK.val('pg-con'), correo: MK.val('pg-cor'), telefono: MK.val('pg-tel'), credito: Number(MK.val('pg-cre')) || 30, notas: MK.val('pg-not') };
   MK.ocupado(btn, true);
-  MK.llamar('api_guardarPagador', d).then(function () { MK.cerrarLado(); MK.aviso('Pagador guardado'); PAGD = null; recargar(); }, function () { MK.ocupado(btn, false); });
+  MK.llamar('api_guardarPagador', d).then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Pagador guardado'); PAGD = null; recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 function vDeudores() {
@@ -1079,7 +1079,7 @@ function guardarFactura(btn) {
   MK.ocupado(btn, true);
   MK.llamar('api_guardarFactura', { factura: MK.val('nf-num'), fecha: MK.val('nf-fec'), cliente: c.cliente, 'razon social': c.razon, ruc: c.ruc || c.rucFactura, clienteId: (c.clienteIds || [])[0] || '',
     monto: Number(MK.val('nf-mon').replace(/,/g, '')) || 0, itbms: MK.val('nf-itb'), plazo: MK.val('nf-pla'), periodo: MK.val('nf-per'), concepto: MK.val('nf-con') })
-    .then(function (r) { MK.cerrarLado(); MK.aviso('Factura ' + r.factura + ' guardada · vence ' + fdm(r.vencimiento)); recargar(); }, function () { MK.ocupado(btn, false); });
+    .then(function (r) { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Factura ' + r.factura + ' guardada · vence ' + fdm(r.vencimiento)); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 /* ═══════════ PAGOS ═══════════ */
@@ -1126,7 +1126,7 @@ function guardarPago(btn) {
   var rep = Object.keys(RP.rep).filter(function (k) { return RP.rep[k] > 0; }).map(function (k) { return { factura: k, monto: RP.rep[k] }; });
   MK.ocupado(btn, true);
   MK.llamar('api_cobRegistrarPago', { clave: RP.k, monto: RP.monto, fecha: RP.fecha, metodo: RP.metodo, referencia: RP.ref, reparto: rep })
-    .then(function (r) { MK.cerrarLado(); MK.aviso('Pago registrado' + (r.aFavor > 0.009 ? ' · ' + D(r.aFavor) + ' a favor' : '')); bznTrasPago(); recargar(); }, function () { MK.ocupado(btn, false); });
+    .then(function (r) { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Pago registrado' + (r.aFavor > 0.009 ? ' · ' + D(r.aFavor) + ' a favor' : '')); bznTrasPago(); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 /* ═══════════ CARGAR LOTE ═══════════
@@ -1543,7 +1543,7 @@ function guardarConc(btn) {
   [].forEach.call(document.querySelectorAll('.cj-ck:checked'), function (el) { if (resto <= 0.009) return; var m = Math.round(Math.min(resto, Number(el.getAttribute('data-s'))) * 100) / 100; rep.push({ factura: el.getAttribute('data-f'), monto: m }); resto = Math.round((resto - m) * 100) / 100; });
   if (!rep.length) { MK.aviso('Marca al menos una factura.'); return; }
   MK.ocupado(btn, true);
-  MK.llamar('api_cobConciliar', p.pagoId, rep, CJ.k).then(function () { MK.cerrarLado(); MK.aviso('Pago amarrado'); recargar(); }, function () { MK.ocupado(btn, false); });
+  MK.llamar('api_cobConciliar', p.pagoId, rep, CJ.k).then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Pago amarrado'); recargar(); }, function () { MK.ocupado(btn, false); });
 }
 
 /* ═══════════ PARA FACTURAR ═══════════ */
@@ -2227,7 +2227,7 @@ function editarContactoPag(id) {
 function guardarContactoPag(id, btn) {
   MK.ocupado(btn, true);
   MK.llamar('api_guardarPagador', { pagadorId: id, contacto: MK.val('qp-con'), correo: MK.val('qp-cor'), telefono: MK.val('qp-tel'), nombresFactura: String((document.getElementById('qp-nf') || {}).value || '').split('\n') })
-    .then(function () { MK.cerrarLado(); MK.aviso('Guardado'); PAGD = null; recargar(); MK.repintar(); }, function () { MK.ocupado(btn, false); });
+    .then(function () { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso('Guardado'); PAGD = null; recargar(); MK.repintar(); }, function () { MK.ocupado(btn, false); });
 }
 function pedirMercadeo(tipo, i) {
   var x = tipo === 'definir' ? ((PAGD && PAGD.sugerencias) || [])[i] : ((PAGD && PAGD.pagadores) || []).filter(function (p) { return p.pagadorId === i; })[0];
@@ -2244,7 +2244,7 @@ function pedirMercadeoGuardar(tipo, i, btn) {
     : { tipo: 'cambio', nombre: x.nombre, pagadorId: x.pagadorId, ruc: x.ruc };
   d.nota = String((document.getElementById('pm-nota') || {}).value || '').trim();
   MK.ocupado(btn, true);
-  MK.llamar('api_cobPedirMercadeo', d).then(function (r) { MK.cerrarLado(); MK.aviso(r && r.ya ? 'Ya estaba pedido: sigue en la bandeja de Mercadeo' : 'Enviado a la bandeja de Mercadeo'); }, function () { MK.ocupado(btn, false); });
+  MK.llamar('api_cobPedirMercadeo', d).then(function (r) { MK.ocupado(btn, false); MK.cerrarLado(); MK.aviso(r && r.ya ? 'Ya estaba pedido: sigue en la bandeja de Mercadeo' : 'Enviado a la bandeja de Mercadeo'); }, function () { MK.ocupado(btn, false); });
 }
 
 </script>
@@ -2378,7 +2378,7 @@ function iaGuardarAjustes(btn) {
 
 </script>
 <!-- 3.169 · las pantallas nuevas de Cobros (maqueta «Cartera de Cobros con Planes de pago», aprobada el 27 dic 2026). Van al final: se montan sobre la pantalla de siempre. -->
-<link rel="stylesheet" href="cobros-nucleo.css?v=31710"><link rel="stylesheet" href="cobros-dia.css?v=31710"><link rel="stylesheet" href="cobros-inicio.css?v=31710"><link rel="stylesheet" href="cobros-cartera.css?v=31710"><link rel="stylesheet" href="cobros-tablero.css?v=31710"><link rel="stylesheet" href="cobros-asis.css?v=31710"><link rel="stylesheet" href="cobros-facturas.css?v=31710"><link rel="stylesheet" href="cobros-planes.css?v=31710">
-<script src="cobros-fuente.js?v=31710"></script><script src="cobros-nucleo.js?v=31710"></script><script src="cobros-dia.js?v=31710"></script><script src="cobros-inicio.js?v=31710"></script><script src="cobros-cartera.js?v=31710"></script><script src="cobros-tablero.js?v=31710"></script><script src="cobros-asis.js?v=31710"></script><script src="cobros-facturas.js?v=31710"></script><script src="cobros-planes.js?v=31710"></script>
+<link rel="stylesheet" href="cobros-nucleo.css?v=31720"><link rel="stylesheet" href="cobros-dia.css?v=31720"><link rel="stylesheet" href="cobros-inicio.css?v=31720"><link rel="stylesheet" href="cobros-cartera.css?v=31720"><link rel="stylesheet" href="cobros-tablero.css?v=31720"><link rel="stylesheet" href="cobros-asis.css?v=31720"><link rel="stylesheet" href="cobros-facturas.css?v=31720"><link rel="stylesheet" href="cobros-planes.css?v=31720">
+<script src="cobros-fuente.js?v=31720"></script><script src="cobros-nucleo.js?v=31720"></script><script src="cobros-dia.js?v=31720"></script><script src="cobros-inicio.js?v=31720"></script><script src="cobros-cartera.js?v=31720"></script><script src="cobros-tablero.js?v=31720"></script><script src="cobros-asis.js?v=31720"></script><script src="cobros-facturas.js?v=31720"></script><script src="cobros-planes.js?v=31720"></script>
 </body>
 </html>
