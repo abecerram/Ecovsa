@@ -19872,7 +19872,7 @@ function c41Cargar_(){
   var h = hoyISO(), d = new Date(h + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - (C41.dias - 1));
   google.script.run.withSuccessHandler(function(r){
     if(!r || !r.ok){ c.innerHTML = '<div class="c2-vacio">' + esc((r && r.error) || "No se pudo abrir.") + '</div>'; return; }
-    C41.d = r; c41Pintar_();
+    C41.d = window.GpsRuta ? GpsRuta.comparar(r) : r; c41Pintar_();   /* 3.165: con lo real de cada ruta */
   }).withFailureHandler(function(){ c.innerHTML = '<div class="c2-vacio">Sin conexión. <button class="ini-lnk" onclick="c41Cargar_()">Reintentar</button></div>'; }).api_rutasComparar(PIN, d.toISOString().slice(0, 10), h);
 }
 function c41Pintar_(){
@@ -19881,7 +19881,7 @@ function c41Pintar_(){
   var conds = []; D.rutas.forEach(function(r){ if(conds.indexOf(r.conductor) < 0) conds.push(r.conductor); }); conds.sort();
   var colDe = function(n){ return E41_PAL[conds.indexOf(n) % E41_PAL.length]; };
   var R = D.rutas.filter(function(r){ return !C41.cond || r.conductor === C41.cond; });
-  var h = '<div class="cr-tt"><div><h1>Comparar rutas</h1><div class="sub">Lo que midió el GPS de cada camión · ' + esc(e41Dia_(D.desde)) + ' a ' + esc(e41Dia_(D.hasta)) + '</div></div><span class="sp"></span>' +
+  var h = '<div class="cr-tt"><div><h1>Comparar rutas</h1><div class="sub">Kilómetros del odómetro y horas de la jornada · ' + esc(e41Dia_(D.desde)) + ' a ' + esc(e41Dia_(D.hasta)) + '</div></div><span class="sp"></span>' +
     '<div class="mp-tg">' + [[7, "7 días"], [14, "14 días"], [31, "Mes"]].map(function(x){ return '<button class="' + (C41.dias === x[0] ? 'on' : '') + '" onclick="C41.dias=' + x[0] + ';c41Cargar_()">' + x[1] + '</button>'; }).join('') + '</div>' +
     '<select class="pl-btn e41-sel" onchange="C41.cond=this.value;c41Pintar_()"><option value="">Todos los conductores</option>' + conds.map(function(n){ return '<option' + (C41.cond === n ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
     '<button class="pl-btn" onclick="c41Excel_()" title="Descargar en Excel">⭳ Excel</button></div>';
@@ -19892,9 +19892,9 @@ function c41Pintar_(){
   h += '<div class="m2-cmp">' + conds.filter(function(n){ return !C41.cond || n === C41.cond; }).map(function(n){
     var L = R.filter(function(r){ return r.conductor === n; }), G = L.filter(function(r){ return r.conGps; }), aT = L.reduce(function(s, r){ return s + r.aTiempo; }, 0), cH = L.reduce(function(s, r){ return s + r.conHora; }, 0);
     var km = G.reduce(function(s, r){ return s + r.km; }, 0), kg = G.reduce(function(s, r){ return s + r.kg; }, 0), veh = []; L.forEach(function(r){ if(veh.indexOf(r.vehiculo) < 0) veh.push(r.vehiculo); });
-    return '<div class="mt-card m2-pc"><div class="m2-pcn"><i style="background:' + colDe(n) + '"></i><b>' + esc(n) + '</b><span>' + esc(veh.join(", ")) + ' · ' + L.length + ' ruta' + (L.length === 1 ? '' : 's') + (G.length < L.length ? ' · ' + (L.length - G.length) + ' sin GPS' : '') + '</span></div><div class="m2-pcg">' +
-      [[fx(prom(G, "km"), 1) + ' km', 'por día'], [prom(G, "enRuta") === null ? '—' : (prom(G, "enRuta") / 60).toFixed(1) + ' h', 'en ruta'], [cH ? Math.round(aT / cH * 100) + '%' : '—', 'puntualidad'], [fx(prom(G, "fuera")) + ' min', 'detenido fuera'],
-       [fx(prom(L, "minPorCliente")) + ' min', 'por cliente'], [km > 0.5 ? (kg / km).toFixed(2) : '—', 'kg por km'], [G.reduce(function(s, r){ return s + r.excesos; }, 0), 'veces más de ' + D.velMax]]
+    return '<div class="mt-card m2-pc"><div class="m2-pcn"><i style="background:' + colDe(n) + '"></i><b>' + esc(n) + '</b><span>' + esc(veh.join(", ")) + ' · ' + L.length + ' ruta' + (L.length === 1 ? '' : 's') + (G.length < L.length ? ' · ' + (L.length - G.length) + ' sin kilómetros' : '') + '</span></div><div class="m2-pcg">' +
+      [[fx(prom(G, "km"), 1) + ' km', 'por día'], [prom(G, "enRuta") === null ? '—' : (prom(G, "enRuta") / 60).toFixed(1) + ' h', 'en ruta'], [cH ? Math.round(aT / cH * 100) + '%' : '—', 'en su horario'], [fx(prom(G, "fuera")) + ' min', 'detenido fuera'],
+       [fx(prom(L, "minPorCliente")) + ' min', 'por cliente'], [km > 0.5 ? (kg / km).toFixed(2) : '—', 'kg por km'], [G.some(function(r){ return r.excesos !== null; }) ? G.reduce(function(s, r){ return s + (r.excesos || 0); }, 0) : '—', 'veces más de ' + D.velMax]]
         .map(function(x){ return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div></div>'; }).join('') + '</div>';
   /* km por día */
   var dias = []; R.forEach(function(r){ if(dias.indexOf(r.fecha) < 0) dias.push(r.fecha); }); dias.sort();
@@ -19903,12 +19903,12 @@ function c41Pintar_(){
   h += '<div class="mt-card"><h3>Km por día<span class="sp"></span><small>' + cs.map(function(n){ return '<i class="m2-lg" style="background:' + colDe(n) + '"></i>' + esc(String(n).split(" ")[0]); }).join(' ') + '</small></h3><div class="m2-bars e41-bars">' + dias.map(function(d){
     return '<div class="m2-bd"><div class="m2-bb">' + cs.map(function(n){ var r = R.filter(function(x){ return x.fecha === d && x.conductor === n; }); if(!r.length) return ''; var km = r.reduce(function(s, x){ return s + x.km; }, 0);
       return '<i style="height:' + Math.max(1, km / mx * 100) + '%;background:' + colDe(n) + '" title="' + esc(n + " · " + km.toFixed(1) + " km") + '" onclick="e41Abrir_(\'' + esc(r[0].rutaId) + '\')"></i>'; }).join('') + '</div><span>' + esc(e41Dia_(d).replace(/ \w+$/, '')) + '</span></div>'; }).join('') + '</div></div>';
-  h += '<div class="mt-card"><h3>Cada ruta<span class="sp"></span><small>toque una para estudiarla</small></h3><div class="m2-tw"><table class="m2-t cmp"><thead><tr><th>Día</th><th>Conductor</th><th>Paradas</th><th>Km</th><th>En ruta</th><th>Detenido fuera</th><th>Puntualidad</th><th>Min por cliente</th><th>Vel. máx</th><th>kg</th><th>kg/km</th></tr></thead><tbody>' + R.map(function(r){
+  h += '<div class="mt-card"><h3>Cada ruta<span class="sp"></span><small>toque una para estudiarla</small></h3><div class="m2-tw"><table class="m2-t cmp"><thead><tr><th>Día</th><th>Conductor</th><th>Paradas</th><th>Km</th><th>En ruta</th><th>Detenido fuera</th><th>En su horario</th><th>Min por cliente</th><th>Vel. máx</th><th>kg</th><th>kg/km</th></tr></thead><tbody>' + R.map(function(r){
     var pun = r.conHora ? Math.round(r.aTiempo / r.conHora * 100) : null, g = r.conGps;
     return '<tr onclick="e41Abrir_(\'' + esc(r.rutaId) + '\')"><td>' + esc(e41Dia_(r.fecha)) + '</td><td><i class="m2-lg" style="background:' + colDe(r.conductor) + ';margin-left:0"></i><b>' + esc(String(r.conductor).split(" ")[0]) + '</b> · ' + esc(r.vehiculo) + '</td><td>' + r.hechas + ' de ' + r.total + '</td>' +
-      (g ? '<td>' + r.km + '</td><td>' + (r.enRuta / 60).toFixed(1) + ' h</td><td><span class="m2-c ' + (r.fuera >= 20 ? 'am' : 'ok') + '">' + r.fuera + ' min</span></td>' : '<td colspan="3" class="e41-sg">sin GPS</td>') +
+      (g ? '<td>' + r.km + '</td><td>' + (r.enRuta / 60).toFixed(1) + ' h</td><td>' + (r.fuera === null ? '<span class="e41-sg">sin medir</span>' : '<span class="m2-c ' + (r.fuera >= 20 ? 'am' : 'ok') + '">' + r.fuera + ' min</span>') + '</td>' : '<td colspan="3" class="e41-sg">sin dato</td>') +
       '<td>' + (pun === null ? '—' : '<span class="m2-c ' + (pun < 80 ? 'ro' : pun < 95 ? 'am' : 'ok') + '">' + pun + '%</span>') + '</td><td>' + (r.minPorCliente === null ? '—' : r.minPorCliente) + '</td>' +
-      '<td>' + (g ? '<span class="m2-c ' + (r.vmax > D.velMax ? 'ro' : 'ok') + '">' + r.vmax + '</span>' : '—') + '</td><td>' + r.kg + '</td><td>' + (r.kgKm === null ? '—' : r.kgKm) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      '<td>' + (g ? r.vmax === null ? '<span class="e41-sg">sin medir</span>' : '<span class="m2-c ' + (r.vmax > D.velMax ? 'ro' : 'ok') + '">' + r.vmax + '</span>' : '—') + '</td><td>' + r.kg + '</td><td>' + (r.kgKm === null ? '—' : r.kgKm) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
   c.innerHTML = h;
 }
 function c41Excel_(){
@@ -28536,8 +28536,10 @@ window.addEventListener('resize',p399Alto_);
 <script id="js-3163" src="clientes-logistica.js?v=3163"></script>
 
 <!-- 3.164 · Recibos: cada recibo es una hoja y se ve dónde se quedó; el envío automático se maneja aquí. Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3164">
-<script id="js-3164" src="recibos-envio.js?v=3164"></script>
+<link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3165">
+<script id="js-3164" src="recibos-envio.js?v=3165"></script>
+<link id="estilo-3165" rel="stylesheet" href="gps-ruta.css?v=3165">
+<script id="js-3165" src="gps-ruta.js?v=3165"></script>
 </body>
 
 </html>
