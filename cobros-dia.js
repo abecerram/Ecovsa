@@ -3,7 +3,7 @@
   'use strict';
   var h = Cob2.h, E = Cob2.E, $ = h.$, $$ = h.$$, esc = h.esc, ic = h.ic, D = h.D, fl = h.fl, fds = h.fds, pl = h.pl, may = h.may, cta = h.cta, hoy = h.hoy;
   var S = { op: 'b', k: '', via: '', prom: 0, x: 0, p: 0, zo: '90', ab: '', dir: '', ini: 0 };
-  E.zoom = '180'; E.carga.fase = 'listo';
+  E.zoom = '180';   /* 3.169.1: la maqueta arrancaba Cargar Sage ya «cargado»; ahora abre en «Elegir archivos» */
   function mas(n) { return MK.masDias(hoy(), n); }
   function cd(f) { var d = new Date(f + 'T12:00:00'); return may(MK.DIAS[d.getDay()]) + ' ' + d.getDate(); }
   function todos() { return h.lista(); }
