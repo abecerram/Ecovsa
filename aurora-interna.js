@@ -226,6 +226,13 @@
     const imagen = parte => crear('img', '', { src: 'entrada-' + parte + '.png', alt: '', draggable: 'false' });
     flechas.append(imagen('flecha-a'), imagen('flecha-b'));
     disco.append(imagen('globo'), imagen('bio'), flechas);
+    /* 3.174 · el emblema aparece entero: con sus cuatro piezas listas, o al cabo de 1.2 s */
+    const piezas = [...disco.querySelectorAll('img')];
+    if (!piezas.every(p => p.complete)) {
+      for (const p of piezas) p.style.visibility = 'hidden';
+      Promise.race([Promise.allSettled(piezas.map(p => p.decode())), new Promise(r => setTimeout(r, 1200))])
+        .then(() => { for (const p of piezas) p.style.visibility = ''; });
+    }
     etapa.append(disco);
     const lema = crear('span', '', { class: 'pg-orbital-lema' });
     lema.append(crear('i'), crear('i'), crear('i'), document.createTextNode('Ecología · Vida · Salud'));
