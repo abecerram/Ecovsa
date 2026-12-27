@@ -376,7 +376,7 @@
   var ORI = { vParaFacturar: window.vParaFacturar, abrirCuenta: window.abrirCuenta, pintar: MK.op.pintar, pintar319: window.pintar319 }, NUEVAS = { cartera: function () { return Car.vista(); }, inicio: function () { return window.Ini ? Ini.vista() : ''; }, lote: vCarga, pfac: vFac };
   MK.op.paginas.splice(1, 0, { id: 'inicio', n: 'Inicio', i: 'casa' }); MK.op.inicio = 'inicio'; MK.op.paginas = MK.op.paginas.filter(function (p) { return p.id !== 'seg' && p.id !== 'midia'; }); MK.op.paginas.forEach(function (p) { if (p.id === 'pfac') p.n = 'Recolectado y facturado'; if (p.id === 'lote') { p.n = 'Cargar Sage'; } if (p.id === 'asis') p.oculto = true; });
   MK.op.pintar = function (id) {
-    if (id !== 'midia') document.body.classList.remove('cb-tapa'); var m = $('#main'); if (!MK.base) return;
+    if (id !== 'midia') document.body.classList.remove('cb-tapa'); if (id !== 'cartera') document.body.classList.remove('c-con'); var m = $('#main'); if (!MK.base) return;
     if (NUEVAS[id]) { if (id !== 'pfac') window.PF = null; m.innerHTML = NUEVAS[id](); } else { ORI.pintar(id); if (!$('.cb-fr', m)) m.insertAdjacentHTML('afterbegin', franja()); }
     segs(m); if (id === 'inicio' && window.Ini) Ini.tras(); else if (id === 'cartera' && window.Car) Car.tras(); else E.re = E.an = null; var f = $('#cb-f .cb-fi'); if (f) arma(f); if (id === 'lote') suelta(); if (id === 'pfac') { var g = $('.gm'), o = g && $('.on', g); if (g && g.scrollWidth > g.clientWidth) g.scrollLeft = o ? o.offsetLeft - g.clientWidth / 2 : 9999; } if (id === 'midia' && !E.ab) document.body.classList.remove('cb-tapa');
   };
