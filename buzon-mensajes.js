@@ -52,7 +52,7 @@
   }
   /* El Buzón es una ventana modal: el aviso va dentro para que se vea. */
   function avisar(t) {
-    if (!raiz?.isConnected) return window.EcovsaAurora?.avisar?.(t);
+    if (!raiz?.isConnected) return host.avisar ? host.avisar(t) : window.EcovsaAurora?.avisar?.(t);
     let z = raiz.querySelector('.bm-aviso'); if (!z) { z = document.createElement('div'); z.className = 'bm-aviso'; z.setAttribute('role', 'status'); raiz.append(z); }
     z.textContent = t; z.hidden = false; clearTimeout(avisoReloj); avisoReloj = setTimeout(() => { z.hidden = true; }, 6000);
   }
@@ -126,9 +126,9 @@
       } catch { /* queda el nombre del archivo, que también lo abre */ }
     }
   }
-  async function verAdjunto(f) {
+  async function verAdjunto(f, id = S.sel) {
     const w = window.open('', '_blank'); if (w) w.opener = null;
-    try { const r = await llamar('api_mensajes', { accion: 'adjuntoVer', id: S.sel, adjunto: f }); if (w) w.location.href = r.url; else avisar('Permite las ventanas nuevas para abrir el archivo.'); }
+    try { const r = await llamar('api_mensajes', { accion: 'adjuntoVer', id, adjunto: f }); if (w) w.location.href = r.url; else avisar('Permite las ventanas nuevas para abrir el archivo.'); }
     catch (e) { w?.close(); avisar(e.message); }
   }
   function burbujas(x) {
@@ -141,7 +141,7 @@
       if (m.de === '_sys') { ant = ''; return s + `<div class="bm-sys">${h(m.t)} · ${h(hora(m.h))}</div>`; }
       const mio = m.de === yo(), sigue = ant === m.de; ant = m.de;
       const adj = m.adj ? adjunto(m.adj) : '';
-      return s + `<div class="bm-m${mio ? ' bm-yo' : ''}${sigue ? ' bm-sigue' : ''}${m.espera ? ' bm-espera' : ''}">${mio ? '' : sigue ? '<span class="bm-hueco"></span>' : cara(m.de, 28)}<div class="bm-b">${!mio && !sigue && x.tipo !== 'directo' ? `<b class="bm-quien">${h(P(m.de).n)}</b>` : ''}${adj}${m.t ? `<p>${h(m.t)}</p>` : ''}<time>${m.espera ? 'Enviando…' : h(hora(m.h))}</time></div></div>`;
+      return s + `<div class="bm-m${mio ? ' bm-yo' : ''}${sigue ? ' bm-sigue' : ''}${m.espera ? ' bm-espera' : ''}" data-n="${h(mio ? 'Tú' : P(m.de).n)}">${mio ? '' : sigue ? '<span class="bm-hueco"></span>' : cara(m.de, 28)}<div class="bm-b">${!mio && !sigue && x.tipo !== 'directo' ? `<b class="bm-quien">${h(P(m.de).n)}</b>` : ''}${adj}${m.t ? `<p>${h(m.t)}</p>` : ''}<time>${m.espera ? 'Enviando…' : h(hora(m.h))}</time></div></div>`;
     }).join('');
   }
   function visto(x) {
@@ -217,11 +217,11 @@
     leer(id); if (!raiz) return; pintarLista(); pintarChat(); entraChat(1);
     if (matchMedia('(min-width:701px)').matches) raiz.querySelector('#bm-texto')?.focus({ preventScroll: true });
   }
-  const viendo = () => raiz?.isConnected && raiz.closest('dialog')?.open;
+  const viendo = () => { const d = raiz?.isConnected && raiz.closest('dialog,.bzp'); return !!d && (d.open ?? !!d.offsetParent); };   // .bzp: la página del Buzón en Logística
   /* Consulta ligera: seguido con el Buzón abierto, de vez en cuando cerrado, y nada con la pestaña oculta. */
   function programar() {
     clearTimeout(reloj); if (!S.pin || S.sinAcceso || document.hidden) return;
-    const quieta = Date.now() - uso, ms = S.fallas ? Math.min(18e4, 15e3 * 2 ** S.fallas) : viendo() ? (quieta < 12e4 ? 6e3 : 3e4) : quieta < 3e5 ? 6e4 : 18e4;
+    const quieta = Date.now() - uso, ms = S.fallas ? Math.min(18e4, 15e3 * 2 ** S.fallas) : viendo() || host.viendo?.() ? (quieta < 12e4 ? 6e3 : 3e4) : quieta < 3e5 ? 6e4 : 18e4;
     reloj = setTimeout(refrescar, ms);
   }
   async function refrescar() {
@@ -272,10 +272,10 @@
     catch (e) { falla = e; }
     if (t !== turno) return;
     S.pend = S.pend.filter(y => y !== m);
-    const c = S.chats.find(y => y.id === m.chat); if (c && !falla) c.corte = 0;
+    m.falla = falla; const c = S.chats.find(y => y.id === m.chat); if (c && !falla) c.corte = 0;
     if (!falla) raiz?.querySelector('.bm-aviso')?.setAttribute('hidden', '');
     if (falla) {
-      const caja = S.sel === m.chat && S.vista === 'chat' ? raiz.querySelector('#bm-texto') : null, hay = (caja ? caja.value : S.borradores[m.chat] || '').trim();
+      const caja = S.sel === m.chat && S.vista === 'chat' ? raiz?.querySelector('#bm-texto') : null, hay = (caja ? caja.value : S.borradores[m.chat] || '').trim();
       S.borradores[m.chat] = [m.texto, hay].filter(Boolean).join('\n'); if (caja) caja.value = S.borradores[m.chat];
       delete S.pintados[m.chat];
       if (!S.adjunto && S.sel === m.chat) S.adjunto = m.adj; S.fallido = m;
@@ -356,6 +356,12 @@
   window.BuzonMensajes = {
     sinLeer, abrir, refrescar, limpiar, marca, pastilla, entra, quieto,
     iniciar(h0) { host = h0; },
+    /* 3.167: el Buzón «uno por uno» muestra cada conversación sin leer como una hoja */
+    conversaciones: () => S.listo ? lista() : [], yo, persona: P, leida: leer,
+    enviando: id => S.pend.filter(m => m.chat === id).map(m => ({ de: yo(), t: m.texto, h: m.h, adj: m.adj })),
+    enviarA(id, texto) { const m = { chat: id, texto, adj: null, intento: nuevoIntento(), h: ahora() }, t = turno; S.pend.push(m); window.EcovsaAgendaVista?.sonido('mensaje'); cola = cola.then(() => mandar(m, t)); return cola.then(() => !m.falla); },
+    nuevo() { S.vista = 'nuevo'; S.elegidos.clear(); S.intento = nuevoIntento(); if (raiz) { pintarChat(); entraChat(1); } },
+    verAdjunto,
     disponible: () => S.listo,
     /* la barra ya reconoció a la persona y su acceso */
     entrar() { if (!S.pin) { S.pin = sesion(); refrescar(); } else if (viendo() && S.vista === 'chat') { pintarLista(); if (S.sel.startsWith('a-')) pintarHilo(); } },

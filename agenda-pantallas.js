@@ -140,18 +140,25 @@
       document.body.classList.add('ag2-bandeja-activa');
       if (clave && typeof window.bq38Ir_ === 'function') window.bq38Ir_(clave,categoria);
       else window.mostrarTab('solicitudes');
+      encabezar();
+      return true;
+    }
+    /* el título y las pestañas de «Agenda y actividades» sobre el Buzón, se llegue por donde se llegue */
+    function encabezar() {
+      if (!logistica || !autorizada()) return;
       const contenedor = $('#pantalla-solicitudes');
+      if (marco) ocultar();
+      document.body.classList.add('ag2-bandeja-activa');
       if (contenedor && !$('.ag2-tab-bandeja', contenedor)) {
         const encabezado = nodo('section', 'ag2-tab-bandeja');
         const encabezadoTabs = nodo('div', 'ag2-tabs');
-        const ver = boton('Bandeja', () => {}, 'ag2-boton');
+        const ver = boton('Buzón', () => {}, 'ag2-boton');
         ver.setAttribute('aria-current', 'page');
         encabezadoTabs.append(boton('Calendario', () => abrir()), boton('Actividades', () => abrir('#cal') && frame.addEventListener('load', () => frame?.contentWindow.EcovsaAgendaVista?.actividades(), { once: true })), ver);
         encabezado.append(nodo('h1', '', 'Agenda y actividades'), encabezadoTabs);
         contenedor.prepend(encabezado);
       }
       marcarMenu();
-      return true;
     }
 
     document.addEventListener('click', e => {
@@ -185,7 +192,7 @@
       }).finally(() => { validando = false; });
     }
 
-    window.EcovsaAgendaPantallas = { abrir, mostrarBandeja };
+    window.EcovsaAgendaPantallas = { abrir, mostrarBandeja, encabezar };
     let pendiente = false;
     function iniciar() {
       montar();
@@ -416,7 +423,7 @@
       });
       (estado.vista === 'lista' ? act : cal).setAttribute('aria-current','page');
       tabs.append(cal,act);
-      if (integrada === 'logistica') tabs.append(boton('Bandeja', () => parent.postMessage({ tipo:'ecovsa-agenda-bandeja' },origen)));
+      if (integrada === 'logistica') tabs.append(boton('Buzón', () => parent.postMessage({ tipo:'ecovsa-agenda-bandeja' },origen)));
       const arriba = nodo('div','ag2-arriba');
       const indicadores = nodo('div','ag2-kpis');
       for (const [id,label] of tiposMetricas) {
