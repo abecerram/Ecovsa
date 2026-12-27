@@ -22,6 +22,8 @@
   let vista = 'mensajes';   // Mensajes | avisos
   /* 3.149: los mensajes viven en buzon-mensajes.js. Si no cargó o el servidor no los da, el Buzón sigue con sus avisos. */
   const BM = window.BuzonMensajes || { disponible: () => false, sinLeer: () => 0, quieto: () => true, iniciar() {}, entrar() {}, limpiar() {}, refrescar() {}, pastilla() {}, marca() {}, entra() {} };
+  /* 3.167: el Buzón «uno por uno» (buzon-uno.js). Si no cargó o el servidor no lo trae, sigue el panel de antes. */
+  const BU = window.EcovsaBuzonUno || { listo: () => false, esperando: () => false, abierto: () => false, viendo: () => false, iniciar() {}, entrar() {}, limpiar() {}, cerrar() {}, mensajes() {} };
   const enMensajes = () => vista === 'mensajes' && BM.disponible();
 
   function nodo(tag, clase, texto) {
@@ -135,6 +137,7 @@
   }
 
   function cargarOperativas() {
+    if (BU.listo()) return [];
     try {
       if (typeof window.esSupervisor !== 'function' || !window.esSupervisor() || typeof window.bq38Items_ !== 'function' || typeof window.bq38Ir_ !== 'function') return [];
       return agruparSeguimientos(window.bq38Items_().filter(x => /^(dsp|inc|ptl|cli|ins|ext|srv|ub|eco):/.test(x.k)).map(x => {   // 3.133: «eco» = alertas y propuestas de Eco
@@ -161,7 +164,7 @@
   }
 
   function actualizarOperativas() {
-    if (!base || !habilitada()) return;
+    if (!base || !habilitada() || BU.listo()) return;
     const datos = cargarOperativas();
     if (datos.length === operativas.length && datos.every((item, i) => item.evento === operativas[i].evento && item.noLeido === operativas[i].noLeido && item.urgente === operativas[i].urgente && item.texto === operativas[i].texto)) return;
     operativas = datos;
@@ -171,7 +174,7 @@
 
   function marcarDetalleLogistica() {
     const detalle = document.getElementById('bq38-det');
-    if (!detalle) return;
+    if (!detalle || BU.listo()) return;
     const item = operativas.find(x => x.bandeja === window.BQ?.sel);
     detalle.toggleAttribute('data-buzon-rojo', !!(item?.conductor || item?.urgente));
   }
@@ -206,6 +209,7 @@
     boton = panel = null;
     vista = 'mensajes';
     BM.limpiar();
+    BU.limpiar();
     document.querySelectorAll('.ag119b-con-agenda').forEach(e => e.classList.remove('ag119b-con-agenda'));
     clearTimeout(temporizador);
   }
@@ -213,6 +217,7 @@
   async function ir(destino = '') {
     if (sesion() !== llave || !habilitada()) { limpiar(); return; }
     cerrar(false);
+    BU.cerrar(true);
     ocultarAviso();
     if (window.EcovsaAgendaPantallas?.abrir(destino)) return;
     if (window.AG119 && window.MK && location.pathname.endsWith('/Agenda.html')) {
@@ -260,16 +265,16 @@
 
   function pintarBoton() {
     if (!boton) return;
-    const cantidad = avisos().filter(item => item.noLeido).length + BM.sinLeer();
+    const uno = BU.listo(), cantidad = uno ? BU.contar() : BU.esperando() ? 0 : avisos().filter(item => item.noLeido).length + BM.sinLeer();
     const contador = boton.querySelector('[data-contador]');
     contador.textContent = cantidad > 99 ? '99+' : String(cantidad);
     contador.hidden = !cantidad;
-    boton.setAttribute('aria-label', cantidad ? `Buzón · ${cantidad} sin leer` : error ? 'Buzón · sin actualizar' : 'Buzón');
+    boton.setAttribute('aria-label', cantidad ? `Buzón · ${cantidad} ${uno ? 'por atender' : 'sin leer'}` : error ? 'Buzón · sin actualizar' : 'Buzón');
     boton.dataset.estado = error ? 'error' : 'listo';
   }
 
   function notificar(item) {
-    if (!boton || panel?.open) return;
+    if (!boton || panel?.open || BU.viendo()) return;
     boton.classList.add('ag119b-pulso');
     const deEco = /^eco:/.test(item.bandeja || '');
     if (deEco && window.EcoUI?.abierto) return;   // 3.150: ya lo está viendo en su panel
@@ -278,7 +283,7 @@
     if (item.urgente || item.conductor) aviso.dataset.rojo = '';
     if (deEco) aviso.dataset.eco = '';
     aviso.setAttribute('role', 'status');
-    const texto = (item.urgente ? 'Urgente · ' : '') + item.origen + ': ' + item.titulo;
+    const texto = (item.urgente ? 'Urgente · ' : '') + [item.origen, item.titulo].filter(Boolean).join(': ');
     aviso.append(control(texto, item.alAbrir || (() => abrirDestino(item))), control('Cerrar', ocultarAviso, 'ag119b-cerrar'));
     document.body.append(aviso);
     avisoTimer = setTimeout(ocultarAviso, 9000);
@@ -443,6 +448,7 @@
     aurora.cerrarSelectorBarra?.();
     ocultarAviso();
     boton.classList.remove('ag119b-pulso');
+    if (BU.listo() || BU.esperando()) { BU.abrir(); return; }
     if (!panel) {
       panel = nodo('dialog', 'buzon-panel');
       panel.id = 'ag119b-panel';
@@ -472,6 +478,7 @@
     if (!habilitada()) {
       if (boton) boton.hidden = true;
       cerrar(false);
+      if (!document.hidden) BU.cerrar(true);
       ocultarAviso();
       return;
     }
@@ -542,10 +549,11 @@
       avisos().forEach(item => { if (/^eco:T/.test(item.bandeja || '')) anunciadas.add(item.evento); });   // 3.150: Eco ya lo dijo abajo; aquí solo sube el contador
       const nuevas = avisos().filter(item => item.noLeido && !anunciadas.has(item.evento));
       nuevas.forEach(item => anunciadas.add(item.evento));
-      if (nuevas.length) notificar(nuevas[0]);
+      if (nuevas.length && !BU.listo() && !BU.esperando()) notificar(nuevas[0]);
       pintarBoton();
       pintarPanel();
       BM.entrar();
+      BU.entrar();
     } catch {
       if (vigente()) { error = true; pintarBoton(); pintarPanel(); }
     } finally {
@@ -553,14 +561,27 @@
     }
   }
 
+  /* 3.167: cada cosa se anuncia una sola vez en este equipo; el número del sobre dice lo que sigue por atender */
+  function anunciar() {
+    if (!base || !BU.listo()) return;
+    const clave = 'eco_bz_avisados_' + base.usuario.id, hay = BU.paraAnunciar(); let ya = null;
+    try { ya = JSON.parse(localStorage.getItem(clave) || 'null'); } catch {}
+    const nuevas = Array.isArray(ya) ? hay.filter(x => !ya.includes(x.evento)) : [];
+    if (!Array.isArray(ya) || nuevas.length) try { localStorage.setItem(clave, JSON.stringify((ya || []).concat(hay.map(x => x.evento)).filter((x, i, l) => l.lastIndexOf(x) === i).slice(-400))); } catch {}
+    const u = nuevas.filter(x => !/^eco:T/.test(x.id)).sort((a, b) => Number(b.urgente) - Number(a.urgente))[0];
+    if (u) notificar({ ...u, bandeja: u.eco ? u.id : '', alAbrir: () => { ocultarAviso(); BU.abrir(u.id); } });
+  }
+  BU.iniciar({ base: () => base, leidas: () => leidas, contador: pintarBoton, anunciar, actualizar: () => consultar(true), ir, abrir });
   BM.iniciar({
+    avisar: t => BU.listo() ? BU.aviso(t) : aurora.avisar?.(t),
+    viendo: () => BU.listo() && BU.viendo(),
     base: () => base,
     actualizar: () => consultar(true),
-    listo() { if (panel?.open) { if (vista === 'mensajes') vista = 'avisos'; pintarPanel(); } },   // no cambia lo que la persona está leyendo
-    contador() { pintarBoton(); if (!panel?.open || !panel.querySelector('.bz-sub')) return; panel.querySelector('.buzon-pestanas')?.replaceWith(pestanas()); panel.querySelector('.bz-sub').textContent = resumir(avisos()); },
+    listo() { BU.mensajes(); if (panel?.open) { if (vista === 'mensajes') vista = 'avisos'; pintarPanel(); } },   // no cambia lo que la persona está leyendo
+    contador() { pintarBoton(); BU.mensajes(); if (!panel?.open || !panel.querySelector('.bz-sub')) return; panel.querySelector('.buzon-pestanas')?.replaceWith(pestanas()); panel.querySelector('.bz-sub').textContent = resumir(avisos()); },
     notificar(m) {
       if (!boton || panel?.open) return;
-      notificar({ origen: 'Mensaje nuevo', titulo: m.texto, alAbrir: () => { vista = 'mensajes'; ocultarAviso(); BM.abrir(m.id); if (!panel?.open) abrir(); } });
+      notificar({ origen: 'Mensaje nuevo', titulo: m.texto, alAbrir: () => { ocultarAviso(); if (BU.listo()) { BU.abrir('conv:' + m.id); return; } vista = 'mensajes'; BM.abrir(m.id); if (!panel?.open) abrir(); } });
     },
     actividad(id) { ir('#me-' + id); },
     convertir(pre) {
