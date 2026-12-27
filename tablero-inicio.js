@@ -139,7 +139,7 @@ window.Tablero = (function () {
   function abiertas() { return D.F.filter(function (f) { return !f.bloquea && f.estado !== 'en taller' && !visto('falla|' + f.fallaId); }); }
   function porPedir() { return D.ins.filter(function (x) { return !D.ped[String(x.descripcion).trim().toLowerCase()]; }); }
   function term() { return D.term.filter(function (t) { return !visto('term|' + t.rutaId); }); }
-  function banda() { if (typeof BQ === 'undefined' || (!BQ.inc && !SQ)) return null; return bq38Items_().filter(function (x) { return x.k.indexOf('at:') && !(window.EcovsaBuzonUno && EcovsaBuzonUno.oculto(x.k)) && !D.fuera[x.k] && !(x.ptl && x.ptl.programada); }).sort(function (a, b) { return (bn48Urg_(b) ? 1 : 0) - (bn48Urg_(a) ? 1 : 0); }); }
+  function banda() { if (typeof BQ === 'undefined' || (!BQ.inc && !SQ)) return null; var g = {}, j = {}; try { EcovsaBuzonUno.todos().forEach(function (a) { if (a.con && a.son) { j[a.id] = a.t; a.son.forEach(function (k) { if (k !== a.id) g[k] = 1; }); } }); } catch (e) { } /* 3.168: varias sedes del mismo lugar cerrado, un solo aviso */ return bq38Items_().map(function (x) { return j[x.k] ? Object.assign({}, x, { t: j[x.k] }) : x; }).filter(function (x) { return !g[x.k] && x.k.indexOf('at:') && !(window.EcovsaBuzonUno && EcovsaBuzonUno.oculto(x.k)) && !D.fuera[x.k] && !(x.ptl && x.ptl.programada); }).sort(function (a, b) { return (bn48Urg_(b) ? 1 : 0) - (bn48Urg_(a) ? 1 : 0); }); }
   function cuantos() { var L = banda(); if (L) return L.length; var b = INI.bandeja48; return b ? b.total : 0; }
   function sinRuta() { return D.S.reduce(function (s, d) { return s + d.faltan; }, 0); }
   function semV() { return visto('sem'); }

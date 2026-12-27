@@ -7324,13 +7324,13 @@ fHistorialC2_ = function(F){
     var t = p7Tipos_(v.kgBio, v.cantBio, v.kgPunzo, v.cantPunzo, v.kgAnatomo, v.cantAnatomo);
     var otro = v.nombre && v.nombre.toUpperCase() !== String(F.cliente.nombre).toUpperCase();
     return '<button class="p7-rm" ' + (v.recibo ? 'onclick="verReciboEnPantalla(\'' + esc(v.recibo).replace(/'/g, "\\'") + '\')"' : 'disabled') + '>' +
-      '<div class="h"><b>RECIBO</b><span>' + esc(v.recibo || "—") + '</span></div><div class="b">' +
+      '<div class="h"><b>' + (v.visita ? 'CONSTANCIA' : 'RECIBO') + '</b><span>' + esc(v.recibo || "—") + '</span></div><div class="b">' +
       '<div class="m">' + esc(c2Fecha_(v.fecha)) + (v.hi ? ' · ' + esc(v.hi) + (v.hf ? '–' + esc(v.hf) : '') : '') + '</div>' +
       (t.length ? '<table>' + t.map(function(x){ return '<tr><td><span class="sq" style="background:' + x[0] + '"></span>' + p7Et_(x) + '</td><td>' + p7Kg_(x[2]) + ' kg</td></tr>'; }).join("") + '</table>' : '') +
-      '<div class="t"><span>Total</span><span>' + p7Kg_(v.kg) + ' kg</span></div>' +
+      (v.visita ? '<div class="t"><span>Visita sin desecho</span><span></span></div>' : '<div class="t"><span>Total</span><span>' + p7Kg_(v.kg) + ' kg</span></div>') +
       '<div class="f">' + (v.firma ? '<i>✍ firmado</i>' : '<i class="p">sin firma</i>') +
         (v.digital ? '<i>' + (v.digital === "correo" ? "✉" : "💬") + ' enviado</i>' : '') +
-        (v.acta ? '<i>🏭 acta</i>' : '<i class="a">sin acta</i>') +
+        (v.acta ? '<i>🏭 acta</i>' : v.visita ? '' : '<i class="a">sin acta</i>') +
         (v.fuera ? '<i class="r">🕘 fuera de horario</i>' : '') +
         (otro ? '<i class="p">como «' + esc(v.nombre) + '»</i>' : '') + '</div></div></button>';
   };
@@ -8068,10 +8068,10 @@ function rx2Pintar_(){
     c.innerHTML =
       '<div class="rx2-tabla"><table><thead><tr><th>RECIBO</th><th>FECHA</th><th>CLIENTE</th><th class="r">KG</th><th>FIRMA</th><th>PDF / ENVÍO</th><th>ACTA</th><th></th></tr></thead><tbody>' +
       filas.map(function(x){ var r = x.r; return '<tr><td><b>' + esc(r.recibo) + '</b></td><td class="num">' + esc(c2Fecha_(r.fecha)) + '<small>' + esc(r.horaInicio || "") + '</small></td>' +
-        '<td>' + esc(r.cliente) + (sup && r.responsable ? '<small>' + esc(r.responsable) + '</small>' : '') + '</td><td class="r num"><b>' + Number(r.totalKg || 0).toFixed(1) + '</b></td>' +
+        '<td>' + esc(r.cliente) + (sup && r.responsable ? '<small>' + esc(r.responsable) + '</small>' : '') + '</td><td class="r num"><b>' + (r.visita ? 'Sin desecho' : Number(r.totalKg || 0).toFixed(1)) + '</b></td>' +
         '<td>' + x.firma + '</td><td>' + x.envio + '</td><td>' + (r.acta ? esc(r.acta) : '<span class="rx2-mu">—</span>') + '</td><td class="acc">' + x.btn + '</td></tr>'; }).join("") +
       '</tbody></table></div>' +
-      '<div class="rx2-cards">' + filas.map(function(x){ var r = x.r; return '<div class="rx2-card"><div class="a"><b>' + esc(r.cliente) + '</b><span class="num">' + Number(r.totalKg || 0).toFixed(1) + ' kg</span></div>' +
+      '<div class="rx2-cards">' + filas.map(function(x){ var r = x.r; return '<div class="rx2-card"><div class="a"><b>' + esc(r.cliente) + '</b><span class="num">' + (r.visita ? 'Sin desecho' : Number(r.totalKg || 0).toFixed(1) + ' kg') + '</span></div>' +
         '<div class="m">Recibo <b>' + esc(r.recibo) + '</b> · ' + esc(c2Fecha_(r.fecha)) + ' ' + esc(r.horaInicio || "") + (sup && r.responsable ? ' · ' + esc(r.responsable) : '') + '</div>' +
         '<div class="t">' + x.firma + x.envio + (r.acta ? '<span class="rx2-tag gr">acta ' + esc(r.acta) + '</span>' : '') + '</div><div class="b">' + x.btn + '</div></div>'; }).join("") + '</div>';
   }
@@ -8086,7 +8086,7 @@ function rx2Enviar_(folio, canal){
   if(esMercadeoLogistica_()) return;
   RECIBO_VISTA = folio;
   var m = $("modal-ver-recibo"); if(!m) return;
-  $("mvr-titulo").textContent = "Recibo " + folio;
+  $("mvr-titulo").textContent = (/^CV-/.test(folio) ? "Constancia " : "Recibo ") + folio;
   var fr = $("mvr-frame"); fr.setAttribute("allow", "web-share; clipboard-write"); fr.src = "about:blank";
   m.style.setProperty("display", "flex", "important");
   RX2.recargar = true;
@@ -10172,7 +10172,7 @@ function modoVistaReciboLogistica_(){ return esConsultaLogistica_() ? "&solover=
 function verReciboEnPantalla(folio){
   RECIBO_VISTA = folio;
   var m = $("modal-ver-recibo"); if(!m) return;
-  $("mvr-titulo").textContent = "Recibo " + folio;
+  $("mvr-titulo").textContent = (/^CV-/.test(folio) ? "Constancia " : "Recibo ") + folio;
   $("mvr-frame").src = "about:blank";
   m.style.setProperty("display", "flex", "important");
   conUrlApp(function(u){
@@ -15335,7 +15335,7 @@ function inc38Franja_(){
 }
 function inc38Abiertas_(){
   var l = (INC38.mias && INC38.mias.lista) || leerLocal("inc38_mias", []) || [];
-  var pend = inc38Pend_().length;
+  var pend = inc38Pend_().filter(function(x){ return !x.ref; }).length;
   return l.filter(function(x){ return ["ENVIADA", "VISTA", "ATENCION"].indexOf(x.estado) >= 0; }).length + pend;
 }
 /* la pantalla (se crea al vuelo, una sola vez) */
@@ -15520,6 +15520,8 @@ function inc38Encolar_(reg, fotos){
   }
   inc38Procesar_();
 }
+/* 3.168: la foto de una visita sin firma viaja en esta misma cola, con el recibo al que pertenece */
+function inc38Foto_(ref, fotos){ var l = inc38Pend_(); l.push({ ref: ref, reg: { idLocal: "" }, fotos: fotos, incId: "", subidas: 0, at: Date.now() }); guardarLocal("inc38_pend", l); inc38Procesar_(); }
 var INC38_VUELO = false;
 function inc38Procesar_(){
   if(INC38_VUELO || !PIN) return;
@@ -15528,17 +15530,21 @@ function inc38Procesar_(){
   var listo = function(ok){ INC38_VUELO = false; if(ok){ var l2 = inc38Pend_(); l2.shift(); guardarLocal("inc38_pend", l2); inc38Franja_(); inc38Marcar_(it); setTimeout(inc38Procesar_, 300); } };
   var fotos = function(){
     if(it.subidas >= it.fotos.length){ listo(true); return; }
-    var dataUrl = it.fotos[it.subidas], blob = inc38Blob_(dataUrl);
+    var dataUrl = typeof vcFoto_ === "function" ? vcFoto_(it.fotos[it.subidas]) : it.fotos[it.subidas];   /* 3.168: la foto de una constancia se guarda aparte */
+    if(!dataUrl){ it.subidas++; guardarPend_(); fotos(); return; }
+    var blob = inc38Blob_(dataUrl);
     google.script.run.withSuccessHandler(function(r){
-      if(!r || !r.ok){ if(r && r.reintentar){ INC38_VUELO = false; return; } it.subidas++; guardarPend_(); fotos(); return; }
+      if(!r || !r.ok){ if(r && (r.reintentar || r.requiereLogin)){ INC38_VUELO = false; return; } it.subidas++; guardarPend_(); fotos(); return; }
       ARCH.subir(r.subida, { blob: blob, meta: { mime: "image/jpeg", tamano: blob.size } }).then(function(){
         google.script.run.withSuccessHandler(function(){ it.subidas++; guardarPend_(); fotos(); })
           .withFailureHandler(function(){ INC38_VUELO = false; }).api_registrarFotoIncidencia(PIN, r.incId, r.archivoId);
       }, function(){ INC38_VUELO = false; });
-    }).withFailureHandler(function(){ INC38_VUELO = false; }).api_subirFotoIncidencia(PIN, it.incId || it.reg.idLocal, { nombre: "foto.jpg", mime: "image/jpeg", tamano: blob.size });
+    }).withFailureHandler(function(){ INC38_VUELO = false; }).api_subirFotoIncidencia(PIN, it.ref || it.incId || it.reg.idLocal, { nombre: "foto.jpg", mime: "image/jpeg", tamano: blob.size });
   };
   var guardarPend_ = function(){ var l2 = inc38Pend_(); if(l2.length){ l2[0] = it; guardarLocal("inc38_pend", l2); } };
+  if(it.ref){ fotos(); return; }   /* 3.168: solo la foto; la visita va con los recibos */
   google.script.run.withSuccessHandler(function(r){
+    if(r && r.requiereLogin){ INC38_VUELO = false; return; }   /* 3.168: se envía al volver a entrar, no se pierde */
     if(!r || !r.ok){ INC38_VUELO = false; toast((r && r.error) || "No se pudo enviar la incidencia"); var l2 = inc38Pend_(); l2.shift(); guardarLocal("inc38_pend", l2); return; }
     it.incId = r.incId; guardarPend_(); fotos();
   }).withFailureHandler(function(){ INC38_VUELO = false; }).api_reportarIncidencia(PIN, it.reg);
@@ -15566,7 +15572,7 @@ function inc38Mias_(){
     if(u.tipo === "norecolectada") h += '<div class="inc38-kit" style="background:#FFF7F0;border-color:#E7C3A6;color:#8a4a12">La parada quedó como «no se pudo recolectar».</div>';
   }
   var l = ((INC38.mias && INC38.mias.lista) || leerLocal("inc38_mias", []) || []).slice();
-  var pend = inc38Pend_().map(function(x){ return { local: true, tipo: x.reg.tipo, fecha: x.reg.fecha, hora: x.reg.hora, estado: "LOCAL", resumen: x.fotos.length ? x.fotos.length + " foto(s) por subir" : "", respuestas: [] }; });
+  var pend = inc38Pend_().filter(function(x){ return !x.ref; }).map(function(x){ return { local: true, tipo: x.reg.tipo, fecha: x.reg.fecha, hora: x.reg.hora, estado: "LOCAL", resumen: x.fotos.length ? x.fotos.length + " foto(s) por subir" : "", respuestas: [] }; });
   var ab = function(x){ return ["ENVIADA", "VISTA", "ATENCION", "LOCAL"].indexOf(x.estado) >= 0; };
   var todas = pend.concat(l), vista = INC38.filtro === "todas" ? todas : todas.filter(ab);
   h += '<div class="inc38-f"><button class="' + (INC38.filtro !== "todas" ? "on" : "") + '" onclick="INC38.filtro=\'abiertas\';inc38Pintar_()">Abiertas · ' + todas.filter(ab).length + '</button><button class="' + (INC38.filtro === "todas" ? "on" : "") + '" onclick="INC38.filtro=\'todas\';inc38Pintar_()">Todas</button></div>';
@@ -18448,15 +18454,15 @@ C38A.recibos = function(){
         var e = rx2Env_(r), fo = esc(r.recibo).replace(/'/g, "\\'"), canal = r.pide === "correo" ? "correo" : "whatsapp";
         var tg = [];
         if(!r.firmado) tg.push('<span class="c38-tag warn">sin firma</span>');
-        if(!r.acta) tg.push('<span class="c38-tag gris">sin acta</span>');
+        if(!r.acta && !r.visita) tg.push('<span class="c38-tag gris">sin acta</span>');
         if(e) tg.push('<span class="c38-tag ok" title="' + esc(e.txt) + '">enviado ' + esc(e.cuando) + '</span>');
         else if(r.pide) tg.push('<span class="c38-tag warn">pide PDF · sin enviar</span>');
         else tg.push('<span class="c38-tag gris">solo papel</span>');
         if(r.avisoError) tg.push('<span class="c38-tag warn">aviso de error</span>');
         if(r.corregido) tg.push('<span class="c38-tag gris">corregido</span>');
         return '<div class="c38-rec" onclick="verReciboEnPantalla(\'' + fo + '\')"><span class="in">' + ic38_("recibo", 20) + '</span>' +
-          '<div class="tx"><b>' + esc(r.cliente) + '</b><small>Recibo ' + esc(r.recibo) + (r.horaInicio ? ' · ' + esc(hora12_(r.horaInicio) || r.horaInicio) : '') + (r.firmado && r.firmante ? ' · firmó ' + esc(r.firmante) : '') + '</small><div class="tg">' + tg.join("") + '</div></div>' +
-          '<div class="kg">' + Number(r.totalKg || 0).toFixed(1) + '<small>kg</small>' +
+          '<div class="tx"><b>' + esc(r.cliente) + '</b><small>' + (r.visita ? 'Constancia ' : 'Recibo ') + esc(r.recibo) + (r.horaInicio ? ' · ' + esc(hora12_(r.horaInicio) || r.horaInicio) : '') + (r.firmado && r.firmante ? ' · firmó ' + esc(r.firmante) : '') + '</small><div class="tg">' + tg.join("") + '</div></div>' +
+          (r.visita ? '<div class="kg" style="font-size:14px">Visita<small style="display:block">sin desecho</small>' : '<div class="kg">' + Number(r.totalKg || 0).toFixed(1) + '<small>kg</small>') +
           '<button class="env' + (e ? '' : ' pri') + '" onclick="event.stopPropagation();rx2Enviar_(\'' + fo + '\',\'' + canal + '\')">' + (e ? 'Reenviar' : 'Enviar') + '</button></div></div>';
       }).join("") + '</div>';
   }).join("");
@@ -18762,7 +18768,7 @@ inc38Mias_ = (function(o){ return function(){
     if(u.tipo === "norecolectada") h += '<div class="inc38-kit">La parada quedó como «no se pudo recolectar».</div>';
   }
   var l = ((INC38.mias && INC38.mias.lista) || leerLocal("inc38_mias", []) || []).slice();
-  var pend = inc38Pend_().map(function(x){ return { local: true, tipo: x.reg.tipo, fecha: x.reg.fecha, hora: x.reg.hora, estado: "LOCAL", resumen: x.fotos.length ? x.fotos.length + " foto(s) por subir" : "", respuestas: [] }; });
+  var pend = inc38Pend_().filter(function(x){ return !x.ref; }).map(function(x){ return { local: true, tipo: x.reg.tipo, fecha: x.reg.fecha, hora: x.reg.hora, estado: "LOCAL", resumen: x.fotos.length ? x.fotos.length + " foto(s) por subir" : "", respuestas: [] }; });
   var abre = function(x){ return ["ENVIADA", "VISTA", "ATENCION", "LOCAL"].indexOf(x.estado) >= 0; };
   var todas = pend.concat(l), vista = INC38.filtro === "todas" ? todas : todas.filter(abre);
   h += '<div class="b38-fil"><button class="' + (INC38.filtro !== "todas" ? "on" : "") + '" onclick="INC38.filtro=\'abiertas\';inc38Pintar_()">Abiertas · ' + todas.filter(abre).length + '</button>' +
@@ -28521,11 +28527,11 @@ window.addEventListener('resize',p399Alto_);
 <script id="js-3147" src="planificar-2.js?v=3157"></script>
 
 <!-- 3.157 · Mapa del día, con el mapa grande de Planificar. Va después de planificar-2.js porque usa sus piezas. Maqueta aprobada por Álvaro el 25 dic. -->
-<script id="js-3157" src="mapa-dia.js?v=3158"></script>
+<script id="js-3157" src="mapa-dia.js?v=3168"></script>
 
 <!-- 3.159 · Inicio de Logística, el Tablero. Va al final: reemplaza el Inicio de la computadora y «Mi día» del teléfono. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3159" rel="stylesheet" href="tablero-inicio.css?v=3163">
-<script id="js-3159" src="tablero-inicio.js?v=3167"></script>
+<script id="js-3159" src="tablero-inicio.js?v=3168"></script>
 
 <!-- 3.161 · Entregas a planta, la línea (antes Disposición final). Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3161" rel="stylesheet" href="entregas-planta.css?v=3162">
@@ -28537,13 +28543,18 @@ window.addEventListener('resize',p399Alto_);
 
 <!-- 3.164 · Recibos: cada recibo es una hoja y se ve dónde se quedó; el envío automático se maneja aquí. Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3165">
-<script id="js-3164" src="recibos-envio.js?v=3165"></script>
+<script id="js-3164" src="recibos-envio.js?v=3168"></script>
 <link id="estilo-3165" rel="stylesheet" href="gps-ruta.css?v=3165">
 <script id="js-3165" src="gps-ruta.js?v=3165"></script>
 
 <!-- 3.166 · Flota y mantenimiento: la ficha de cada camión, con su foto o en 3D, y la hoja del mecánico que se llena sola. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3166" rel="stylesheet" href="flota-ficha.css?v=3166">
 <script id="js-3166" src="flota-ficha.js?v=3166"></script>
+
+<!-- 3.168 · Constancia de visita: cuando no hay desecho o no se pudo recolectar. Va al final porque se monta sobre la parada del conductor. Maqueta aprobada por Álvaro el 27 dic. -->
+<link id="estilo-3168" rel="stylesheet" href="visita-conductor.css?v=3168">
+<script id="js-3168c" src="constancia.js?v=3168"></script>
+<script id="js-3168" src="visita-conductor.js?v=3168"></script>
 </body>
 
 </html>
