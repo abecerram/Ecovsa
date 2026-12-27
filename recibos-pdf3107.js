@@ -86,6 +86,7 @@ function jpg3102(src){return new Promise(function(ok,mal){var im=new Image();im.
 var fila3102=Promise.resolve();
 w.RecibosPDF3107={crear:function(d,e){var trabajo=fila3102.catch(function(){}).then(async function(){
  if(!w.jspdf)throw Error('No se cargó la biblioteca PDF.');
+ if(d.constancia){if(!w.Constancia)await new Promise(function(ok,mal){var s=document.createElement('script');s.src='constancia.js?v=3168';s.onload=ok;s.onerror=function(){mal(Error('No se pudo cargar la constancia.'));};document.head.appendChild(s);});return w.Constancia.pdf(d.constancia,e,d.clave);}   /* 3.168 */
  RP.firmaJpg='';if(!RP.logo)RP.logo=await jpg3102('logo-ecovsa.png');
  if(d.firma){if(!/^data:image\//.test(d.firma))throw Error('La firma tiene un formato no compatible.');RP.firmaJpg=await firma3103Jpg_(d.firma);}
  return recPdfDe_({recibo:d.recibo,cliente:d.cliente,contacto:d.firmante||d.contactoAtiende||d.contacto||'',fecha:d.fecha,horaInicio:d.horaInicio,horaFinal:d.horaFinal,vehiculo:d.vehiculo,operador:d.responsable,

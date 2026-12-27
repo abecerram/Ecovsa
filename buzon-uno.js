@@ -100,7 +100,7 @@
   const manana = () => BA.suma(S.hoy, 1) + ' 07:00';
 
   /* ── piezas de la hoja ── */
-  const lista = l => l && l.length ? `<dl class="z-dat">${l.map(d => `<div><dt>${h(d[0])}</dt><dd>${h(d[1])}</dd></div>`).join('')}</dl>` : '';
+  const lista = l => l && l.length ? `<dl class="z-dat">${l.map(d => `<div><dt>${h(d[0])}</dt><dd>${d[0] === 'Constancia' ? `<button type="button" class="z-cons" onclick="EcovsaBuzonUno.constancia()">${h(d[1])}</button>` : h(d[1])}</dd></div>`).join('')}</dl>` : '';
   const diaDe = a => a.dias && a.dias.l[a.id in S.dia ? Math.min(S.dia[a.id], a.dias.l.length - 1) : a.dias.sel];
   function rutaDe(a) { const d = diaDe(a); if (!d || !d.rutas.length) return null; return d.rutas.find(r => r.id === S.ruta[a.id + d.f]) || cercana(a, d) || d.rutas[0]; }
   function diasH(a) {
@@ -381,7 +381,7 @@
   }
   function pruebaH(a, q) {
     if (!q.t) return ''; if (q.t === 'datos') return `<div class="zp zp-dat">${lista(a.datos)}</div>`;
-    if (q.t === 'img') { const f = S.fotos[a.id]; return `<div class="zp zp-img">${f ? `<button type="button" data-foto aria-label="Ver la foto completa"><img src="${h(f[S.nf || 0] || f[0])}" alt="${h(q.alt)}" draggable="false" referrerpolicy="no-referrer"></button>${f.length > 1 ? `<div class="zp-nf">${f.map((u, i) => `<button type="button" data-nf="${i}" aria-label="Foto ${i + 1}" aria-pressed="${i === (S.nf || 0)}"></button>`).join('')}</div>` : ''}` : '<i class="zp-esp"></i>'}</div>`; }
+    if (q.t === 'img') { const f = S.fotos[a.id]; return `<div class="zp zp-img">${f ? `<button type="button" data-foto aria-label="Ver la foto completa"><img src="${h(f[S.nf || 0] || f[0])}" alt="${h(q.alt)}" draggable="false" referrerpolicy="no-referrer"></button>${f.length > 1 ? `<div class="zp-nf">${f.map((u, i) => `<button type="button" data-nf="${i}" aria-label="Foto ${i + 1}" aria-pressed="${i === (S.nf || 0)}"></button>`).join('')}</div>` : ''}${a.con ? '<button type="button" class="zp-cons" data-cons>Ver la constancia</button>' : ''}` : '<i class="zp-esp"></i>'}</div>`; }
     if (q.t === 'agenda') return `<div class="zp zp-age"><h4>${h(dia(q.f))}</h4>${agendaDe(a, q.f)}</div>`;
     return `<div class="zp zp-map"><div class="zp-pie">${pieMapa(a, q)}</div></div>`;
   }
@@ -401,8 +401,14 @@
       S.fotos[a.id] = null; const t = turno, lista_ = u => { if (t !== turno) return; S.fotos[a.id] = u && u.length ? u : 'no'; if (S.cur === a.id && !escribe()) pinta({ sinEntrada: 1 }); };
       if (q.inc) lee('api_verIncidencia', q.inc).then(r => lista_((r.fotos || []).map(f => f.url).filter(u => /^https?:/.test(u))), () => lista_()); else lee('api_arcVer', q.arc).then(r => lista_([r.url]), () => lista_());
     }
-    const z = raiz.querySelector('.zp-img'); if (z) z.addEventListener('click', e => { const n = e.target.closest('[data-nf]'); if (n) { S.nf = +n.dataset.nf; return pinta({ sinEntrada: 1 }); } if (e.target.closest('[data-foto]')) grande(S.fotos[a.id][S.nf || 0], q.alt); });
+    const z = raiz.querySelector('.zp-img'); if (z) z.addEventListener('click', e => { if (e.target.closest('[data-cons]')) return constancia(); const n = e.target.closest('[data-nf]'); if (n) { S.nf = +n.dataset.nf; return pinta({ sinEntrada: 1 }); } if (e.target.closest('[data-foto]')) grande(S.fotos[a.id][S.nf || 0], q.alt); });
     const c = raiz.querySelector('.zp-map'); if (c) leaflet().then(() => { if (c.isConnected) mapa(c, a, q); }, () => c.classList.add('sin'));
+  }
+  /* 3.168: la constancia de la visita, con el papel oficial */
+  let papelC; const traePapel = () => window.Constancia ? Promise.resolve() : papelC || (papelC = new Promise((si, no) => { const s = document.createElement('script'); s.src = 'constancia.js?v=3168'; s.onload = si; s.onerror = () => { papelC = null; no(); }; document.head.append(s); }));
+  async function constancia() {
+    const a = av(S.cur); if (!a || !a.con) return;
+    try { const [r] = await Promise.all([lee('api_verIncidencia', a.inc), traePapel()]); if (r && r.constancia) window.Constancia.ver(r.constancia, { empresa: r.empresa, linea: r.constancia.otras.length ? 'Las otras ' + r.constancia.otras.length + ' sedes tienen la suya, con la misma prueba.' : undefined, botones: [{ t: 'Volver al aviso', pri: 1 }] }); else throw 0; } catch { aviso('No se pudo abrir la constancia. Intenta otra vez.'); }
   }
   function grande(u, alt) { const d = document.createElement('dialog'); d.className = 'bz3-foto'; const i = new Image(); i.src = u; i.alt = alt; i.referrerPolicy = 'no-referrer'; d.append(i); d.onclick = () => d.close(); d.onclose = () => d.remove(); document.body.append(d); d.showModal(); if (!quieto()) i.animate([{ transform: 'scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: SUA }); }
   function leaflet() {
@@ -480,7 +486,7 @@
   setInterval(() => { if (!S.listo || document.hidden) return; refrescar(); const n = S.L; todos(); if (n !== S.L) novedad(); if (LOG()) contarMenu(); }, 5000);
 
   window.EcovsaBuzonUno = {
-    iniciar(x) { host = x; }, listo: () => S.listo, esperando: () => !S.listo && !S.falla, entrar() { if (!S.listo) refrescar(true); else { S.sucio = true; novedad(); } }, limpiar, abrir, cerrar, contar: () => todoPend().length, urgentes: () => todoPend().filter(p => p.urg).length, mensajes() { if (!raiz || !S.abierto) return; if (S.ver === 'conv') cabezal(); else if (!escribe() && !ocupado && !S.capa && !S.haciendo) pinta({ sinEntrada: 1 }); },
+    iniciar(x) { host = x; }, constancia, listo: () => S.listo, esperando: () => !S.listo && !S.falla, entrar() { if (!S.listo) refrescar(true); else { S.sucio = true; novedad(); } }, limpiar, abrir, cerrar, contar: () => todoPend().length, urgentes: () => todoPend().filter(p => p.urg).length, mensajes() { if (!raiz || !S.abierto) return; if (S.ver === 'conv') cabezal(); else if (!escribe() && !ocupado && !S.capa && !S.haciendo) pinta({ sinEntrada: 1 }); },
     paraAnunciar: () => todoPend().filter(p => p.a).map(p => ({ id: p.id, titulo: p.t, origen: p.quien, urgente: !!p.urg, conductor: p.de === 'con', eco: p.de === 'eco', evento: 'bz:' + p.id + ':' + p.a.firma })), abierto: () => S.abierto && !S.pag, viendo: () => !!(raiz && S.abierto && (!S.pag || raiz.offsetParent)), aviso, todos,
     oculto(k) { const a = S.listo && av(k); return !!(a && est(a)); }, titulo: () => S.listo ? resumen() : ''
   };

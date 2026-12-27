@@ -77,7 +77,7 @@
       filas.map(function (r) {
         var id = folio(r), esc = window.esc;
         return '<tr><td><b>' + esc(id || 'Sin folio') + '</b></td><td class="num">' + esc(r.fecha ? window.c2Fecha_(r.fecha) : '—') +
-          '</td><td class="r num">' + n(r.totalKg).toFixed(2) + '</td><td><span data-c44-recibo-estado="' + esc(id) + '"></span></td><td class="acc">' +
+          '</td><td class="r num">' + (r.visita ? 'Sin desecho' : n(r.totalKg).toFixed(2)) + '</td><td><span data-c44-recibo-estado="' + esc(id) + '"></span></td><td class="acc">' +
           (id ? '<button type="button" class="rx2-b" title="Ver el recibo" aria-label="Ver el recibo ' + esc(id) +
           '" data-c44-recibo-ver="' + esc(id) + '">👁</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' +

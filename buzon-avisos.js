@@ -51,15 +51,25 @@
     const programar = (texto, fn) => ({ t: texto, k: 'pri', dia: 1, va: async (d, r) => { const x = await fn(d.f, r); return { hecho: texto.replace(/^Programar.*/, 'Programado') + ' para el ' + largo(d.f) + (x.con ? ', con ' + nom1(x.con) : '') + '.', est: 'prog', deshace: x.deshace }; } });
 
     /* incidencias y paradas sin recolectar */
+    /* 3.168: si todo un lugar estaba cerrado, cada sede trae su constancia y sale un solo aviso con todas. Cuelgan de la que tiene la foto; si esa ya se cerró, de la primera que queda */
+    const conDe = x => (x.datos && x.datos.con) || {}, sedes = new Map(), jefa = new Map();
+    (b.incidencias || []).forEach(x => { if (x.idLocal && conDe(x).num && !conDe(x).de) jefa.set(x.idLocal, x.incId); });
+    (b.incidencias || []).forEach(x => { const c = conDe(x); if (!c.de) return; if (!jefa.has(c.de)) { jefa.set(c.de, x.incId); return; } const j = jefa.get(c.de); if (!sedes.has(j)) sedes.set(j, []); sedes.get(j).push(x); });
+    const colgadas = new Set([...sedes.values()].flat().map(x => x.incId)), partes = n => { const m = /^(.{4,}?)\s*[·–-]\s*(.+)$/.exec(String(n || '').trim()); return m ? [m[1], m[2]] : [String(n || ''), String(n || '')]; }, trecho = m => m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m';
     (b.incidencias || []).forEach(x => {
+      if (colgadas.has(x.incId)) return; const son = sedes.get(x.incId) || [], con = conDe(x);
       const nr = x.tipo === 'norecolectada', d = x.datos || {}, a = pon({ id: 'inc:' + x.incId, de: 'con', quien: x.usuario, t: coma(x.titulo), x: x.relato || x.resumen || '', h: x.fecha + ' ' + (x.hora || ''), urg: x.gravedad === 'alta', firma: firma(x.fecha + x.hora + x.gravedad), inc: x.incId, fotos: x.nFotos || 0,
         datos: D([['Resumen', x.relato ? cap(coma(x.resumen)) : ''], ['Camión', x.vehiculo], ['Cliente', String(x.titulo).includes(x.cliente) ? '' : x.cliente], ['Motivo', nr && !String(x.resumen).includes(d.motivo) ? d.motivo : ''], ['Estado', { VISTA: 'Vista', ATENCION: 'En atención' }[x.estado]]]),
         dichos: (x.respuestas || []).map(r => [r.quien, r.texto, r.cuando]) });
+      if (con.num) {
+        a.con = con.num; a.x = String(a.x || '').replace(/ · constancia CV-[\d-]+/, ''); if (son.length) { a.t = partes(x.cliente)[0] + ': lugar cerrado, ' + (son.length + 1) + ' sedes sin recolectar'; a.son = [x, ...son].map(q => 'inc:' + q.incId); a.firma = firma(a.firma + son.length); }
+        a.datos = D([['Llegó', con.de ? 'Avisada desde ' + partes(con.desde)[1] : hora(con.llega) + (con.lejos === null || con.lejos === undefined ? '' : ', a unos ' + trecho(con.lejos) + ' del punto')], ['Constancia', con.num], ['Sedes', son.length ? [x, ...son].map(q => partes(q.cliente)[1]).join(', ') : ''], ['Motivo', String(x.resumen).includes(d.motivo) ? '' : d.motivo], ['Camión', x.vehiculo], ['Estado', { VISTA: 'Vista', ATENCION: 'En atención' }[x.estado]]]);
+      }
       plazo(X, x.estado === 'ENVIADA' ? P.conductor : 0, a);
       a.escribe = { a: nom1(x.usuario), listas: RESPUESTAS.con.map(t => [t.replace(/\.$/, ''), t]), va: async t => { await llama('api_incidenciaResponder', x.incId, t); return { hecho: 'Le llegó a ' + nom1(x.usuario) + '.', est: 'sigue' }; } };
       if (nr && Number(x.clienteId)) {
-        a.cli = [Number(x.clienteId)]; a.dias = semana(X, false, d.fecha || '');
-        if (a.dias) a.acc = [programar('Programar', async (f, r) => { const v = await llama('api_clientesARuta', a.cli, f, r.id, r.con, r.veh); await llama('api_cerrarIncidencia', x.incId, { accion: 'Se programó para el ' + largo(f) }); return { con: v.conductor }; })];
+        a.cli = [x, ...son].map(q => Number(q.clienteId)); a.dias = semana(X, false, d.fecha || '');
+        if (a.dias) a.acc = [programar(son.length ? 'Programar las ' + (son.length + 1) : 'Programar', async (f, r) => { const v = await llama('api_clientesARuta', a.cli, f, r.id, r.con, r.veh); for (const q of [x, ...son]) await llama('api_cerrarIncidencia', q.incId, { accion: 'Se programó para el ' + largo(f) }); return { con: v.conductor }; })];
       }
       a.mas = nr ? 'Todas las opciones' : 'Cerrar con su reporte';
     });

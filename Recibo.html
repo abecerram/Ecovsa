@@ -212,6 +212,7 @@ body{font-family:'Archivo',system-ui,sans-serif;background:var(--fondo);color:#1
 
 <link rel="stylesheet" href="documento.css">
 <script src="documento.js"></script>
+<script src="constancia.js?v=3168"></script>
 </head>
 
 <body>
@@ -320,6 +321,15 @@ function renderizarRecibo(r){
   EMPRESA_R = r.empresa || EMP_RESP;
 
   pintarBarra();
+
+  /* 3.168: una visita sin desecho, o una parada que no se pudo recolectar, no es un recibo: es su constancia */
+  if(d.constancia && window.Constancia){
+    var hc = $("cuerpo-recibo"); hc.innerHTML = ""; hc.style.cssText = "max-width:640px;margin:14px auto 0;padding:0;border:0;background:none;box-shadow:none"; Constancia.papel(hc, d.constancia, EMPRESA_R);
+    document.title = d.recibo + " · " + d.cliente + " · ECOVSA";
+    if(CORREGIR_AL_ABRIR && !SOLO_VER && d.puedeCorregir){ CORREGIR_AL_ABRIR = false; setTimeout(abrirCorregir, 200); }
+    if(ENVIAR_AL_ABRIR && !SOLO_VER && !d.interno){ var cv = ENVIAR_AL_ABRIR === "correo" ? "correo" : "whatsapp"; ENVIAR_AL_ABRIR = ""; setTimeout(function(){ abrirEnvio(cv); }, 150); }
+    return;
+  }
 
   var totKg = (num(d.kgBio) + num(d.kgAnatomo) + num(d.kgPunzo)).toFixed(2);
 
@@ -483,6 +493,7 @@ function fechaLarga(iso){
 }
 /* El mismo mensaje en todos lados: dice qué es el archivo que llega. */
 function textoRecibo(d, incluirEnlace){
+  if(d.constancia) return Constancia.texto(d.constancia, incluirEnlace ? enlaceRecibo() : "");   /* 3.168 */
   var url = incluirEnlace ? enlaceRecibo() : "", tipos = [];
   if(num(d.kgBio)) tipos.push("bioinfeccioso " + num(d.kgBio).toFixed(2));
   if(num(d.kgPunzo)) tipos.push("punzocortante " + num(d.kgPunzo).toFixed(2));
@@ -498,6 +509,7 @@ function textoRecibo(d, incluirEnlace){
 /* api 3.8: el mensaje con el ENLACE del recibo, para el envío directo al chat o al correo */
 function textoEnlaceRec(d){
   var url = enlaceRecibo(); if(!url) return textoRecibo(d);
+  if(d.constancia) return Constancia.texto(d.constancia, url);
   var tot = num(d.totalKg) || (num(d.kgBio) + num(d.kgPunzo) + num(d.kgAnatomo));
   return "Estimados " + (d.cliente||"") + ":\n\n" +
     "Su comprobante de la recolección de desechos hospitalarios del " + fechaLarga(d.fecha) + " está listo.\n\n" +
@@ -509,7 +521,7 @@ var HJ_EDITADO = false;
 function msgEnvio(pdf){ var m = ($("hj-msg")||{}).value; if(HJ_EDITADO && m) return m; return pdf ? textoRecibo(DATOS_RECIBO, true) : textoEnlaceRec(DATOS_RECIBO); }
 function rotuloIr(){ var b = $("hj-go"), v = $("hj"); if(!b || !v || v.getAttribute("data-canal") !== "whatsapp") return;
   var n = telNormal(($("hj-dest")||{}).value); b.firstChild.nodeValue = n ? "Enviar a " + telBonito(n) : "Escribe el número"; b.disabled = !n || !RP.pdf; }
-function asuntoRecibo(d){ return "Recibo N.º " + (d.recibo||"") + " · recolección del " + fechaLarga(d.fecha) + " · ECOVSA"; }
+function asuntoRecibo(d){ if(d.constancia) return Constancia.asunto(d.constancia); return "Recibo N.º " + (d.recibo||"") + " · recolección del " + fechaLarga(d.fecha) + " · ECOVSA"; }
 
 /* La columna whatsapp de la hoja a veces guarda el enlace completo. */
 /* api 3.33 · el número de los avisos: el que se eligió en la ficha (avisoA); si está vacío o mal escrito, el otro.
@@ -550,16 +562,16 @@ function pintarBarra(){
   var b = $("barra-accion"); if(!b || !DATOS_RECIBO) return;
   if(SOLO_VER){
     b.style.display = "";
-    b.innerHTML = '<span class="db-marca"><img src="ecovsa-letras.png" alt="ECOVSA"></span>' + '<div class="ti">Recibo de visita <span class="fo">' + esc(DATOS_RECIBO.recibo) + ' · ' + esc(DATOS_RECIBO.cliente) + '</span></div>' +
+    b.innerHTML = '<span class="db-marca"><img src="ecovsa-letras.png" alt="ECOVSA"></span>' + '<div class="ti">' + (DATOS_RECIBO.constancia ? 'Constancia de visita' : 'Recibo de visita') + ' <span class="fo">' + esc(DATOS_RECIBO.recibo) + ' · ' + esc(DATOS_RECIBO.cliente) + '</span></div>' +
       '<button class="db-pdf" onclick="bajarPdf()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg><span>Descargar PDF</span></button>';
     if(BAJAR_AL_ABRIR){ BAJAR_AL_ABRIR = false; setTimeout(bajarPdf, 400); }
     return;
   }
   var d = DATOS_RECIBO, sup = ROL_REC === "admin" || ROL_REC === "supervisor";
   b.innerHTML = '<span class="db-marca"><img src="ecovsa-letras.png" alt="ECOVSA"></span>' + 
-    '<div class="ti">Recibo de visita <span class="fo">' + esc(d.recibo) + ' · ' + esc(d.cliente) + (d.enviado ? ' · enviado ' + esc(d.enviado) : '') + '</span></div>' +
-      '<button class="db-wa" onclick="abrirEnvio(\'whatsapp\')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg><span>WhatsApp</span></button>' +
-      '<button onclick="abrirEnvio(\'correo\')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Correo</span></button>' +
+    '<div class="ti">' + (DATOS_RECIBO.constancia ? 'Constancia de visita' : 'Recibo de visita') + ' <span class="fo">' + esc(d.recibo) + ' · ' + esc(d.cliente) + (d.enviado ? ' · enviado ' + esc(d.enviado) : '') + '</span></div>' +
+      (d.interno ? '' : '<button class="db-wa" onclick="abrirEnvio(\'whatsapp\')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg><span>WhatsApp</span></button>' +
+      '<button onclick="abrirEnvio(\'correo\')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg><span>Correo</span></button>') +
       /* api 3.29 */
       (d.puedeAvisar ? '<button onclick="abrirAviso()" title="Avisar un error en este recibo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span>' + (d.aviso ? 'Aviso enviado' : 'Avisar un error') + '</span></button>' : '') +
       (d.puedeCorregir ? '<button onclick="abrirCorregir()" title="Corregir el recibo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span class="db-tx-l">Corregir</span>' + (d.aviso ? '<i class="db-punto" title="El conductor avisó un error"></i>' : '') + '</button>' : '') +
@@ -672,6 +684,7 @@ function prepararPdf(fin){
   cargarLib(function(err){
     if(err){ fin(null, err); return; }
     var d = DATOS_RECIBO, pasos = 0; RP.firmaJpg="";
+    if(d.constancia){ Constancia.pdf(d.constancia, EMPRESA_R, d.clave).then(function(r){ try{ r.file = new File([r.blob], r.nombre, { type:"application/pdf" }); }catch(e){ r.file = null; } RP.pdf = r; fin(r); }, function(){ fin(null, "No se pudo armar el PDF."); }); return; }   /* 3.168 */
     var listo = function(){ if(++pasos < 2) return;
       try{
         var r = recPdfDe_({ recibo:d.recibo, cliente:d.cliente, contacto: d.firmante || d.contactoAtiende || d.contacto || "", fecha:d.fecha,
@@ -932,7 +945,7 @@ function avisoRec(t){ var a = $("rec-aviso"); if(!a){ a = document.createElement
 </script>
 
 <script src="recibos-correo3106.js?v=3106"></script>
-<script src="recibos-canales3107.js?v=3113"></script>
+<script src="recibos-canales3107.js?v=3168"></script>
 </body>
 
 </html>
