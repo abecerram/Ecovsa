@@ -5,6 +5,7 @@
 <title>Inspección mensual del vehículo · F-LOG-08</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <base target="_top">
+<script>if(/[?&]e=1/.test(location.search))document.documentElement.classList.add("emb");</script>
 <script>window.PUENTE_CONFIG={indicador:'oculto',sinCopia:/./};</script>
 <script src="puente.js"></script>
 <script src="camion-dibujo.js"></script>
@@ -68,10 +69,14 @@ body{font-family:'Archivo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;b
 .carta table.mec td,.carta table.mec th{font-size:10px}
 .carta .ch{font-size:15px;text-align:center}
 .carta .topf>div:first-child{display:flex}.carta .topf>div:first-child .dat{height:100%}
+/* 3.166: dentro de la ficha del camión se ve solo la hoja */
+.emb body{background:#fff;padding:0}.emb .barra{display:none!important}.emb #hojas{padding:0;overflow:hidden}.emb .carta{margin:0;box-shadow:none}.emb .carta+.carta{margin-top:14px;box-shadow:0 -14px 0 #eef1f5}.emb .aviso{margin:120px 40px;font-size:22px;background:none}
+.mec .ch.t{cursor:pointer;color:#0b5394}.mec .ch.t:hover{background:#eaf1fa}.mec .si td{background:#eef8f0}[contenteditable]{outline:none;background:#f6faff;cursor:text}[contenteditable]:focus{background:#fff9dd;box-shadow:inset 0 0 0 1.5px #0b5394}.dq{color:#14306b;font-weight:700}
 @media print{
   @page{size:letter;margin:0}
   body{background:#fff;padding:0}
   .barra,.aviso{display:none!important}
+  [contenteditable]{background:none!important}.mec .si td{background:none}
   #hojas{padding:0;overflow:visible}
   .carta{margin:0;box-shadow:none;page-break-after:always;break-after:page}
   .carta:last-child{page-break-after:auto;break-after:auto}
@@ -180,6 +185,34 @@ function hojaMec(I){
     '<div class="firm"><div>Entregó · coordinador de logística<small>'+esc(I.firmadaPor||'')+'</small></div><div>Recibió · mecánico<small>Nombre, firma y fecha</small></div></div>'+
     pie('Sale sola al generar la inspección mensual','F-LOG-08')+'</div>';
 }
+/* ── 3.166 · la hoja del mecánico viva: se llena sola en el servidor. Dentro de la ficha, mientras el taller la tiene, se marca y se escribe sobre el papel. ── */
+var HOJA=null, FICHA=null; try{ FICHA=parent!==window&&parent.FL3?parent.FL3:null; }catch(e){}
+function hojaViva(m){
+  var ed=!!FICHA&&m.viva&&m.est==='taller', L=m.li||[];
+  function cel(k,v,id){ return ed?'<td contenteditable="true" spellcheck="false" data-k="'+k+'"'+(id?' data-id="'+esc(id)+'"':'')+'>'+esc(v)+'</td>':'<td>'+esc(v)+'</td>'; }
+  var tr=L.map(function(l,i){ return '<tr'+(l.hecho===true&&ed?' class="si"':'')+'><td class="c">'+(i+1)+'</td><td><b>'+esc(l.punto)+'</b>'+(l.cr?' ★':'')+'</td><td>'+esc(l.dice)+(l.nota?' <span class="dq">«'+esc(l.nota)+'»</span>':'')+(l.k==='q'&&l.ve>1?'<br>En '+l.ve+' revisiones':'')+'</td><td>'+(l.k==='p'?'Plan de mantenimiento':fch(l.desde))+'</td><td class="c ch'+(ed?' t':'')+'"'+(ed?' data-h="'+esc(l.id)+'"':'')+'>'+(l.hecho===true?'&#9745;':'&#9744;')+'</td>'+cel('obs',l.obs||'',l.id)+'</tr>'; }).join('');
+  for(var i=L.length;i<8;i++) tr+='<tr><td class="c">'+(i+1)+'</td><td></td><td></td><td></td><td class="c ch">&#9744;</td><td></td></tr>';
+  var costo=m.costo===''||m.costo===undefined||(!m.viva&&!m.costo)?'':Number(m.costo).toFixed(2);
+  return '<div class="carta" style="height:auto;min-height:1056px;padding-bottom:70px">'+membrete('HOJA PARA EL MECÁNICO',(m.viva?'Al ':'Del ')+fch(m.f),'Anexo del F-LOG-08 · VERSIÓN 1 / MAY-26','1 de 1')+
+    '<table class="dat"><tr><td class="l">Vehículo</td><td>'+esc(m.marca)+'</td><td class="l">Placa</td><td>'+esc(m.placa)+'</td></tr><tr><td class="l">Conductor</td><td>'+esc(m.cond)+'</td><td class="l">Kilometraje</td><td>'+(m.km?nm(m.km)+' km':'')+'</td></tr><tr><td class="l">Sale de</td><td>Revisiones del conductor (F-LOG-04) y plan</td><td class="l">Entregada el</td><td>'+fch(m.dado)+'</td></tr></table>'+
+    '<div style="margin:12px 0 6px;font-size:14px;font-weight:900;color:#0f2a57">Esto es lo que hay que arreglar</div>'+
+    '<table class="mec"><tr><th class="c" style="width:26px">N.°</th><th style="width:150px">Punto</th><th>Qué se encontró</th><th style="width:96px">Desde</th><th class="c" style="width:44px">Hecho</th><th style="width:170px">Observación del mecánico</th></tr>'+tr+'</table>'+
+    '<div style="margin-top:6px;font-size:9.5px">★ Punto crítico: si falla, el camión no puede salir. Lo vencido del plan sale del plan de mantenimiento del camión.</div>'+
+    '<div class="sec">Del taller</div><table class="dat"><tr><td class="l">Taller o mecánico</td>'+(ed?cel('tal',m.tal||''):'<td>'+esc(m.tal)+'</td>')+'<td class="l">Fecha de entrega</td><td>'+fch(m.viva?m.ent:m.f)+'</td></tr><tr><td class="l">Repuestos</td>'+cel('rep',m.rep||'')+'<td class="l">Costo total B/.</td>'+cel('costo',costo)+'</tr></table>'+
+    '<div class="firm"><div>Entregó · coordinador de logística<small>'+esc(m.por||'')+'</small></div><div>Recibió · mecánico<small>Nombre, firma y fecha</small></div></div>'+pie('Se arma sola con lo que reporta el conductor','F-LOG-08')+'</div>';
+}
+function pintaViva(m){ HOJA=m; $("aviso").style.display="none"; $("barra").style.display="flex"; $("b-ins").style.display=$("b-mec").style.display=$("b-word").style.display="none"; $("ti").textContent="Hoja para el mecánico · "+m.placa; $("hojas").innerHTML=hojaViva(m); document.title="Hoja para el mecánico · "+m.placa; }
+function seguirViva(pin,placa){
+  if(FICHA&&FICHA.camiones[placa]&&param("e")) return pintaViva(FICHA.hojaMec(placa,param("hoja")));
+  google.script.run.withSuccessHandler(function(r){ if(!r||!r.ok){ aviso(esc((r&&r.error)||"No se pudo abrir la hoja.")); return; } var h=r.hoja; h.f=h.f||h.hoy; h.li=h.li.filter(function(l){ return h.viva?l.va:true; }); if(FICHA) h.li.forEach(function(l){ l.punto=FICHA.corto(l.punto); }); h.km=h.viva?h.kmHoy:h.km; pintaViva(h); })
+    .withFailureHandler(function(){ aviso("Sin conexión con el servidor."); }).api_inspeccionMensual(pin,"mec",{placa:placa,hojaId:param("hoja")==="viva"?"":param("hoja")});
+}
+window.repinta=function(){ if(!HOJA||(document.activeElement&&document.activeElement.isContentEditable)) return; pintaViva(FICHA.hojaMec(param("placa"),param("hoja"))); };
+if(FICHA&&param("e")){
+  document.addEventListener("click",function(e){ var c=e.target.closest("[data-h]"); if(!c) return; var l=HOJA.li.filter(function(x){ return x.id===c.dataset.h; })[0]; FICHA.cambia(c.dataset.h,"hecho",l.hecho===true?null:true); });
+  document.addEventListener("focusout",function(e){ var t=e.target; if(!t.dataset||!t.dataset.k) return; var v=t.textContent.trim(); setTimeout(function(){ if(t.dataset.id) FICHA.cambia(t.dataset.id,t.dataset.k,v); else FICHA.campo(t.dataset.k,v); },0); });
+  document.addEventListener("keydown",function(e){ if(e.key==="Enter"&&e.target.isContentEditable){ e.preventDefault(); e.target.blur(); } if(e.key==="Escape") FICHA.cierra(); });
+}
 function bajarWord(){
   if(!INS) return; var b=$("b-word"), t=b.textContent; b.disabled=true; b.textContent="Armando el Word…";
   DOCXF08.bajar(INS, VISTA).then(function(){ b.disabled=false; b.textContent=t; }, function(e){ b.disabled=false; b.textContent=t; alert("No se pudo armar el Word: "+((e&&e.message)||e)); });
@@ -192,9 +225,11 @@ function ver(v){
 }
 function seguir(){
   var placa=param("placa"), mes=param("mes");
-  if(!placa||!mes){ aviso("Faltan el camión y el mes en el enlace."); return; }
+  var viva=param("h")==="mec"&&param("hoja");
+  if(!placa||(!mes&&!viva)){ aviso("Faltan el camión y el mes en el enlace."); return; }
   var pin=""; try{ pin=JSON.parse(localStorage.getItem("ecovsa_pin")||'""'); }catch(e){ pin=""; }
   if(!pin){ aviso("Entra primero en la aplicación con tu PIN y vuelve a abrir la inspección."); return; }
+  if(viva) return seguirViva(pin,placa);
   google.script.run
     .withSuccessHandler(function(r){
       if(!r||!r.ok){ aviso(esc((r&&r.error)||"No se pudo abrir la inspección.")); return; }
