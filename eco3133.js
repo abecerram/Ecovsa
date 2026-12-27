@@ -80,7 +80,7 @@
   function masc() { return $('eco-masc'); }
   function crear() {
     if (masc()) return;
-    var m = document.createElement('button'); m.id = 'eco-masc'; m.type = 'button'; m.setAttribute('aria-label', 'Eco, el agente de Logística'); document.body.appendChild(m);
+    var m = document.createElement('button'); m.id = 'eco-masc'; m.type = 'button'; m.setAttribute('aria-label', 'Eco, el agente de Logística'); ($('rb-tira') || document.body).appendChild(m);
     var a = document.createElement('button'); a.id = 'eco-asoma'; a.type = 'button'; a.title = 'Abrir a Eco'; document.body.appendChild(a);
     a.onclick = function () { mostrar(); UI.abrir(); };
     aplicarPos();
@@ -132,7 +132,7 @@
   /* arrastrar: se mueve y recuerda dónde quedó (en este equipo) */
   var arr = null, recienMovida = false;
   document.addEventListener('pointerdown', function (ev) {
-    var m = masc(); if (!m || !m.contains(ev.target) || P.fija) return;
+    var m = masc(); if (!m || !m.contains(ev.target) || P.fija || m.parentNode.id === 'rb-tira') return;
     var r = m.getBoundingClientRect(); arr = { x0: ev.clientX, y0: ev.clientY, dx: ev.clientX - r.left, dy: ev.clientY - r.top, mov: false };
   }, true);
   document.addEventListener('pointermove', function (ev) {
@@ -217,7 +217,7 @@
   }; })(bn48Det_);
   /* 3.139 · responderle a Eco: cada mensaje lleva su conversación y una caja para escribirle */
   /* 3.142: cada respuesta dice cómo quedó */
-  var CHIP = { hecha: ['ok', '✓ Hecho'], noentendi: ['no', 'No entendí'], leida: ['le', 'Marcada leída'], info: ['in', 'Respuesta'] };
+  var CHIP = { propuesta: ['in','Por confirmar'], hecha: ['ok', '✓ Hecho'], noentendi: ['no', 'No entendí'], leida: ['le', 'Marcada leída'], info: ['in', 'Respuesta'] };
   function chip(e) { var c = CHIP[e]; return c ? ' <span class="eco-chip ' + c[0] + '">' + c[1] + '</span>' : ''; }
   function charla(id, L, ayuda) {
     return '<div class="eco-ch">' + (L || []).map(function (m) {
@@ -226,11 +226,7 @@
       '<form class="eco-resp" onsubmit="Eco3133.responder(\'' + esc(id) + '\',this);return false"><input name="t" maxlength="600" autocomplete="off" placeholder="' + esc(ayuda) + '"><button class="p" type="submit">Enviar</button></form></div>';
   }
   function pista(x) {
-    if (x.carpeta === 'pide' && x.regla === 'camion') return 'Respóndele: «sí», «no» o «usa el AX-2051»';
-    if (x.carpeta === 'pide') return 'Respóndele: «sí» o «no»';
-    if (x.carpeta === 'ale') return 'Respóndele: «ponlo el lunes 28», «en espera», «es por solicitud», «ya lo atendí»';
-    if (x.carpeta === 'apr') return 'Respóndele: «sí», «no» o «ya lo vi»';
-    return x.deshacible ? 'Respóndele: «deshazlo» o escríbele una nota' : 'Escríbele una nota o pregúntale «por qué»';
+    return x.carpeta === 'pide' ? 'Consulta aquí. Usa los botones para decidir.' : 'Pregunta o solicita una propuesta a Eco';
   }
   if (typeof bn48Det_ === 'function') bn48Det_ = (function (o) { return function () {
     var h = o.apply(this, arguments), k = String((window.BQ && BQ.sel) || '');
@@ -238,6 +234,19 @@
     var x = porId(k.replace(/^eco[ha]?:/, '')); if (!x) return h;
     return h + charla(x.id, x.charla, pista(x));
   }; })(bn48Det_);
+  E.revisarPropuesta = function (p) {
+    return new Promise(function (resolve) {
+      var d = document.createElement('dialog');
+      d.setAttribute('aria-labelledby','eco170titulo');
+      d.style.cssText = 'width:min(440px,92vw);border:0;border-radius:18px;padding:0;color:#17334a;background:#fff;box-shadow:0 24px 90px #09223855';
+      d.innerHTML = '<form method="dialog" style="padding:23px;font:15px/1.55 system-ui"><strong style="color:#08795c;font-size:12px;letter-spacing:.12em">ECO · LOGÍSTICA</strong><h2 id="eco170titulo" style="margin:6px 0 14px;font-size:22px;color:#17334a">Revisar propuesta</h2><div style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto"></div><p style="font-size:13px;color:#4d6470">Todavía no se aplicó. Puedes confirmar durante los próximos 5 minutos.</p><footer style="display:flex;flex-wrap:wrap;justify-content:end;gap:9px"><button value="cancelar" autofocus style="padding:11px;border-radius:9px;border:1px solid #c4d5db;background:white;color:#234">Cancelar</button><button value="aplicar" style="padding:11px 16px;border-radius:9px;border:0;background:#096f5c;color:white;font-weight:650">Confirmar cambio</button></footer></form>';
+      d.querySelector('div').textContent=p.resumen;
+      d.addEventListener('close',function(){ var ok=d.returnValue==='aplicar';d.remove();resolve(ok); },{once:true});
+      document.body.appendChild(d);
+      try { d.showModal(); } catch(e){ d.remove();resolve(false); }
+    });
+  };
+
   E.responder = function (id, f) {
     var t = (f.t.value || '').trim(); if (!t) return;
     var b = f.querySelector('button'); b.disabled = true; f.t.disabled = true;
@@ -246,10 +255,14 @@
     pi.className = 'eco-m e eco-pensando'; pi.innerHTML = '<div class="q">' + esc(NOMBRE) + '</div><div class="x">' + esc(NOMBRE) + ' está pensando<span>.</span><span>.</span><span>.</span></div>';
     try { ch.insertBefore(yo, f); ch.insertBefore(pi, f); ch.scrollTop = ch.scrollHeight; } catch (e) { }
     var quita = function () { try { yo.remove(); pi.remove(); } catch (e) { } };
-    llamar('api_ecoResponder', [id, t], function (r) {
+    llamar('api_ecoResponder', [id, t], async function (r) {
+      if (r && r.propuesta) {
+        var p = r.propuesta;
+        r = await E.revisarPropuesta(p) ? await new Promise(function (resolve) { llamar('api_ecoResponder', [id, { confirmarEco: p.id }], resolve, function () { resolve({ ok:false, error:'No se pudo confirmar. Revisa el estado de la ruta antes de reintentar.' }); }); }) : { ok: true, cancelada: true };
+      }
       quita();
       if (!r || !r.ok) { b.disabled = false; f.t.disabled = false; aviso((r && r.error) || 'No se pudo'); return; }
-      aviso(r.estado === 'hecha' || r.hecho ? NOMBRE + ': ✓ hecho' : r.estado === 'noentendi' ? NOMBRE + ' no te entendió: mira su respuesta' : NOMBRE + ' te respondió');
+      aviso(r.cancelada ? 'Cancelado. La operación sigue igual.' : r.estado === 'hecha' || r.hecho ? NOMBRE + ': ✓ hecho' : r.estado === 'noentendi' ? NOMBRE + ' no te entendió: mira su respuesta' : NOMBRE + ' te respondió');
       var sel = window.BQ ? BQ.sel : '';
       cargar(function () {
         var x = id && porId(id);

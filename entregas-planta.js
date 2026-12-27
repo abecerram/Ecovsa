@@ -93,8 +93,8 @@ window.PlantaLinea = (function () {
   function malas(e) { return revisa(e).filter(function (x) { return x[0] === 0; }).length; }
   /* ── marco ── */
   function pintaTodo(sigue) {
-    var c = $i('en3'), vi0 = c.querySelector('.b-vi'), ce = sigue && vi0 && DB0 ? DB0[Math.max(0, Math.round((vi0.scrollLeft - PA()) / E.w))] : ''; DB0 = DB; Object.keys(MP).forEach(function (k) { if (MP[k].m) { MP[k].m.remove(); MP[k] = { fp: '', t: 0 }; } }); if (!E.w) E.w = pre('mes'); c.className = 'pn'; aprende();
-    c.innerHTML = '<header class="e-cab"><div><h1>Entregas a planta</h1><p id="b-su"></p></div><div class="b-he">' + U.seg('b-zo', [['sem', 'De cerca'], ['mes', 'Mes'], ['tri', 'Todo']], zo(), 'PlantaLinea.zoom', 'Cuánto se ve') + bot('pn-b', 'PlantaLinea.hoy()', 'Hoy') + bot('pn-b', 'PlantaLinea.informe()', 'Informe', ' title="Informe de los días que se ven"') + '<label class="e-bu">' + IC('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/>') + '<input id="b-bu" type="search" placeholder="Acta, recibo o cliente" aria-label="Buscar acta, recibo o cliente" oninput="PlantaLinea.busca(this.value)" autocomplete="off"><span class="b-rs" hidden></span></label></div></header>' +
+    var c = $i('en3'), vi0 = c.querySelector('.b-vi'), ce = sigue && vi0 && DB0 ? DB0[Math.max(0, Math.round((vi0.scrollLeft - PA()) / E.w))] : ''; DB0 = DB; Object.keys(MP).forEach(function (k) { if (MP[k].m) { MP[k].m.remove(); MP[k] = { fp: '', t: 0 }; } }); if (!E.w) { E.w = pre('mes'); E.mes = H0.slice(0, 7); } c.className = 'pn'; aprende();
+    c.innerHTML = '<header class="e-cab"><div><h1>Entregas a planta</h1><p id="b-su"></p></div><div class="b-he">' + U.seg('b-zo', [['sem', 'De cerca'], ['mes', 'Mes'], ['tri', 'Todo']], zo(), 'PlantaLinea.zoom', 'Cuánto se ve') + bot('pn-b', 'PlantaLinea.hoy()', 'Hoy') + bot('pn-b', 'PlantaLinea.informe()', 'Informe', ' title="Informe del período indicado"') + '<label class="e-bu">' + IC('<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/>') + '<input id="b-bu" type="search" placeholder="Acta, recibo o cliente" aria-label="Buscar acta, recibo o cliente" oninput="PlantaLinea.busca(this.value)" autocomplete="off"><span class="b-rs" hidden></span></label></div></header>' +
       '<section class="b-mg pn-tj" hidden><div class="mapa" id="m-gr"></div><aside class="c-pa"></aside><button type="button" class="pn-b b-vo" onclick="PlantaLinea.grande(0)">' + IC('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>') + 'Volver a la línea</button></section>' +
       '<section class="pn-tj b-li"><div class="b-cu"></div><div class="b-ma"><div class="b-vi" tabindex="0" aria-label="Línea de entregas"><div class="b-ci"></div>' + (PA() > 20 ? bot('pn-b chico b-an', 'PlantaLinea.antes()', K.izq + 'Ver antes') : '') + '</div><div class="b-ca2"></div></div><div class="b-na" aria-hidden="true"><div class="ba"></div><div class="ve"><i></i><i></i></div></div></section><section class="pn-tj b-de"></section>';
     var vi = c.querySelector('.b-vi'); vi.addEventListener('scroll', function () { cancelAnimationFrame(E.raf); E.raf = requestAnimationFrame(cuentas); }); arrastraLinea(vi); navega(c.querySelector('.b-na'));
@@ -140,10 +140,37 @@ window.PlantaLinea = (function () {
     document.querySelector('.b-ci').style.height = y + 4 + 'px'; document.querySelector('.b-ca2').innerHTML = PL.map(function (p, i) { return '<div style="top:' + CY[i] + 'px"><span><i style="background:' + p.c + '"></i>' + esc(p.n) + (p.id ? ' <small>recibe de ' + HM(p.a) + ' a ' + HM(p.b) + '</small>' : '') + '</span><em style="top:' + (E.gr ? 25 : 27) + 'px">' + (p.id ? 'Arrastra hasta aquí un viaje para mandarlo a ' + esc(p.n) : 'Ninguna en estos días') + '</em></div>'; }).join('');
   }
   function visto() { var vi = document.querySelector('.b-vi'), w = E.w, a = Math.max(0, Math.min(DB.length - 1, Math.round((vi.scrollLeft - PA()) / w))); return [a, Math.max(a, Math.min(DB.length - 1, Math.round((vi.scrollLeft + vi.clientWidth - PA()) / w) - 1))]; }
+  // El zoom mensual usa un período explícito, independiente del ancho y del desplazamiento.
+  function periodo() {
+    var rango = visto(), mes = E.mes;
+    if (zo() !== 'mes') return [DB[rango[0]], DB[rango[1]]];
+    if (!mes || mes > H0.slice(0, 7) || mes < E.desde.slice(0, 7)) mes = E.mes = H0.slice(0, 7);
+    var fin = new Date(Date.UTC(+mes.slice(0, 4), +mes.slice(5), 0)).toISOString().slice(0, 10);
+    return [mes + '-01', fin > H0 ? H0 : fin];
+  }
+  function rotulo(f1, f2) {
+    var el = $i('b-su'), mes = zo() === 'mes';
+    var etiqueta = 'Del ' + fc(f1) + ' al ' + fc(f2);
+    if (!mes) { el.textContent = etiqueta + ' · Días visibles'; return; }
+    var id = f1 + f2 + E.desde;
+    if (el.firstElementChild && el.dataset.periodo === id) return;
+    el.dataset.periodo = id;
+    var opciones = DB.filter(function (f) { return f.slice(8) === '01' && f >= E.desde && f <= H0; });
+    el.innerHTML = '<select aria-label="Mes de las entregas">' + opciones.map(function (f) {
+      return '<option value="' + f.slice(0, 7) + '"' + (f === f1 ? ' selected' : '') + '>' +
+        may(MS[Number(f.slice(5, 7)) - 1]) + ' ' + f.slice(0, 4) + '</option>';
+    }).join('') + '</select> · ' + etiqueta;
+    el.firstElementChild.onchange = function () {
+      E.mes = this.value;
+      var vi = document.querySelector('.b-vi');
+      vi.scrollLeft = X(E.mes + '-01');
+      cuentas();
+    };
+  }
   function cuentas() {
-    var vi = document.querySelector('.b-vi'); if (!vi) return; var q = visto(), f1 = DB[q[0]], f2 = DB[q[1]], L = R.filter(function (r) { return r.f >= f1 && r.f <= f2; }), XE = EN.filter(function (e) { return e.f >= f1 && e.f <= f2; }), M = EN.filter(malas), kp = suma(G, 'kg');
-    $i('b-su').textContent = 'Del ' + fc(f1) + ' al ' + fc(f2) + ' · Desliza la línea y las cuentas cambian con ella'; E.f1 = f1; E.f2 = f2 > H0 ? H0 : f2;
-    var h = '<div class="k"><dt>Recogido</dt><dd>' + num(suma(L, 'kg')) + ' <small>kg</small></dd></div>' + PL.map(function (p, i) { var k = XE.filter(function (e) { return e.pl === i; }); return '<button type="button" class="k" aria-pressed="' + es('p', i) + '" onclick="PlantaLinea.va(\'p\',' + i + ')"><dt><i style="background:' + p.c + '"></i><span>' + esc(p.n) + '</span>' + K.der + '</dt><dd>' + (k.length ? num(suma(k, 'ka')) + ' <small>kg en ' + n(k.length, 'entrega', 'entregas') + '</small>' : '<small class="ni">Ninguna en estos días</small>') + '</dd></button>'; }).join('') + '<button type="button" class="k" aria-pressed="' + (E.sel.t === 'v') + '" onclick="PlantaLinea.hoy()"><dt><i class="ra"></i>Por entregar' + K.der + '</dt><dd>' + num(kp) + ' <small>kg</small></dd></button><button type="button" class="k rv" onclick="PlantaLinea.revisar()"' + (M.length ? '' : ' disabled') + '><dt>' + (M.length ? K.ojo : K.ok) + 'Por revisar' + (M.length ? K.der : '') + '</dt><dd>' + (M.length ? M.length + ' <small>' + (M.length === 1 ? 'entrega' : 'entregas') + '</small>' : '<small class="ni">Todo en orden</small>') + '</dd></button>';
+    var vi = document.querySelector('.b-vi'); if (!vi) return; var q = periodo(), f1 = q[0], f2 = q[1], L = R.filter(function (r) { return r.f >= f1 && r.f <= f2; }), XE = EN.filter(function (e) { return e.f >= f1 && e.f <= f2; }), M = EN.filter(malas), kp = suma(G, 'kg');
+    rotulo(f1, f2); E.f1 = f1; E.f2 = f2 > H0 ? H0 : f2;
+    var h = '<div class="k"><dt>Recogido</dt><dd>' + num(suma(L, 'kg')) + ' <small>kg</small></dd></div>' + PL.map(function (p, i) { var k = XE.filter(function (e) { return e.pl === i; }); return '<button type="button" class="k" aria-pressed="' + es('p', i) + '" onclick="PlantaLinea.va(\'p\',' + i + ')"><dt><i style="background:' + p.c + '"></i><span>' + esc(p.n) + '</span>' + K.der + '</dt><dd>' + (k.length ? num(suma(k, 'ka')) + ' <small>kg en ' + n(k.length, 'entrega', 'entregas') + '</small>' : '<small class="ni">Ninguna en estos días</small>') + '</dd></button>'; }).join('') + '<button type="button" class="k" title="Pendiente total en acopio" aria-pressed="' + (E.sel.t === 'v') + '" onclick="PlantaLinea.hoy()"><dt><i class="ra"></i>Por entregar' + K.der + '</dt><dd>' + num(kp) + ' <small>kg</small></dd></button><button type="button" class="k rv" title="Todas las entregas por revisar" onclick="PlantaLinea.revisar()"' + (M.length ? '' : ' disabled') + '><dt>' + (M.length ? K.ojo : K.ok) + 'Por revisar' + (M.length ? K.der : '') + '</dt><dd>' + (M.length ? M.length + ' <small>' + (M.length === 1 ? 'entrega' : 'entregas') + '</small>' : '<small class="ni">Todo en orden</small>') + '</dd></button>';
     [].forEach.call(document.querySelectorAll('.b-ca2 div'), function (x, i) { x.classList.toggle('va', !VS.some(function (v) { return v.pl === i && v.dia >= f1 && cuenta(v).d1 <= f2; }) && !EN.some(function (e) { return e.pl === i && e.d1 <= f2 && e.f >= f1; })); }); var c = document.querySelector('.b-cu'); c.style.setProperty('--k', PL.length + 3); if (c._h !== h) c.innerHTML = c._h = h; var ve = document.querySelector('.b-na .ve'), T = ancho(); ve.style.left = vi.scrollLeft / T * 100 + '%'; ve.style.width = Math.min(1, vi.clientWidth / T) * 100 + '%';
   }
   function centra(ya) {
@@ -326,13 +353,13 @@ window.PlantaLinea = (function () {
 
   /* ── acciones ── */
   function va(t, i, quieto) { if (t === 'p' && es('p', i)) { hoy(); return; } if (E.gu) return; E.sel = { t: t, i: i }; refresca(); if (!quieto) centra(); }
-  function hoy() { var v = VS.slice().sort(porDia)[0] || propone(); if (v) va('v', v.id); else if (EN.length) { va('e', EN.length - 1, 1); var q = document.querySelector('.b-vi'); q.scrollTo({ left: X(H0) - q.clientWidth * .66, behavior: sinMov() ? 'auto' : 'smooth' }); aviso('No queda nada por entregar.'); } }
+  function hoy() { E.mes = H0.slice(0, 7); cuentas(); var v = VS.slice().sort(porDia)[0] || propone(); if (v) va('v', v.id); else if (EN.length) { va('e', EN.length - 1, 1); var q = document.querySelector('.b-vi'); q.scrollTo({ left: X(H0) - q.clientWidth * .66, behavior: sinMov() ? 'auto' : 'smooth' }); aviso('No queda nada por entregar.'); } }
   function orden() { return EN.map(function (e) { return ['e', e.i]; }).concat(VS.slice().sort(porDia).map(function (v) { return ['v', v.id]; })); }
   function pasa(d) { var O = orden(), k = O.findIndex(function (o) { return es(o[0], o[1]); }); k = k < 0 ? O.length - 1 : k + d; if (O[k]) va(O[k][0], O[k][1]); else aviso(d < 0 ? 'Es la primera entrega que se ve.' : 'Es lo último que hay.'); }
   function bloq(v) { if (E.gu) return true; if (v && v.est) { aviso('Ya está programado. Toca Cambiar para moverlo.'); return true; } }
   function mio(g) { var o = V(g.v); if (o && o.est) { aviso('Eso va en el viaje programado para ' + fl(o.dia) + '. Cámbialo primero ahí.'); return true; } }
   var API = {
-    E: E, get V() { return VS; }, get G() { return G; }, get EN() { return EN; }, get PL() { return PL; }, get RU() { return RU; }, abre: abreP, pinta: pintaTodo, va: va, hoy: hoy, pasa: pasa, grande: grande, verC: verC, acta: acta, cierra: cierra, horario: horario, zoom: function (z) { escala(pre(z)); centra(); },
+    E: E, get V() { return VS; }, get G() { return G; }, get EN() { return EN; }, get PL() { return PL; }, get RU() { return RU; }, abre: abreP, pinta: pintaTodo, va: va, hoy: hoy, pasa: pasa, grande: grande, verC: verC, acta: acta, cierra: cierra, horario: horario, zoom: function (z) { if (z === 'mes') E.mes = H0.slice(0, 7); escala(pre(z)); centra(); },
     otra: function () { E.falla = 0; $i('en3').innerHTML = ''; abreP(); },
     antes: function () { var f = E.desde, m = Number(f.slice(5, 7)) - 3, a = Number(f.slice(0, 4)); if (m < 1) { m += 12; a--; } E.desde = a + '-' + ('0' + m).slice(-2) + '-01'; var b = document.querySelector('#en3 .b-an'); if (b) { b.disabled = true; b.textContent = 'Cargando…'; } trae().then(function () { if (E.falla) { E.desde = f; if (b) { b.disabled = false; b.innerHTML = K.izq + 'Ver antes'; } aviso('Sin conexión: no se pudo traer.'); return; } var q = document.querySelector('.b-vi'); if (q && visible()) q.scrollLeft = Math.max(0, X(f) - q.clientWidth * .5); }); },
     informe: function () { dfInforme_(E.f1, E.f2 < E.f1 ? E.f1 : E.f2); },

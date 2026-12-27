@@ -393,7 +393,14 @@
     if (cel && hd) {
       if (!tira) { tira = document.createElement('div'); tira.id = 'rb-tira'; tira.className = 'rb-tira mk-no'; hd.parentNode.insertBefore(tira, hd.nextSibling); }
       if (t.parentNode !== tira) tira.appendChild(t);
-    } else { if (t.parentNode !== m) m.appendChild(t); if (tira) tira.remove(); }
+      var eco = $i('eco-masc');
+      if (eco && eco.parentNode !== tira) tira.appendChild(eco);
+    } else { if (t.parentNode !== m) m.appendChild(t);
+      if (tira) {
+        var botonEco = tira.querySelector('#eco-masc');
+        if (botonEco) document.body.appendChild(botonEco);
+        tira.remove();
+      } }
     var s = D.modo === 'sol';
     t.innerHTML = '<button type="button" class="' + (s ? '' : 'on') + '" data-r="pel">' + ic('alerta') + 'Peligrosos</button><button type="button" class="s ' + (s ? 'on' : '') + '" data-r="sol">' + ic('basura') + 'Sólidos</button>';
     t.onclick = function (ev) { ev.stopPropagation(); var b = ev.target.closest('button'); if (b) cambiarModo(b.getAttribute('data-r')); };

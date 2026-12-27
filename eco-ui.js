@@ -138,7 +138,14 @@ window.EcoUI = (function () {
     texto = String(texto || '').trim(); if (!texto || U.ocupado) return; abrir();
     U.ocupado = 1; U.espera = texto; pintarEstado(); cuerpo(); pie(); var c = $('eco-cuerpo'); if (c) c.scrollTop = 0;
     var fin = function () { U.ocupado = 0; U.espera = ''; };
-    pide('api_ecoConsulta', [pensar ? { texto: texto, pensar: true } : { texto: texto }], function (r) {
+    pide('api_ecoConsulta', [pensar ? { texto: texto, pensar: true } : { texto: texto }], async function (r) {
+      if (r && r.propuesta) {
+        var p = r.propuesta;
+        if (await Eco3133.revisarPropuesta(p)) {
+          var c = await new Promise(function(resolve){ pide('api_ecoResponder', ['', {confirmarEco:p.id}],resolve,function(e){resolve({ok:false,error:e});}); });
+          r = c && c.ok ? { ok:true,estado:c.estado,tarjetas:[{tipo:'consulta',titulo:c.hecho?'Cambio confirmado':'Sin cambios',resumen:c.respuesta}] } : c;
+        } else r = {ok:true,estado:'info',tarjetas:[{tipo:'consulta',titulo:'Sin cambios',resumen:'Propuesta cancelada.'}]};
+      }
       fin();
       if (!r || !r.ok) { respuesta(texto, [{ tipo: 'consulta', titulo: 'No pude responder', resumen: (r && r.error) || 'Vuelve a intentar.', acciones: [{ que: 'decir', t: 'Reintentar', texto: texto }] }]); }
       else if (r.via === 'diferida') { U.lote = ++U.k; registrar(Object.assign({ fuera: false }, r.tarea)); lee(r.tarea.mensaje); avisa(r.tarea.mensaje); }
@@ -340,11 +347,14 @@ window.EcoUI = (function () {
       }, function (e) { fin(e); }, true);
     } });
   }
-  function programar(id) {
+  async function programar(id) {
     var t = U.tareas[id], P = t && t.resultado && t.resultado.propuesta; if (!P) return;
-    U.prog[id] = 1; cuerpo(); pide('api_ecoProgramar', [Object.assign({ id: id }, P)], function (r) {
+    if (U.prog[id]) return;
+    var aviso170 = (P.que === 'poner' ? 'Añadir a la ruta '+(P.estadoPlan || '') : 'Preparar un borrador')+' del '+P.fecha+' · '+P.placa+' · '+P.conductor+'. '+(P.paradas||[]).map(function(p){return p.nombre;}).join(', ')+'.';
+    if (!await Eco3133.revisarPropuesta({resumen:aviso170})) return;
+    U.prog[id] = 1; cuerpo(); pide('api_ecoProgramar', [Object.assign({}, P,{ id:id, confirmada170:true })], function (r) {
       delete U.prog[id]; if (!r || !r.ok) { cuerpo(); avisa((r && r.error) || 'No se pudo programar.'); return; }
-      t.aplicada = true; U.hist = true; var m = r.mensaje || (P.que === 'ruta' ? 'Ruta programada en borrador. Revisa y publica.' : 'Listo: quedó en esa ruta.'); avisa(m); lee(m); setEstado('listo', { mensaje: 'Programado en borrador' }); cuerpo(); refrescarBuzon(); tras();
+      t.aplicada = true; U.hist = true; var m = r.mensaje || (P.que === 'ruta' ? 'Ruta programada en borrador. Revisa y publica.' : 'Listo: quedó en esa ruta.'); avisa(m); lee(m); setEstado('listo', { mensaje: P.que === 'poner' ? 'Parada programada' : 'Programado en borrador' }); cuerpo(); refrescarBuzon(); tras();
     }, function (e) { delete U.prog[id]; cuerpo(); avisa(e); }, true);
   }
 

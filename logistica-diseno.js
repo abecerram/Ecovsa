@@ -30,7 +30,7 @@ window.LogisticaDiseno = (function () {
   ];
   var CAMBIOS = {
     plan: { icono: ICONO.ruta }, avisos: { icono: ICONO.aviso }, agenda: { nombre: 'Calendario de Logística' },
-    dfin: { icono: ICONO.entrega }, cierre: { icono: ICONO.cierre }, mto: { icono: ICONO.taller }, req: { icono: ICONO.compra }
+    dfin: { icono: ICONO.entrega, nombre: 'Entregas a planta' }, cierre: { icono: ICONO.cierre }, mto: { icono: ICONO.taller }, req: { icono: ICONO.compra }
   };
   function ordenar(opciones) {
     var porId = {}, menu = [];

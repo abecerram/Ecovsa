@@ -6,8 +6,8 @@
    El mensaje se envía a mano por WhatsApp; lo que responden se marca a mano. Todo envío pasa por despachar(). */
 window.AvisosClientes = (function () {
   'use strict';
-  var A = { sem: null, dias: {}, dia: '', sel: 0, tab: 'falta', busca: '', modo: '', borr: {}, txt: {}, hecho: null, fdia: '', error: '', aj: {}, visto: {}, raf: null, cajon: false, grupo: 'dia' };
-  try { A.grupo = localStorage.getItem('av_grupo') === 'camion' ? 'camion' : 'dia'; A.visto = JSON.parse(localStorage.getItem('av_visto') || '{}'); } catch (e) { /* sin memoria local */ }
+  var A = { sem: null, dias: {}, dia: '', sel: 0, tab: 'falta', busca: '', modo: '', borr: {}, txt: {}, hecho: null, fdia: '', error: '', aj: {}, raf: null, cajon: false, grupo: 'dia' };
+  try { A.grupo = localStorage.getItem('av_grupo') === 'camion' ? 'camion' : 'dia'; } catch (e) { /* sin memoria local */ }
   function s(t) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + t + '</svg>'; }
   var I = {
     izq: s('<path d="m14.5 6-6 6 6 6"/>'), der: s('<path d="m9.5 6 6 6-6 6"/>'),
@@ -55,7 +55,7 @@ window.AvisosClientes = (function () {
       r.paradas.forEach(function (p, i) {
         var a = X.avisos[p.clienteId] || {}, tel = X.tels[p.clienteId] || '', no = (X.acepta || {})[p.clienteId] === 'no';
         var e = p.hecha ? 'hecha' : a.estado === 'avisado' ? 'espera' : a.estado || (no ? 'no' : tel ? 'falta' : 'sinnum');
-        L.push({ f: d.fecha, id: p.clienteId, c: A.sem.clientes[p.clienteId] || {}, r: r, n: i + 1, lleg: K.p[i].lleg, tel: tel, a: a, e: e });
+        L.push({ f: d.fecha, id: p.clienteId, c: A.sem.clientes[p.clienteId] || {}, r: r, n: i + 1, lleg: K.p[i].lleg, tel: tel, acepta: !no, a: a, e: e });
       });
     });
     return L;
@@ -63,11 +63,18 @@ window.AvisosClientes = (function () {
   /* lo que se le dice al cliente: la hora de la ruta, o la que se ajustó con los botones */
   function franja(v) {
     var j = A.aj[clave(v)];
-    if (j && j.parte) return j.parte === 'am' ? 'entre 8:00 a. m. y 12:00 p. m.' : 'entre 12:00 y 4:00 p. m.';
-    var w = Number(A.dias[v.f].ventana) || 60, a = v.lleg - w, b = v.lleg + w, d = plMin_(v.c.hDesde), h = plMin_(v.c.hHasta);
-    if (v.c.hTipo === 'estricto' && d !== null && h !== null) { a = Math.max(a, d); b = Math.min(b, h); if (a >= b) { a = d; b = h; } }
-    if (j) { a += j.d; b += j.d; }
-    var x = avzH12_(Math.round(a / 15) * 15), y = avzH12_(Math.round(b / 15) * 15);
+    var w = Number(A.dias[v.f].ventana) || 60, a = v.lleg - w, b = v.lleg + w;
+    var d = plMin_(v.c.hDesde), h = plMin_(v.c.hHasta);
+    if (j && j.parte) { a = j.parte === 'am' ? 480 : 720; b = j.parte === 'am' ? 720 : 960; }
+    else if (j) { a += j.d; b += j.d; }
+    if (v.c.hTipo === 'estricto' && d !== null && h !== null) {
+      a = Math.max(d, Math.floor(a / 15) * 15);
+      b = Math.min(h, Math.ceil(b / 15) * 15);
+      if (a > v.lleg || b <= v.lleg || b <= a) return '';
+    } else {
+      a = Math.round(a / 15) * 15; b = Math.round(b / 15) * 15;
+    }
+    var x = avzH12_(a), y = avzH12_(b);
     return 'entre ' + x.t + (x.pm !== y.pm ? (x.pm ? ' p. m.' : ' a. m.') : '') + ' y ' + y.t + (y.pm ? ' p. m.' : ' a. m.');
   }
   function clave(v) { return v.f + '|' + v.id; }
@@ -81,10 +88,10 @@ window.AvisosClientes = (function () {
   function plantilla(n, v) { return n === 'normal' ? armar(A.dias[v.f].texto, v) : armar(PLANTILLAS[n][1], v); }
   function fuera(v) {
     var d = plMin_(v.c.hDesde), h = plMin_(v.c.hHasta);
-    return v.e !== 'hecha' && v.c.hTipo === 'estricto' && d !== null && h !== null && (v.lleg < d || v.lleg > h) ? 'Recibe de ' + hora(d) + ' a ' + hora(h) : '';
+    return v.e !== 'hecha' && v.c.hTipo === 'estricto' && d !== null && h !== null && (v.lleg < d || v.lleg >= h) ? 'Recibe de ' + hora(d) + ' a ' + hora(h) : '';
   }
-  /* qué hay que mirar antes de avisarle; al validarlo pasa a la cola lista */
-  function alerta(v) { return v.e === 'sinnum' ? 'Falta su número' : v.e === 'falta' && fuera(v) && A.visto[clave(v)] !== Math.round(v.lleg) ? 'Revisar la hora antes de avisar' : ''; }
+  /* Los conflictos de horario quedan fuera de la ráfaga hasta corregir la ruta. */
+  function alerta(v) { return v.e === 'sinnum' ? 'Falta su número' : v.e === 'falta' && fuera(v) ? 'Revisar la hora antes de avisar' : ''; }
   function hora(m) { var x = avzH12_(m); return x.t + (x.pm ? ' p. m.' : ' a. m.'); }
   function cuantos(n, uno, varios) { return n + ' ' + (n === 1 ? uno : varios); }
   function cuando(v) { var t = v.a.avisadoEn; return t ? 'Avisado ' + nombreDia_(t.slice(0, 10)) + ', ' + hora(plMin_(t.slice(11, 16))) + (v.a.avisadoPor ? ' por ' + String(v.a.avisadoPor).split(' ')[0] : '') : ''; }
@@ -150,11 +157,12 @@ window.AvisosClientes = (function () {
   function etiqueta(v) { return '<span class="av-et e-' + v.e + '">' + I[PINTA[v.e][0]] + PINTA[v.e][1] + '</span>'; }
   function ciclo(v, grande) { return '<span class="av-ci e-' + v.e + (grande ? ' gr' : '') + '" data-ci="' + clave(v) + '" aria-hidden="true"><b>' + esc(iniciales(v.c.nombre)) + '</b><i>' + I[PINTA[v.e][0]] + '</i></span>'; }
   var LISTO = '<svg class="av-ok" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="42" pathLength="1"/><path d="m30 49.500 12.500 12.500L67 36.500" pathLength="1"/></svg>'.replace(/\.500/g, '.5');
-  function aviso(v) { return ['espera', 'confirmo', 'otrodia', 'hecha'].indexOf(v.e) >= 0; }
+  function aviso(v) { return !!v.a.estado && (!!v.a.avisadoEn || v.a.estado === 'avisado'); }
+  function notificable(v) { return v.acepta && (v.e !== 'hecha' || aviso(v)); }
   /* cuánto va la semana y cada día; tocar un día deja solo sus clientes */
   function avance(V) {
-    var B = base(V), van = B.filter(aviso).length, D = dias();
-    function dia(f, n, L) { var a = L.filter(aviso).length, p = L.length ? a / L.length * 100 : 0; return '<button type="button" data-av="dia" data-id="' + f + '" aria-pressed="' + (A.fdia === f) + '" aria-label="' + n + ', ' + a + ' de ' + L.length + ' avisados"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="va" cx="18" cy="18" r="15" pathLength="100" style="stroke-dasharray:' + p.toFixed(1) + ' 100"/></svg><span>' + n + '<small>' + a + ' de ' + L.length + '</small></span></button>'; }
+    var B = base(V).filter(notificable), van = B.filter(aviso).length, D = dias();
+    function dia(f, n, L) { L = L.filter(notificable); var a = L.filter(aviso).length, p = L.length ? a / L.length * 100 : 0; return '<button type="button" data-av="dia" data-id="' + f + '" aria-pressed="' + (A.fdia === f) + '" aria-label="' + n + ', ' + a + ' de ' + L.length + ' avisados"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15"/><circle class="va" cx="18" cy="18" r="15" pathLength="100" style="stroke-dasharray:' + p.toFixed(1) + ' 100"/></svg><span>' + n + '<small>' + a + ' de ' + L.length + '</small></span></button>'; }
     var n = A.raf ? 0 : listosPara(V).length;
     return '<div class="av-pr" data-van="' + van + '" data-de="' + B.length + '"><div class="av-cf"><p><b>' + van + '</b> de ' + B.length + ' avisados</p><div class="av-ba"><span style="width:' + (B.length ? van / B.length * 100 : 0).toFixed(1) + '%"></span></div></div>' +
       '<div class="av-ds" role="group" aria-label="Ver un día">' + dia('', 'Semana', V) + D.map(function (d) { return dia(d.fecha, d.hoy ? 'Hoy ' + Number(d.fecha.slice(8)) : p42Dia_(d.fecha), V.filter(function (v) { return v.f === d.fecha; })); }).join('') + '</div><button type="button" class="av-b av-ry" data-av="rafaga" aria-pressed="' + !!A.raf + '"' + (A.raf || n ? '' : ' disabled') + ' title="Avisar en cadena a los que no tienen nada que revisar">' + I.rayo + '<span>Modo Ráfaga</span>' + (n ? '<em>' + n + '</em>' : '') + '</button></div>';
@@ -176,7 +184,7 @@ window.AvisosClientes = (function () {
   function punto(t) { return t.replace(/\.?$/, '.'); }
   function borrador(v) { return A.modo === 'otra' ? A.borr.txt : mensaje(v); }
   function ponerBorrador(v, t) { if (A.modo === 'otra') A.borr.txt = t; else A.txt[clave(v)] = t; }
-  function conFranja(v, t) { var f = esc(franja(v)); return esc(t).split(f).join('<b class="av-fr">' + f + '</b>'); }
+  function conFranja(v, t) { var f = esc(franja(v)); if (!f) return esc(t); return esc(t).split(f).join('<b class="av-fr">' + f + '</b>'); }
   function ajustes(v) {
     var j = A.aj[clave(v)] || {}, k = clave(v);
     return '<div class="av-aj" role="group" aria-label="Ajustar el horario del mensaje"><span>' + I.reloj + 'Horario</span>' + [['-30', '−30 min'], ['30', '+30 min'], ['am', 'Mañana'], ['pm', 'Tarde']].map(function (o) { return '<button type="button" data-av="ajuste" data-id="' + o[0] + '"' + (/m$/.test(o[0]) ? ' aria-pressed="' + (j.parte === o[0]) + '"' : '') + '>' + o[1] + '</button>'; }).join('') +
@@ -185,13 +193,19 @@ window.AvisosClientes = (function () {
   function barraRafaga(v, V) {
     if (!A.raf) return '';
     var C = cola(V), i = C.map(clave).indexOf(clave(v)), n = A.raf.hechos + Object.keys(A.raf.salta).length, sig = i < 0 ? C[0] : C[i + 1] || C[i - 1];
-    return '<div class="av-rf" role="status"><div><b>' + I.rayo + Math.min(n + 1, A.raf.n) + ' de ' + A.raf.n + '</b><span>' + (i < 0 ? 'Este cliente no va en la cola' : sig ? 'Siguiente: ' + esc(sig.c.nombre) : 'Es el último') + '</span><kbd>↑ ↓</kbd><kbd>Enter envía</kbd>' + (i < 0 ? '' : '<button type="button" class="av-link" data-av="saltar" data-id="' + clave(v) + '">Saltar</button>') + '<button type="button" class="av-link" data-av="rafaga">Terminar</button></div><i><u style="width:' + (n / A.raf.n * 100).toFixed(1) + '%"></u></i></div>';
+    return '<div class="av-rf" role="status"><div><b>' + I.rayo + Math.min(n + 1, A.raf.n) + ' de ' + A.raf.n + '</b><span>' + (i < 0 ? 'Este cliente no va en la cola' : sig ? 'Siguiente: ' + esc(sig.c.nombre) : 'Es el último') + '</span><kbd>↑ ↓</kbd><kbd>Enter abre WhatsApp</kbd>' + (i < 0 ? '' : '<button type="button" class="av-link" data-av="saltar" data-id="' + clave(v) + '">Saltar</button>') + '<button type="button" class="av-link" data-av="rafaga">Terminar</button></div><i><u style="width:' + (n / A.raf.n * 100).toFixed(1) + '%"></u></i></div>';
   }
   function charla(v, V) {
     var enviado = ['espera', 'confirmo', 'otrodia'].indexOf(v.e) >= 0, k = clave(v), otra = A.modo === 'otra', h = '<section class="av-ch">' + hecho() + '<div class="av-cab"><button type="button" class="av-b av-vol" data-av="cerrar">' + I.izq + 'Lista</button>' + ciclo(v, true) + '<div class="av-qn"><h2 title="' + esc(v.c.nombre) + '">' + esc(v.c.nombre) + '</h2><p>' +
       esc(fechaLargaIni_(v.f).split(' de ')[0]) + ' · cerca de las ' + hora(v.lleg).replace(/ /g, '\u00a0') + '</p></div>' + etiqueta(v) + '<button type="button" class="av-b av-dt" data-av="detalles" aria-expanded="' + A.cajon + '">' + I.panel + 'Detalles</button></div>' + barraRafaga(v, V) + '<div class="av-hl">';
     h += '<p class="av-sep">Visita del ' + esc(avzDiaTxt_(v.f)) + '</p>';
-    if (v.e === 'falta' && alerta(v)) h += '<div class="av-nt av-ojo" role="alert">' + I.ojo + '<div><b>La ruta llega fuera de su horario</b><p>' + fuera(v) + ' y el camión llegaría cerca de las ' + punto(hora(v.lleg)) + '</p><div class="av-bs">' + b('ruta', '', 'Corregir la ruta') + b('modo', 'dia', 'Cambiar día') + '<button type="button" class="av-link" data-av="validar" data-id="' + k + '">Ya lo revisé, está bien</button></div></div></div>';
+    if ((v.e === 'falta' || v.e === 'sinnum' || otra) && fuera(v)) {
+      return h + '<div class="av-nt av-ojo" role="alert">' + I.ojo + '<div><b>La ruta llega fuera de su horario</b><p>' +
+        fuera(v) + '. El camión llegaría cerca de las ' + punto(hora(v.lleg)) +
+        '. Corrige la hora o cambia el día antes de avisar.</p></div></div></div><footer>' +
+        b('ruta', '', 'Corregir la ruta', 'pri') + b('modo', 'dia', 'Cambiar día') +
+        (otra ? b('nada', k, 'Cancelar') : '') + '</footer></section>';
+    }
     if (v.e === 'sinnum') h += '<div class="av-nt av-ojo" role="alert">' + I.ojo + '<div><b>Falta su número de WhatsApp</b><p>Escríbelo abajo y queda guardado en su ficha.</p></div></div>';
     if (v.r.estadoPlan === 'borrador' && v.e === 'falta') h += '<p class="av-nt">La ruta de ese día está en borrador: la hora puede cambiar.</p>';
     if (v.e === 'no') h += '<p class="av-nt">Pidió no recibir avisos por WhatsApp.</p>';
@@ -204,11 +218,12 @@ window.AvisosClientes = (function () {
       if (!enviado || otra) h += '<div class="av-gl borr"><div id="av-ed" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Mensaje para ' + esc(v.c.nombre) + '" spellcheck="true">' + conFranja(v, borrador(v)) + '</div><small>' + I.lapiz + '<span>Toca el texto para cambiarlo</span><button type="button" class="av-link" data-av="original" data-id="' + k + '"' + (!otra && A.txt[k] ? '' : ' hidden') + '>Volver al de siempre</button></small></div>' + ajustes(v);
     }
     h += '</div><footer>';
-    if (otra) return h + b('avisar', k, I.env + 'Enviar por WhatsApp', 'pri') + b('nada', k, 'Cancelar') + '</footer></section>';
-    if (v.e === 'falta') h += b('avisar', k, I.env + 'Enviar por WhatsApp', 'pri') + '<button type="button" class="av-b av-cop" data-av="copiar" data-id="' + k + '">' + I.copia + 'Copiar</button>' + b('modo', 'dia', I.cal + 'Cambiar día');
+    if (otra && !v.acepta) return h + b('nada', k, 'Cancelar') + '</footer></section>';
+    if (otra) return h + b('avisar', k, I.env + 'Abrir WhatsApp', 'pri') + b('nada', k, 'Cancelar') + '</footer></section>';
+    if (v.e === 'falta') h += b('avisar', k, I.env + 'Abrir WhatsApp', 'pri') + '<button type="button" class="av-b av-cop" data-av="copiar" data-id="' + k + '">' + I.copia + 'Copiar</button>' + b('modo', 'dia', I.cal + 'Cambiar día');
     if (v.e === 'sinnum') h += numero(v, k);
-    if (v.e === 'espera') h += b('confirmo', k, I.ok + 'Confirmó', 'si') + b('modo', 'dia', I.cal + 'Cambiar día') + b('modo', 'otra', I.env + 'Avisar otra vez');
-    if (v.e === 'confirmo') h += b('modo', 'dia', I.cal + 'Cambiar día') + b('modo', 'otra', I.env + 'Avisar otra vez');
+    if (v.e === 'espera') h += b('confirmo', k, I.ok + 'Confirmó', 'si') + b('modo', 'dia', I.cal + 'Cambiar día') + (v.acepta ? b('modo', 'otra', I.env + 'Avisar otra vez') : '');
+    if (v.e === 'confirmo') h += b('modo', 'dia', I.cal + 'Cambiar día') + (v.acepta ? b('modo', 'otra', I.env + 'Avisar otra vez') : '');
     if (v.e === 'otrodia') h += b('modo', 'dia', I.cal + 'Elegir el día nuevo', 'pri') + b('confirmo', k, I.ok + 'Al final confirmó');
     return h + '</footer></section>';
   }
@@ -267,7 +282,7 @@ window.AvisosClientes = (function () {
     if (A.raf && A.raf.fin) { var q = base(V).filter(alerta).length, sl = Object.keys(A.raf.salta).length;
       return '<section class="av-ch av-fi"><button type="button" class="av-b av-vol" data-av="cerrar">' + I.izq + 'Lista</button>' + LISTO + '<h2>' + cuantos(A.raf.hechos, 'cliente avisado', 'clientes avisados') + '</h2><p>' + (sl ? cuantos(sl, 'quedó saltado', 'quedaron saltados') + '. ' : '') + (q ? cuantos(q, 'necesita', 'necesitan') + ' atención antes de avisar.' : 'No queda nada por revisar.') + '</p>' + (q || sl ? b('rafaga', '', q ? 'Ver los que faltan' : 'Ver los saltados', 'pri') : b('tab', 'espera', 'Ver quién falta por responder', 'pri')) + '</section>'; }
     var B = base(V), esp = B.filter(function (v) { return v.e === 'espera'; }).length, si = A.tab === 'falta' && esp;
-    return '<section class="av-ch av-fi">' + LISTO + '<h2>' + (A.tab === 'falta' ? 'Todos avisados' : VACIO[A.tab]) + '</h2><p>' + (si ? 'Ahora falta que respondan ' + cuantos(esp, 'cliente', 'clientes') + '.' : (A.fdia ? 'Este día' : 'Esta parte de la semana') + ' está al día.') + '</p>' + (si ? b('tab', 'espera', 'Ver quién falta', 'pri') : '') + '</section>';
+    return '<section class="av-ch av-fi">' + LISTO + '<h2>' + (A.tab === 'falta' ? 'Sin avisos pendientes' : VACIO[A.tab]) + '</h2><p>' + (si ? 'Ahora falta que respondan ' + cuantos(esp, 'cliente', 'clientes') + '.' : (A.fdia ? 'Este día' : 'Esta parte de la semana') + ' está al día.') + '</p>' + (si ? b('tab', 'espera', 'Ver quién falta', 'pri') : '') + '</section>';
   }
   function pintar() { clearTimeout(A.luego); caja().classList.remove('quieta'); var antes = foto(); dibujar(); colocar(); animar(antes); olvidar(); }
   /* al volver del servidor se actualiza sin mover nada, cuando ya terminó la transición */
@@ -451,7 +466,7 @@ window.AvisosClientes = (function () {
   }
   /* el único punto por donde sale un mensaje: hoy abre WhatsApp con el texto listo y la persona toca Enviar */
   function despachar(v, texto) {
-    window.open('https://wa.me/' + v.tel + '?text=' + encodeURIComponent(texto), A.raf ? 'ecovsa_whatsapp' : '_blank');   /* en ráfaga se usa siempre la misma pestaña */
+    return window.open('https://wa.me/' + v.tel + '?text=' + encodeURIComponent(texto), A.raf ? 'ecovsa_whatsapp' : '_blank');   /* en ráfaga se usa siempre la misma pestaña */
   }
   function guardar(v, estado, nota, txt, enviado) {
     var X = A.dias[v.f], previo = X.avisos[v.id], sigue = avanzar(v);
@@ -523,15 +538,15 @@ window.AvisosClientes = (function () {
     /* mueve el horario que dice el mensaje; la ruta no cambia */
     ajuste: function (q) {
       var v = actual(semana()), k = clave(v), t = borrador(v), antes = franja(v), previo = A.aj[k], propio = A.modo === 'otra' || A.txt[k];
-      if (propio && t.indexOf(antes) < 0) return toast('Tu texto ya no lleva el horario original: cámbialo ahí mismo');
+      if (propio && (!antes || t.indexOf(antes) < 0)) return toast('Tu texto ya no lleva el horario original: cámbialo ahí mismo');
       if (q === '0' || previo && previo.parte === q) delete A.aj[k]; else if (/m$/.test(q)) A.aj[k] = { d: 0, parte: q }; else { var d = (previo && !previo.parte ? previo.d : 0) + Number(q); if (d) A.aj[k] = { d: d }; else delete A.aj[k]; }
+      if (!franja(v)) {
+        if (previo) A.aj[k] = previo; else delete A.aj[k];
+        return toast('Ese horario no coincide con la llegada o con la atención de la sede.');
+      }
       if (propio) ponerBorrador(v, t.split(antes).join(franja(v)));
       dibujar(); colocar(); $$('.av-fr').forEach(function (x) { an(x, [{ transform: 'translateY(' + (q === '-30' ? 10 : -10) + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 380, { easing: REBOTE }); });
       var x = caja().querySelector('[data-av=ajuste][data-id="' + q + '"]'); if (x) x.focus({ preventScroll: true });
-    },
-    validar: function (k) {
-      var V = {}; Object.keys(A.visto).forEach(function (x) { if (x.slice(0, 10) >= hoyISO()) V[x] = A.visto[x]; });
-      V[k] = Math.round(una(k).lleg); A.visto = V; try { localStorage.setItem('av_visto', JSON.stringify(V)); } catch (e) { /* sin memoria local */ } pintar();
     },
     grupo: function (g) { A.grupo = g; try { localStorage.setItem('av_grupo', g); } catch (e) { /* sin memoria local */ } pintar(); },
     detalles: function () { A.cajon = !A.cajon; caja().querySelector('.av-bz').classList.toggle('cajon', A.cajon); colocar(); var d = caja().querySelector('.av-dt'), x = caja().querySelector('.av-pt button'); if (d) d.setAttribute('aria-expanded', A.cajon); (A.cajon ? x : d).focus({ preventScroll: true }); },
@@ -563,8 +578,25 @@ window.AvisosClientes = (function () {
     avisar: function (k) {
       var v = una(k); if (!v || !v.tel) return;
       var t = String(borrador(v)).trim(), propio = A.txt[k]; if (!t) return toast('Escribe el mensaje antes de enviarlo');
-      despachar(v, t);
-      escena('avisado', v).then(function () { delete A.txt[k]; guardar(v, 'avisado', '', 'avisado', t); if (A.hecho) A.hecho.propio = propio; });
+      if (!v.acepta || v.e === 'hecha') return toast('Esta visita no admite avisos.');
+      if (fuera(v) || !franja(v)) return toast('Corrige el horario de la ruta antes de avisar.');
+      var abierta;
+      try { abierta = despachar(v, t); } catch (err) { abierta = null; }
+      if (!abierta) return toast('No se pudo abrir WhatsApp. El aviso sigue sin cambios.');
+      preguntar({ titulo: '¿Enviaste el mensaje en WhatsApp?', icono: '?', boton: 'Sí, lo envié',
+        texto: '<b>' + esc(v.c.nombre) + '</b> · ' + esc(avzDiaTxt_(v.f)) + '<br>Si no lo enviaste, pulsa Cancelar para conservar el estado anterior.',
+        alAceptar: function () {
+          var actualizada = una(k);
+          if (!visible() || !actualizada || actualizada.r.rutaId !== v.r.rutaId || actualizada.tel !== v.tel ||
+              actualizada.e !== v.e || !actualizada.acepta || actualizada.lleg !== v.lleg || fuera(actualizada)) {
+            return toast('La visita cambió. Revisa su estado antes de marcar el aviso.');
+          }
+          escena('avisado', v).then(function () {
+            delete A.txt[k]; guardar(v, 'avisado', '', 'avisado', t);
+            if (A.hecho) A.hecho.propio = propio;
+          });
+        }
+      });
     },
     confirmo: function (k) { var v = una(k); escena('confirmo', v, 'Confirmó la visita').then(function () { guardar(v, 'confirmo', '', 'confirmó'); }); },
     anotar: function (k) { var v = una(k), n = nota(); escena('otrodia', v, 'Pidió otro día' + (n ? ': ' + n : '')).then(function () { guardar(v, 'otrodia', n, 'pidió otro día'); }); },
