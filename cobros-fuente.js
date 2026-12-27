@@ -23,7 +23,54 @@
     (B.facturas || []).forEach(function (f) { var p = String(f.periodo || ''); if (/^\d{4}-\d{2}$/.test(p)) return; f.periodoSage = p; f.periodo = f.fecha ? MK.masMeses(String(f.fecha).slice(0, 7) + '-01', -1).slice(0, 7) : ''; });
     return B;
   }
-  Object.defineProperty(window.COB, 'base', { get: function () { return mesServicio(MK.base); }, set: function (v) { MK.base = v; }, configurable: true });
+  Object.defineProperty(window.COB, 'base', { get: function () { return conMan(mesServicio(MK.base)); }, set: function (v) { MK.base = v; }, configurable: true });
+
+  /* 3.169.1 · «Mañana»: lo que se deja para mañana se queda así aunque se recargue la página.
+     Se guarda en este equipo, solo por hoy (no cambia nada en el servidor). */
+  var MAN = null, manV = '';
+  function claveMan() { return 'ecv_cob_man_' + (MK.hoy || ''); }
+  function syncMan() {
+    var E = window.Cob2 && Cob2.E; if (!E || !MK.hoy) return;
+    if (E._manOk !== MK.hoy) {
+      E._manOk = MK.hoy; var m = {};
+      try { m = JSON.parse(localStorage.getItem(claveMan()) || '{}') || {}; for (var i = localStorage.length - 1; i >= 0; i--) { var k0 = localStorage.key(i); if (k0 && k0.indexOf('ecv_cob_man_') === 0 && k0 !== claveMan()) localStorage.removeItem(k0); } } catch (e) {}
+      Object.keys(m).forEach(function (k) { if (!E.hechos[k]) E.hechos[k] = m[k]; });
+    }
+    var o = {}; Object.keys(E.hechos).forEach(function (k) { if (/^Queda para mañana/.test(E.hechos[k])) o[k] = E.hechos[k]; });
+    var s = JSON.stringify(o); MAN = o;
+    if (s !== manV) { manV = s; try { if (s === '{}') localStorage.removeItem(claveMan()); else localStorage.setItem(claveMan(), s); } catch (e) {} }
+  }
+  function conMan(B) {
+    if (!B || !MAN) return B; if (!B._ag0) B._ag0 = B.agenda || [];
+    if (B._agV !== manV) { B._agV = manV; B.agenda = B._ag0.filter(function (a) { return !MAN[a.clave]; }); }
+    return B;
+  }
+
+  /* 3.169.1 · lo que llega del servidor por detrás (la base después de guardar, lo recolectado de cada mes)
+     repinta sin animar, sin mover la vista y sin cortar lo que la persona está haciendo */
+  var rep0 = MK.repintar, fondo = 0, fondoT = 0, dedo = 0, toque = 0;
+  addEventListener('pointerdown', function () { dedo = 1; toque = Date.now(); }, true);
+  addEventListener('pointerup', function () { dedo = 0; toque = Date.now(); }, true);
+  addEventListener('pointercancel', function () { dedo = 0; }, true);
+  addEventListener('keydown', function () { toque = Date.now(); }, true);
+  function ocupado() {
+    var a = document.activeElement;
+    return dedo || Date.now() - toque < 1500 || !!document.querySelector('#o-gr,#pz-gl,#fp-gl,#mr-gl,.hoja.si,.lado.si') ||
+      !!(a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
+  function quieto(f) {
+    var H = window.Cob2 && Cob2.h, q = H ? H.quieto : 0, y = window.scrollY || 0, b = document.body;
+    if (H) H.quieto = true; b.classList.add('cb-quieto');
+    try { f(); } catch (e) { console.error(e); }
+    if (Math.abs((window.scrollY || 0) - y) > 2) try { scrollTo(0, y); } catch (e) {}
+    var fin = function () { if (H) H.quieto = q; b.classList.remove('cb-quieto'); };
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { requestAnimationFrame(fin); }); else setTimeout(fin, 40);
+  }
+  function repintaFondo(t) {
+    clearTimeout(fondoT);
+    fondoT = setTimeout(function () { if (ocupado()) return repintaFondo(700); syncMan(); quieto(function () { rep0.call(MK); }); }, t == null ? 250 : t);
+  }
+  MK.repintar = function () { if (fondo) return repintaFondo(); syncMan(); return rep0.apply(MK, arguments); };
 
   /* ── la cola de lo que se guarda ── */
   var ESPERA = 9500, Q = [], sig = 1, recarga = 0, enVuelo = 0;
@@ -49,7 +96,11 @@
   function vacia() { Q.slice().forEach(manda); }
   function pideBase() {
     clearTimeout(recarga);
-    recarga = setTimeout(function () { if (pendientes()) return pideBase(); if (MK.recargar) MK.recargar(); }, 900);
+    recarga = setTimeout(function () {
+      if (pendientes()) return pideBase(); if (!MK.recargar) return;
+      fondo = 1; var p = MK.recargar(); var listo = function () { fondo = 0; };
+      if (p && p.then) p.then(listo, listo); else listo();
+    }, 900);
   }
   addEventListener('pagehide', vacia);
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') vacia(); });
@@ -57,7 +108,7 @@
 
   /* ── lo que se pide al servidor y se guarda en memoria ── */
   var M = {}, LI = {}, RC = {}, pedidos = {};
-  function repinta() { if (MK.repintar) MK.repintar(); }
+  function repinta() { repintaFondo(); }
   /* el texto del mensaje de una cuenta, como lo arma Cobros (plantillas de «Cómo cobramos») */
   function mensaje(c, canal) {
     var k = c.clave + '|' + canal; if (M[k]) return M[k];
@@ -71,9 +122,19 @@
     return null;
   }
   /* lo recolectado de un mes, por cliente: { clienteId: { v, kg, sub, itb, t, d, recibos, n } } */
-  var colaLI = [], pidiendoLI = 0;
+  var colaLI = [], pidiendoLI = 0, nLI = 0;
+  /* 3.169.1: los meses cerrados se guardan en la sesión del navegador, por hoy, para no pedirlos otra vez */
+  function guardaLI(ym) {
+    if (!MK.hoy || ym >= MK.hoy.slice(0, 7) || !LI[ym] || LI[ym]._error) return;
+    try { var c = JSON.parse(sessionStorage.getItem('ecv_cob_li') || '{}'); if (c.dia !== MK.hoy) c = { dia: MK.hoy, m: {} }; c.m[ym] = LI[ym]; sessionStorage.setItem('ecv_cob_li', JSON.stringify(c)); } catch (e) {}
+  }
+  function leeLI(ym) {
+    try { var c = JSON.parse(sessionStorage.getItem('ecv_cob_li') || '{}'); if (c.dia === MK.hoy && c.m && c.m[ym]) return (LI[ym] = c.m[ym]); } catch (e) {}
+    return null;
+  }
   function mesLI(ym) {
     if (LI[ym]) return LI[ym];
+    if (leeLI(ym)) return LI[ym];
     if (!pedidos['l' + ym]) { pedidos['l' + ym] = 1; colaLI.unshift(ym); sigueLI(); }
     return null;
   }
@@ -81,7 +142,7 @@
   function sigueLI() {
     if (pidiendoLI || !colaLI.length) return; var ym = colaLI.shift(); pidiendoLI = 1;
     var d1 = ym + '-01', d2 = MK.masDias(MK.masMeses(d1, 1), -1);
-    var fin = function () { pidiendoLI = 0; delete pedidos['l' + ym]; if (MK.seccion === 'pfac' || MK.seccion === 'inicio') repinta(); sigueLI(); };
+    var fin = function () { pidiendoLI = 0; delete pedidos['l' + ym]; guardaLI(ym); if ((MK.seccion === 'pfac' || MK.seccion === 'inicio') && (!colaLI.length || ++nLI % 4 === 0)) repinta(); sigueLI(); };
     MK.api('api_paraFacturar', MK.pinUso(), d1, d2).then(function (r) {
       var o = {}; if (r && r.ok) (r.lineas || []).forEach(function (l) {
         var id = Number(l.clienteId); if (!id) return;
@@ -126,5 +187,5 @@
   }
 
   window.CobF = { mesServicio: mesServicio, encola: encola, enCola: enCola, quita: quita, marca: marca, deshaceDesde: deshaceDesde, pendientes: pendientes, vacia: vacia, pideBase: pideBase,
-    mensaje: mensaje, mesLI: mesLI, recibos: recibos, nombreIA: nombreIA, abreMsj: abreMsj, _Q: Q, _LI: LI, _RC: RC, _M: M };
+    mensaje: mensaje, mesLI: mesLI, recibos: recibos, nombreIA: nombreIA, abreMsj: abreMsj, syncMan: syncMan, quieto: quieto, ocupado: ocupado, _Q: Q, _LI: LI, _RC: RC, _M: M };
 })();

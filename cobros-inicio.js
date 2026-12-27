@@ -19,10 +19,12 @@
     d.pg = (B.pagos || []).filter(function (p) { return !p.anulado; }); d.mes = hoy().slice(0, 7); d.ent = suma(d.pg.filter(function (p) { return p.fecha.slice(0, 7) === d.mes; }), function (p) { return p.monto; });
     d.W = K.esperado(L); return d;
   }
-  function saluda() { return 'Lunes 28 de diciembre'; }
+  /* 3.169.1: la fecha de hoy y el saludo según la hora (la maqueta los tenía fijos) */
+  function saluda() { var f = hoy(), d = new Date(f + 'T12:00:00'); return may(MK.DIAS_L[d.getDay()]) + ' ' + Number(f.slice(8)) + ' de ' + MK.mesNombre(f.slice(0, 7)).split(' ')[0].toLowerCase(); }
+  function hola() { var h = new Date(Date.now() - 5 * 3600000).getUTCHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; }
   function cab(d, x) {
     var n = d.P.length, H = Object.keys(E.hechos).filter(function (k) { return !/^Queda para/.test(E.hechos[k]); }).length;
-    return '<header class="cb-h o-h"><div><h1>Buenos días</h1><p>' + saluda() + '. ' + (h.viejo() ? 'Primero carga Sage; después sale a quién cobrarle' : n ? '<b class="n-t">' + pl(n, 'cuenta por atender', 'cuentas por atender') + '</b>' + (H ? ' y ' + pl(H, 'ya atendida', 'ya atendidas') : '') : 'Ya atendiste todas las cuentas de hoy') + '.</p></div><div class="o-hd">' + K.chip() + (x || '') + (n && !h.viejo() ? '<button class="cb-b pri" onclick="Ini.empieza()">Cobrar una por una</button>' : '') + '</div></header>';
+    return '<header class="cb-h o-h"><div><h1>' + hola() + '</h1><p>' + saluda() + '. ' + (h.viejo() ? 'Primero carga Sage; después sale a quién cobrarle' : n ? '<b class="n-t">' + pl(n, 'cuenta por atender', 'cuentas por atender') + '</b>' + (H ? ' y ' + pl(H, 'ya atendida', 'ya atendidas') : '') : 'Ya atendiste todas las cuentas de hoy') + '.</p></div><div class="o-hd">' + K.chip() + (x || '') + (n && !h.viejo() ? '<button class="cb-b pri" onclick="Ini.empieza()">Cobrar una por una</button>' : '') + '</div></header>';
   }
 
   /* ── una por una: la hoja de la cuenta pasa a la siguiente ── */
@@ -226,7 +228,7 @@
     var u = Q[Q.length - 1]; if (u && S.man[u.k] == null) { var ne = fa + u.m, me = O.filter(function (c) { return Q.indexOf(c) < 0 && S.man[c.k] == null && c.m >= ne && !c.x.c.reclamo; }).pop(); if (me) { Q[Q.length - 1] = me; fa = ne - me.m; } }
     P.Q = Q; P.fa = r2(Math.max(0, fa)); P.lle = r2(P.fi + suma(Q, function (c) { return c.m; })); return Q; }
   function vB(d) {
-    var P = S.P = plan(d); elige(P); return '<div class="cb" id="i2">' + cab(d) + '<div class="n-me"><section class="li n-gm"><div class="n-gh"><div><span>Quiero que entren, de diciembre al 31 de enero</span><b class="num" id="n-mv"></b></div><p id="n-mt"></p></div><div class="n-ch"><svg preserveAspectRatio="none" aria-hidden="true"><path class="s1"/><path class="s2"/><path class="s3"/><path class="l1"/><path class="l2"/><path class="l3"/></svg><i class="n-ho"><em>Hoy</em></i><div class="n-pt"></div><i class="n-cr"><em></em></i><button class="n-ma" role="slider" aria-label="Meta"><i></i><span>' + ic('subir', 14) + '<b class="num"></b></span></button><div class="n-ex"></div></div></section>' +
+    var P = S.P = plan(d); elige(P); return '<div class="cb" id="i2">' + cab(d) + '<div class="n-me"><section class="li n-gm"><div class="n-gh"><div><span>Quiero que entren, de ' + MK.mesNombre(d.mes).split(' ')[0].toLowerCase() + ' al ' + Number(P.z.slice(8)) + ' de ' + MK.mesNombre(P.z.slice(0, 7)).split(' ')[0].toLowerCase() + '</span><b class="num" id="n-mv"></b></div><p id="n-mt"></p></div><div class="n-ch"><svg preserveAspectRatio="none" aria-hidden="true"><path class="s1"/><path class="s2"/><path class="s3"/><path class="l1"/><path class="l2"/><path class="l3"/></svg><i class="n-ho"><em>Hoy</em></i><div class="n-pt"></div><i class="n-cr"><em></em></i><button class="n-ma" role="slider" aria-label="Meta"><i></i><span>' + ic('subir', 14) + '<b class="num"></b></span></button><div class="n-ex"></div></div></section>' +
       '<section class="li n-ll"><header><h2 id="n-lt"></h2><p id="n-ls"></p></header><div class="n-cl"></div><footer></footer></section></div>' + franjaA(d) + '</div>';
   }
   function franjaA(d) { return '<div class="n-ot">' + ['fac', 'pro', 'sag'].map(function (k) { var o = area(k, d); return '<button class="li n-ti" data-k="' + k + '" data-h="' + esc(o.s + o.b) + '" onclick="Ini.abre(\'' + k + '\',this)"><span>' + ic(AR[k][1], 19) + '</span><div><small>' + AR[k][0] + '</small><b>' + o.t.replace(/<b [^>]*>|<\/b>/g, '') + '</b></div>' + (o.b ? '<em class="' + (o.r ? 'ro' : '') + '">' + o.b + '</em>' : ic('flecha', 16)) + '</button>'; }).join('') + '</div>'; }
