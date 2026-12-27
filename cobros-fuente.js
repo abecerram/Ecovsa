@@ -1,0 +1,130 @@
+/* ═══ Cobros 3.169 · la fuente de verdad de las pantallas nuevas ═══
+   Las pantallas nuevas de Cobros (cobros-*.js) se diseñaron en maqueta con datos ficticios.
+   Aquí se conectan con el servidor de verdad, sin cambiarle nada al servidor:
+   · COB.base es la base real que trae api_cobBase (MK.base).
+   · Lo que se anota, se paga o se corrige se ve al instante en pantalla y se guarda en el
+     servidor 9 segundos después: así «Deshacer» de verdad no guarda nada. Si se cierra o se
+     esconde la página antes, se guarda en ese momento. Al terminar, la base se vuelve a pedir.
+   · Los textos de los mensajes salen de api_cob_mensaje; lo recolectado de api_paraFacturar;
+     los recibos de api_buscarRecibos. Se piden cuando hacen falta y se guardan en memoria.
+   Nada de esto envía correos ni mensajes, ni cobra: WhatsApp y el correo se abren para que
+   una persona los mande. */
+(function () {
+  'use strict';
+  if (window.CobF) return;
+
+  /* la base: la misma de la pantalla de siempre */
+  window.COB = { modo: 'dia' };
+  /* El «periodo» de Sage es un número de periodo contable (13 = enero 2026), no un mes. Las pantallas nuevas
+     muestran el mes del servicio: se toma el mes anterior a la fecha de la factura (por confirmar con Álvaro).
+     El número de Sage queda en periodoSage. */
+  function mesServicio(B) {
+    if (!B || B._per === B.facturas) return B; B._per = B.facturas;
+    (B.facturas || []).forEach(function (f) { var p = String(f.periodo || ''); if (/^\d{4}-\d{2}$/.test(p)) return; f.periodoSage = p; f.periodo = f.fecha ? MK.masMeses(String(f.fecha).slice(0, 7) + '-01', -1).slice(0, 7) : ''; });
+    return B;
+  }
+  Object.defineProperty(window.COB, 'base', { get: function () { return mesServicio(MK.base); }, set: function (v) { MK.base = v; }, configurable: true });
+
+  /* ── la cola de lo que se guarda ── */
+  var ESPERA = 9500, Q = [], sig = 1, recarga = 0, enVuelo = 0;
+  function aviso(t) { if (MK.aviso) MK.aviso(t); }
+  function encola(fn, args, que) {
+    var it = { id: sig++, fn: fn, args: args || [], que: que || '', t: setTimeout(function () { manda(it); }, ESPERA) };
+    Q.push(it); return it.id;
+  }
+  function manda(it) {
+    var i = Q.indexOf(it); if (i < 0) return; Q.splice(i, 1); clearTimeout(it.t); enVuelo++;
+    /* MK.llamar ya avisa si el servidor dice que no; aquí solo se vuelve a pedir la base */
+    MK.llamar.apply(null, [it.fn].concat(it.args)).then(function () { enVuelo--; pideBase(); }, function () { enVuelo--; pideBase(); });
+  }
+  /* «Deshacer»: quita de la cola lo que se anotó después de la marca */
+  function marca() { return sig; }
+  function deshaceDesde(m) {
+    var n = 0; Q.slice().forEach(function (it) { if (it.id >= m) { clearTimeout(it.t); Q.splice(Q.indexOf(it), 1); n++; } });
+    return n;
+  }
+  function enCola(id) { return Q.some(function (it) { return it.id === id; }); }
+  function quita(id) { Q.slice().forEach(function (it) { if (it.id === id) { clearTimeout(it.t); Q.splice(Q.indexOf(it), 1); } }); }
+  function pendientes() { return Q.length + enVuelo; }
+  function vacia() { Q.slice().forEach(manda); }
+  function pideBase() {
+    clearTimeout(recarga);
+    recarga = setTimeout(function () { if (pendientes()) return pideBase(); if (MK.recargar) MK.recargar(); }, 900);
+  }
+  addEventListener('pagehide', vacia);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') vacia(); });
+  addEventListener('beforeunload', function (e) { if (Q.length) { vacia(); e.preventDefault(); e.returnValue = ''; } });
+
+  /* ── lo que se pide al servidor y se guarda en memoria ── */
+  var M = {}, LI = {}, RC = {}, pedidos = {};
+  function repinta() { if (MK.repintar) MK.repintar(); }
+  /* el texto del mensaje de una cuenta, como lo arma Cobros (plantillas de «Cómo cobramos») */
+  function mensaje(c, canal) {
+    var k = c.clave + '|' + canal; if (M[k]) return M[k];
+    if (!pedidos['m' + k]) {
+      pedidos['m' + k] = 1;
+      var clave = c.rucFactura || c.nombreFactura || c.ruc || c.cliente;
+      MK.api('api_cob_mensaje', MK.pinUso(), clave, canal, '', c.promesa && c.promesa.estado === 'rota' ? 'promesa' : 'saldo').then(function (r) {
+        M[k] = r && r.ok ? r : { ok: false, error: (r && r.error) || 'No se pudo armar el mensaje.' }; delete pedidos['m' + k]; if (window.Cob2) Cob2.refi(); else repinta();
+      }, function () { M[k] = { ok: false, error: 'Sin conexión para armar el mensaje.' }; delete pedidos['m' + k]; if (window.Cob2) Cob2.refi(); });
+    }
+    return null;
+  }
+  /* lo recolectado de un mes, por cliente: { clienteId: { v, kg, sub, itb, t, d, recibos, n } } */
+  var colaLI = [], pidiendoLI = 0;
+  function mesLI(ym) {
+    if (LI[ym]) return LI[ym];
+    if (!pedidos['l' + ym]) { pedidos['l' + ym] = 1; colaLI.unshift(ym); sigueLI(); }
+    return null;
+  }
+  /* un mes a la vez, el más reciente primero: el reporte del mes pesa */
+  function sigueLI() {
+    if (pidiendoLI || !colaLI.length) return; var ym = colaLI.shift(); pidiendoLI = 1;
+    var d1 = ym + '-01', d2 = MK.masDias(MK.masMeses(d1, 1), -1);
+    var fin = function () { pidiendoLI = 0; delete pedidos['l' + ym]; if (MK.seccion === 'pfac' || MK.seccion === 'inicio') repinta(); sigueLI(); };
+    MK.api('api_paraFacturar', MK.pinUso(), d1, d2).then(function (r) {
+      var o = {}; if (r && r.ok) (r.lineas || []).forEach(function (l) {
+        var id = Number(l.clienteId); if (!id) return;
+        var x = o[id] || (o[id] = { v: 0, kg: 0, sub: 0, itb: 0, t: 0, d: '', recibos: [], n: l.titular || l.razon || '' });
+        x.v += Number(l.visitas) || 0; x.kg += Number(l.kg) || 0; x.sub += Number(l.subtotal) || 0; x.itb += Number(l.itbms) || 0; x.t += Number(l.total) || 0;
+        x.d = x.d ? x.d + ' · ' + (l.detalleCobro || '') : (l.detalleCobro || ''); x.recibos = x.recibos.concat(l.recibos || []);
+      });
+      Object.keys(o).forEach(function (k) { var x = o[k]; ['kg', 'sub', 'itb', 't'].forEach(function (c) { x[c] = Math.round(x[c] * 100) / 100; }); });
+      LI[ym] = r && r.ok ? o : { _error: (r && r.error) || 'No se pudo leer lo recolectado.' }; fin();
+    }, function () { LI[ym] = { _error: 'Sin conexión.' }; fin(); });
+  }
+  /* los recibos de un cliente en un mes: [[folio, fecha, kg]] */
+  function recibos(clienteId, ym, folios, cb) {
+    var k = clienteId + '|' + ym; if (RC[k]) return RC[k];
+    if (!pedidos['r' + ym]) {
+      pedidos['r' + ym] = 1;
+      var d1 = ym + '-01', d2 = MK.masDias(MK.masMeses(d1, 1), -1);
+      MK.api('api_buscarRecibos', MK.pinUso(), { desde: d1, hasta: d2, limite: 600 }).then(function (r) {
+        var por = {}; ((r && r.recibos) || []).forEach(function (x) { por[String(x.recibo)] = x; });
+        var L = LI[ym] || {}; Object.keys(L).forEach(function (id) { if (id[0] === '_') return; RC[id + '|' + ym] = (L[id].recibos || []).map(function (f) { var x = por[String(f)]; return [String(f), x ? x.fecha : '', x ? x.totalKg : 0]; }).sort(function (a, z) { return a[1] < z[1] ? -1 : 1; }); });
+        delete pedidos['r' + ym]; if (cb) cb(); else repinta();
+      }, function () { delete pedidos['r' + ym]; });
+    }
+    return (folios || []).map(function (f) { return [String(f), '', 0]; });
+  }
+  /* el nombre de la asistente, como se puso en Configuración */
+  var IAN = '';
+  function nombreIA() {
+    if (IAN) return IAN;
+    if (!pedidos.ia) {
+      pedidos.ia = 1;
+      MK.api('api_iaAjustes', MK.pinUso()).then(function (a) { IAN = (a && a.nombre) || 'la asistente'; repinta(); }, function () { IAN = 'la asistente'; });
+    }
+    return IAN || 'la asistente';
+  }
+  /* abrir WhatsApp o el correo con el texto listo: lo manda la persona */
+  function abreMsj(c, canal, texto) {
+    if (canal === 'whatsapp') { var n = MK.telWa ? MK.telWa(c.telefono || '') : String(c.telefono || '').replace(/\D/g, ''); if (!n) { aviso('Esta cuenta no tiene WhatsApp'); return false; } window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(texto || ''), '_blank'); return true; }
+    if (!c.correo) { aviso('Esta cuenta no tiene correo'); return false; }
+    location.href = 'mailto:' + encodeURIComponent(c.correo) + '?subject=' + encodeURIComponent('Estado de cuenta · ' + (((MK.base || {}).empresa || {}).comercial || 'ECOVSA')) + '&body=' + encodeURIComponent(texto || '');
+    return true;
+  }
+
+  window.CobF = { mesServicio: mesServicio, encola: encola, enCola: enCola, quita: quita, marca: marca, deshaceDesde: deshaceDesde, pendientes: pendientes, vacia: vacia, pideBase: pideBase,
+    mensaje: mensaje, mesLI: mesLI, recibos: recibos, nombreIA: nombreIA, abreMsj: abreMsj, _Q: Q, _LI: LI, _RC: RC, _M: M };
+})();
