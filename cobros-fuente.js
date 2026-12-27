@@ -25,17 +25,24 @@
   }
   Object.defineProperty(window.COB, 'base', { get: function () { return conMan(mesServicio(MK.base)); }, set: function (v) { MK.base = v; }, configurable: true });
 
-  /* 3.169.1 · «Mañana»: lo que se deja para mañana se queda así aunque se recargue la página.
+  /* 3.169.1 · «Mañana» y lo que se mueve en el Tablero se quedan así aunque se recargue la página.
      Se guarda en este equipo, solo por hoy (no cambia nada en el servidor). */
-  var MAN = null, manV = '';
+  var MAN = null, manV = '', movV = '';
   function claveMan() { return 'ecv_cob_man_' + (MK.hoy || ''); }
+  function claveMov() { return 'ecv_cob_mov_' + (MK.hoy || ''); }
   function syncMan() {
     var E = window.Cob2 && Cob2.E; if (!E || !MK.hoy) return;
     if (E._manOk !== MK.hoy) {
       E._manOk = MK.hoy; var m = {};
       try { m = JSON.parse(localStorage.getItem(claveMan()) || '{}') || {}; for (var i = localStorage.length - 1; i >= 0; i--) { var k0 = localStorage.key(i); if (k0 && k0.indexOf('ecv_cob_man_') === 0 && k0 !== claveMan()) localStorage.removeItem(k0); } } catch (e) {}
       Object.keys(m).forEach(function (k) { if (!E.hechos[k]) E.hechos[k] = m[k]; });
+      /* el Tablero: la cuenta que se devolvió a «Cobrar» o a «Por vencer» se queda ahí hoy (mismo objeto, lo comparten Tablero y Día) */
+      var mv = {}; try { mv = JSON.parse(localStorage.getItem(claveMov()) || '{}') || {}; for (var j = localStorage.length - 1; j >= 0; j--) { var k1 = localStorage.key(j); if (k1 && k1.indexOf('ecv_cob_mov_') === 0 && k1 !== claveMov()) localStorage.removeItem(k1); } } catch (e) {}
+      E.mov = E.mov || {}; Object.keys(mv).forEach(function (k) { if (!E.mov[k]) E.mov[k] = mv[k]; });
+      if (window.Cob3 && Cob3.S && Cob3.S.mov && Cob3.S.mov !== E.mov) Object.keys(mv).forEach(function (k) { if (!Cob3.S.mov[k]) Cob3.S.mov[k] = mv[k]; });
     }
+    var M2 = {}; [E.mov, window.Cob3 && Cob3.S && Cob3.S.mov].forEach(function (o) { if (o) Object.keys(o).forEach(function (k) { if (o[k] === 'cob' || o[k] === 'avi') M2[k] = o[k]; }); });
+    var s2 = JSON.stringify(M2); if (s2 !== movV) { movV = s2; try { if (s2 === '{}') localStorage.removeItem(claveMov()); else localStorage.setItem(claveMov(), s2); } catch (e) {} }
     var o = {}; Object.keys(E.hechos).forEach(function (k) { if (/^Queda para mañana/.test(E.hechos[k])) o[k] = E.hechos[k]; });
     var s = JSON.stringify(o); MAN = o;
     if (s !== manV) { manV = s; try { if (s === '{}') localStorage.removeItem(claveMan()); else localStorage.setItem(claveMan(), s); } catch (e) {} }
