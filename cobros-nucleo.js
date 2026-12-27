@@ -184,7 +184,7 @@
   function quien() { return (MK.usuario && MK.usuario.nombre) || ''; }
   function anota(d) {
     guarda(); var B = COB.base, c = B.cuentas.filter(function (x) { return x.clave === d.clave; })[0], R = B.resultados[d.tipo] || { paso: '', dias: 0 }, fs = d.tipo === 'promete' ? d.fechaPrometida : d.fechaSiguiente || MK.masDias(hoy(), R.dias || 0);
-    B.gestiones.unshift({ id: 'G' + Date.now(), fecha: hoy(), clave: d.clave, cliente: c.cliente, canal: d.canal || 'llamada', seCompromete: d.tipo === 'promete', montoPrometido: d.montoPrometido || 0, fechaPrometida: d.fechaPrometida || '', tipo: d.tipo, notas: d.notas || '', hechoPor: quien(), siguientePaso: R.paso, fechaSiguiente: fs });
+    B.gestiones.unshift({ id: 'G' + Date.now(), fecha: hoy(), clave: d.clave, cliente: c.cliente, canal: d.canal || 'llamada', seCompromete: d.tipo === 'promete', montoPrometido: d.montoPrometido || 0, fechaPrometida: d.fechaPrometida || '', tipo: d.tipo, planId: d.planId || '', notas: d.notas || '', hechoPor: quien(), siguientePaso: R.paso, fechaSiguiente: fs });
     B.metricas.gestionesSemana++;
     if (d.tipo === 'promete') { c.promesa = { fecha: d.fechaPrometida, monto: d.montoPrometido, desde: hoy(), estado: 'vigente' }; c.paso = { tipo: 'promesa', texto: 'Prometió ' + D(d.montoPrometido) + ' para el ' + fl(d.fechaPrometida), canal: 'revisar', fecha: d.fechaPrometida, tono: 'info' }; }
     else { if (d.tipo === 'reclamo') c.reclamo = { fecha: hoy() }; if (d.tipo === 'resuelto') c.reclamo = null; c.paso = { tipo: d.tipo === 'reclamo' ? 'reclamo' : 'siguiente', texto: R.paso, canal: 'llamada', fecha: fs, tono: '' }; }
