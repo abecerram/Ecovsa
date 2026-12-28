@@ -17034,11 +17034,25 @@ UB37.avisoApp = function(){
   if(k === UB37._aviso) return; UB37._aviso = k;
   try{ EcovsaApp.aviso(t, x, UB37.destino()); }catch(e){}
 };
-/* ¿toca compartir? conductor, ruta de hoy abierta y con paradas por atender */
-UB37.toca = function(){
+/* ¿toca compartir? conductor, ruta de hoy abierta y con paradas por atender.
+   gps-jornada (Álvaro, 28 dic): la ruta no termina hasta que el conductor cierra la jornada con el kilometraje
+   final, así que con la jornada de hoy abierta el GPS sigue aunque ya no queden paradas o la ruta esté cerrada. */
+UB37.jornadaViva = function(){ try{ return !!(window.JORNADA && !JORNADA.cerrada && JORNADA.fecha === hoyISO()); }catch(e){ return false; } };
+UB37.rutaViva = function(){
   if(!PIN || esSupervisor() || !RUTA || !RUTA.rutaId || RUTA.cierre) return false;
   if((RUTA.fecha || "") !== hoyISO()) return false;
   return (RUTA.paradas || []).some(function(p){ return !pAtendida_(p); });
+};
+UB37.toca = function(){
+  if(UB37.rutaViva()) return true;
+  if(!PIN || esSupervisor() || !RUTA || !RUTA.rutaId || (RUTA.fecha || "") !== hoyISO()) return false;
+  return UB37.jornadaViva();
+};
+/* el evento «fin» sigue marcando cuándo terminó la ruta (lo usan el análisis de rutas y el mapa), una sola vez por ruta */
+UB37.finRuta = function(){
+  var k = (RUTA && RUTA.rutaId ? RUTA.rutaId : "") + "|" + hoyISO();
+  try{ if(localStorage.getItem("eco_ubi37_fin") === k) return; localStorage.setItem("eco_ubi37_fin", k); }catch(e){}
+  UB37.evento("fin");
 };
 UB37.destino = function(){
   if(NV37.abierta() && NV37.cid > 0) return String(NV37.cid);
@@ -17046,10 +17060,10 @@ UB37.destino = function(){
 };
 UB37.revisar = function(){
   if(!UB37.toca()){
-    if(UB37.activo){ UB37.evento("fin"); UB37.activo = false; if(UB37.app()) try{ EcovsaApp.detener(); }catch(e){} }
+    if(UB37.activo){ UB37.finRuta(); UB37.activo = false; if(UB37.app()) try{ EcovsaApp.detener(); }catch(e){} }
     UB37.chip(); return;
   }
-  if(UB37.activo) return;
+  if(UB37.activo){ if(!UB37.rutaViva()) UB37.finRuta(); return; }
   if(UB37.cred && UB37.cred.ruta === RUTA.rutaId && UB37.aceptado){ UB37.arrancar(); return; }
   if(UB37.pidiendo) return;
   UB37.pidiendo = true;
@@ -17077,7 +17091,7 @@ UB37.arrancar = function(){
 UB37.explicar = function(){
   UB37.preguntado = true;
   cdHoja_('<div class="ub37-hoja"><div class="ic">📍</div><h3>Tu ruta se comparte mientras trabajas</h3><p>Para que logística y el cliente que sigue sepan cuándo llegas:</p><ul>' +
-    '<li><span>🚚</span><div>El teléfono envía por dónde va el camión <b>solo durante la ruta</b>. Al terminar las paradas se apaga sola.</div></li>' +
+    '<li><span>🚚</span><div>El teléfono envía por dónde va el camión <b>solo durante la jornada</b>. Al cerrar la jornada con el kilometraje final se apaga sola.</div></li>' +
     '<li><span>👀</span><div>Lo ve logística. Cada cliente ve el camión <b>solo cuando su local es la siguiente parada</b>.</div></li>' +
     '<li><span>🗓️</span><div>El recorrido punto a punto se borra a los 30 días.</div></li></ul>' +
     '<button class="btn" id="ub37-ok" onclick="UB37.aceptar()">Entendido · permitir ubicación</button>' +
@@ -17132,14 +17146,14 @@ UB37.estado = function(){
   if(!UB37.activo) return UB37.cred && !UB37.aceptado ? "aceptar" : "";
   return "activa";
 };
-/* la línea del tablero: «Ubicación activa · solo durante la ruta» */
+/* la línea del tablero: «Ubicación activa · solo durante la jornada» */
 UB37.chip = function(){
   var tb = $("hub-operador"); if(!tb) return;
   var e = tb.querySelector(".ub37-chip"), st = UB37.estado();
   if(!st){ if(e) e.remove(); return; }
   if(!e){ var go = tb.querySelector(".tb-go"); if(!go) return; e = document.createElement("div"); go.parentNode.insertBefore(e, go); }
   e.className = "ub37-chip" + (st === "activa" ? "" : " am");
-  e.innerHTML = st === "activa" ? '<i></i><span><b>Ubicación activa</b> · solo durante la ruta</span>'
+  e.innerHTML = st === "activa" ? '<i></i><span><b>Ubicación activa</b> · solo durante la jornada</span>'
     : st === "permiso" ? '<i></i><span><b>Activa la ubicación del teléfono</b> · logística no ve dónde vas</span>'
     : '<i></i><span><b>Toca para compartir tu ubicación</b> durante la ruta</span>';
   e.onclick = function(ev){ ev.stopPropagation(); if(st === "aceptar") UB37.explicar(); else if(st === "permiso"){ if(UB37.app()) try{ EcovsaApp.ajustes(); }catch(x){} toast("Activa la ubicación en los ajustes del teléfono para esta app"); } };
