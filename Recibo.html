@@ -294,7 +294,7 @@ function arrancarRecibo(reciboId){
 
     .withFailureHandler(function(){
 
-      $("cuerpo-recibo").innerHTML = '<div style="text-align:center;padding:40px;color:#C0392B">Error al consultar el recibo desde el servidor.</div>';
+      $("cuerpo-recibo").innerHTML = '<div style="text-align:center;padding:40px;color:#C0392B">Error al consultar el recibo desde el servidor.</div>'; avisarListo_();
 
     })
 
@@ -304,7 +304,17 @@ function arrancarRecibo(reciboId){
 
 var DATOS_RECIBO = null;
 
-function renderizarRecibo(r){
+/* 3.181 · cuando se abre dentro de Logística, avisa que la hoja ya está dibujada para mostrarla de una vez */
+function avisarListo_(){
+  if(window.parent === window) return;
+  var im = [].slice.call(document.querySelectorAll("#cuerpo-recibo img, #barra-accion img")), ya = 0;
+  var di = function(){ if(ya) return; ya = 1; window.parent.postMessage({ tipo:"ecovsa:recibo-listo" }, location.origin); };
+  Promise.all(im.map(function(x){ return x.decode ? x.decode().catch(function(){}) : null; })).then(di);
+  setTimeout(di, 700);
+}
+function renderizarRecibo(r){ try{ dibujarRecibo_(r); }finally{ avisarListo_(); } }
+
+function dibujarRecibo_(r){
 
   if(!r || !r.ok){
 
