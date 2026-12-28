@@ -145,9 +145,21 @@ window.EcoUI = (function () {
       lotes.add(r.lote);
       if(turnos.length===6)break;
     }
-    return {version:1,canal:datos()?.canalEco,fecha:m?.ref?moverFecha176(m.ref,m.dia||0):'',turnos};
+    const ultimo=U.resp.find(r=>r.hilo===hiloActual&&r.canal===datos()?.canalEco&&!r.esperaIA&&r.tipo!=='error'&&ahora-r.instante<1200000);
+    return {version:1,canal:datos()?.canalEco,fecha:m?.ref?moverFecha176(m.ref,m.dia||0):'',turnos,cobertura:ultimo?.cobertura};
   }
   function enHilo(id){return U.resp.some(r=>r.encargo===id);}
+  function limitarEspera32(id,sesion){
+    setTimeout(function(){
+      if(sesion!==identificarChat())return;
+      const r=U.resp.find(r=>r.encargo===id&&r.esperaIA);
+      if(!r)return;
+      Object.assign(r,{esperaIA:false,tipo:'error',titulo:'No pude confirmar el resultado a tiempo',
+        resumen:'Puedes consultar la cobertura del mes directamente o reintentar tu pregunta.',
+        acciones:[{que:'decir',t:'Cobertura del mes',texto:'Cobertura del mes'},{que:'decir',t:'Reintentar',texto:r.q}]});
+      cuerpo();pintarEstado();pie(true);
+    },17000);
+  }
   function completarHilo(){
     for(const r of U.resp){
       if(!r.esperaIA)continue;
@@ -155,11 +167,13 @@ window.EcoUI = (function () {
       if(!t||t.estado==='preparando')continue;
       r.esperaIA=false;
       if(t.estado==='listo'&&v?.conclusion){
+        r.cobertura=v.cobertura;
         Object.assign(r,{titulo:v.conclusion,resumen:v.razon||'',puntos:v.puntos||[],razon:v.pasos?.length?v.pasos.join(' · '):''});
         r.acciones=[['util','Me sirvió'],['parcial','En parte'],['incorrecta','No era eso']].map(([valor,titulo])=>({que:'valorar31',id:t.id,valor,t:titulo}));
         if(r.hilo===hiloActual&&r.lote===U.lote){focoNuevo=true;lee(v.conclusion);}
       }else{
         const acciones=[{que:'decir',t:'Reintentar',texto:r.q}];
+        if(/interrump|tardó demasiado/i.test(t.error))acciones.push({que:'decir',t:'Cobertura del mes',texto:'Cobertura del mes'});
         if(/tardó demasiado/i.test(t.error))acciones.push({que:'decir',t:'Rutas de hoy',texto:'Rutas de hoy'},{que:'decir',t:'Ver semana',texto:'Rutas de esta semana'});
         Object.assign(r,{tipo:'error',titulo:'No pude terminar la consulta',resumen:t.error||'Repite la pregunta.',acciones});
       }
@@ -469,7 +483,7 @@ window.EcoUI = (function () {
         if(!r?.ok||!d)return termina({tipo:'error',titulo:'No pude verificar los datos',resumen:r?.error||'Intenta de nuevo.'});
         const puntos=(d.puntos||[]).slice(0,40);
         if(d.puntos?.length>40)puntos.push('Se muestran 40 de '+d.puntos.length+' resultados.');
-        termina({tipo:'consulta',omitir:auditoria,titulo:d.titulo,resumen:d.resumen,puntos,metricas:d.metricas||[],
+        termina({tipo:'consulta',omitir:auditoria,cobertura:q.que==='cobertura'?{mes:ahoraDia().slice(0,7),zona:''}:undefined,titulo:d.titulo,resumen:d.resumen,puntos,metricas:d.metricas||[],
           razon:[d.nota,(d.fuentes||[]).join(' · ')].filter(Boolean).join(' · ')});
       },fallo);return;
     }
@@ -533,6 +547,7 @@ window.EcoUI = (function () {
       else if (r.via === 'diferida'&&r.tarea.dialogo) {
         respuesta(texto,[{tipo:'consulta',titulo:r.tarea.mensaje,encargo:r.tarea.id,esperaIA:true,id:'t:'+r.tarea.id}]);
         registrar(Object.assign({fuera:false},r.tarea));vigilar(true);
+        limitarEspera32(r.tarea.id,sesion);
       }
       else if (r.via === 'diferida') { U.lote = ++U.k; $('eco-cuerpo').scrollTop=0; registrar(Object.assign({ fuera: false }, r.tarea)); lee(r.tarea.mensaje); avisa(r.tarea.mensaje); }
       else { respuesta(texto, r.tarjetas || []); if (r.estado === 'hecha' || (r.tarjetas || []).some(function (t) { return t.tipo === 'optimizacion'; })) tras(); }
@@ -575,7 +590,7 @@ window.EcoUI = (function () {
   function deTarea(t) {
     var r = t.resultado || {}, P = r.propuesta, A = [], x = '', id = 't:' + t.id, c = t.fin || t.creada, hoy = ahoraDia() === String(c).slice(0, 10);
     var base = { id: id, tipo: r.tipo || 'analisis', cuando: (hoy ? '' : diaCorto(c) + ' · ') + h12(String(c).slice(11)), titulo: t.titulo, rotulo: r.conIA ? 'Eco lo pensó' : '' };
-    if (t.estado === 'error') return Object.assign(base, { tipo: 'error', resumen: t.error || 'El análisis se interrumpió.', acciones: [{ que: 'tarea', ac: 'reintentar', t: 'Reintentar', p: 1, id: t.id }, { que: 'tarea', ac: 'descartar', t: 'Descartar', id: t.id }] });
+    if (t.estado === 'error') return Object.assign(base, { tipo: 'error', resumen: t.error || 'El análisis se interrumpió.', acciones: [t.dialogo?{que:'decir',texto:t.pregunta,t:'Volver a preguntar',p:1}:{ que: 'tarea', ac: 'reintentar', t: 'Reintentar', p: 1, id: t.id }, { que: 'tarea', ac: 'descartar', t: 'Descartar', id: t.id }] });
     if (t.aplicada) A = P && P.fecha ? [{ que: 'dia', t: 'Ver en tablero', fecha: P.fecha }] : [];
     else {
       if (P && P.que === 'semana') A = [{ que: 'armado', t: 'Ver propuesta completa', p: 1, tarea: t.id }, { que: 'aplicar', t: 'Aplicar ajuste', tarea: t.id }];
