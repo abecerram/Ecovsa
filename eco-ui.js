@@ -1,32 +1,16 @@
-/* 3.150 · Eco, el asistente operativo de Logística. Encargo de Álvaro del 25 dic 2026.
-   Un solo dibujo (la gota-hoja con lentes) para toda la pantalla, cuatro estados y el panel «Eco · Logística»:
-   lo que pide atención, lo que se está preparando y lo que ya se resolvió. Sin conversación de burbujas.
-   Servidor: api_ecoConsulta (respuesta al momento o análisis en segundo plano), api_ecoTareas y api_ecoProgramar (api 3.150).
-   Los datos de siempre (alertas, propuestas, lo que hizo) los trae eco3133.js, que se carga después de este archivo. */
+/* 3.175 · Conversación de Eco. Conserva los contratos de consulta, propuestas y tareas. */
 window.EcoUI = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function n(c, uno, varios) { return c + ' ' + (c === 1 ? uno : varios); }
 
-  /* ════════ el dibujo ════════
-     Los lentes no cambian nunca: armazón #0f2a57 de 3.6 y cristales sin relleno. El estado solo mueve ojos, cejas y boca. */
-  var DIBUJO =
-    '<path fill="url(#eco-hoja) #35b33d" stroke="none" d="M69 3C63 22 17 41 17 75c0 23.500 19 41 43 41s43-17.500 43-41C103 48 81 32 69 3z"/>' +
-    '<path fill="#147a32" fill-opacity=".2" stroke="none" d="M69 3c4 26 21 42 21 70 0 25-15 40-39 42.300 3 .5 6 .7 9 .7 24 0 43-17.500 43-41C103 48 81 32 69 3z"/>' +
-    '<path fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3.400" stroke-linecap="round" d="M27 62c3-9 9-16 17-22"/>' +
-    '<path fill="none" stroke="#147a32" stroke-opacity=".5" stroke-width="2.200" stroke-linecap="round" d="M67.500 17c0 10-2.500 18-7.500 25"/>' +
-    '<g class="ec-cejas" fill="none" stroke="#0f2a57" stroke-width="3.400" stroke-linecap="round"><path class="ec-c-pensando" d="M37 50q7-4.500 13-1.500M69 43.500q7-3.500 13 1"/><path class="ec-c-alerta" d="M36.500 48.500 50.500 53M83.500 48.500 69.500 53"/></g>' +
-    '<g class="ec-ojos" fill="#0f2a57" stroke="none"><circle class="ec-ojo" cx="44" cy="70" r="4.300"/><circle class="ec-ojo" cx="76" cy="70" r="4.300"/></g>' +
-    '<g class="ec-lentes" fill="none" stroke="#0f2a57" stroke-width="3.6" stroke-linecap="round"><circle cx="44" cy="70" r="13"/><circle cx="76" cy="70" r="13"/><path d="M57 68q3-3 6 0M31 67l-6-2M89 67l6-2"/></g>' +
-    '<g class="ec-boca" fill="none" stroke="#0f2a57" stroke-width="3.400" stroke-linecap="round"><path class="ec-b-reposo" d="M51 92.500q9 5.500 18 0"/><path class="ec-b-pensando" d="M54 94h13"/><path class="ec-b-listo" d="M48.500 91q11.500 9.500 23 0"/><path class="ec-b-alerta" d="M51 94h18"/></g>' +
-    '<path class="ec-destello" fill="#fff" stroke="none" d="M85 52l2.200 5.800 5.800 2.200-5.800 2.200L85 68l-2.200-5.800L77 60l5.800-2.200z"/>';
+  var DIBUJO = "<g class=\"cabeza\">\n<use href=\"#cHead\"/>\n<use href=\"#cSprout\" class=\"brote\"/>\n<g class=\"ojos\"><g class=\"pupilas\"><use href=\"#cEyes\"/></g></g>\n<g fill=\"none\" stroke-linecap=\"round\">\n<g class=\"mejillas\" stroke=\"url(#cCheek)\" stroke-width=\"6\"><path d=\"M96 174h14m100 0h14\"/></g>\n<g stroke-width=\"6\" stroke=\"#79ffff\">\n<path class=\"exp reposo\" d=\"M144 175q16 18 32 0\"/>\n<path class=\"exp pensando\" d=\"M149 179q11-4 22-1\"/>\n<path class=\"exp alerta\" d=\"M146 182q14-12 28 0\" stroke=\"#ffcc89\"/>\n<path class=\"exp alerta\" d=\"M105 121q9 1 18-6m74 0q8 6 18 6\" stroke-width=\"4\" stroke=\"#b3ecff\"/>\n<path class=\"exp listo\" d=\"M108 151q11-21 24 0m56 0q12-21 24 0\" stroke-width=\"9\"/>\n<path class=\"exp listo\" d=\"M142 172q18 25 36 0Z\" fill=\"#64ecff\"/>\n</g></g></g>";
   var ESTADOS = ['reposo', 'pensando', 'listo', 'alerta'];
-  function svg(estado, clase) { return '<svg class="eco-svg' + (clase ? ' ' + clase : '') + '" data-estado="' + (ESTADOS.indexOf(estado) < 0 ? 'reposo' : estado) + '" viewBox="0 0 120 120" aria-hidden="true" focusable="false">' + DIBUJO + '</svg>'; }
+  function svg(estado, clase) { return '<svg class="eco-svg' + (clase ? ' ' + clase : '') + '" data-estado="' + (ESTADOS.indexOf(estado) < 0 ? 'reposo' : estado) + '" viewBox="6 -6 308 260" aria-hidden="true" focusable="false">' + DIBUJO + '</svg>'; }
   /* el degradado va una vez: así todas las copias pintan igual aunque alguna esté oculta */
   function degradado() {
-    if ($('eco-hoja') || !document.body) return;
-    document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="eco-hoja" x1=".35" y1="0" x2=".65" y2="1"><stop offset="0" stop-color="#9ee048"/><stop offset=".58" stop-color="#35b33d"/><stop offset="1" stop-color="#147a32"/></linearGradient></defs></svg>');
+    if (!$("eco-arte")) document.body.insertAdjacentHTML("beforeend","<svg id=\"eco-arte\" width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"><defs>\n<linearGradient id=\"cLeaf\" x1=\"0\" y1=\"0\" x2=\".42\" y2=\"1\"><stop stop-color=\"#f0ff89\"/><stop offset=\".34\" stop-color=\"#b1eb36\"/><stop offset=\".68\" stop-color=\"#62c82d\"/><stop offset=\"1\" stop-color=\"#14944a\"/></linearGradient>\n<linearGradient id=\"cLeaf2\" x1=\".2\" y1=\".2\" x2=\".9\" y2=\".86\"><stop stop-color=\"#f3ff92\"/><stop offset=\".22\" stop-color=\"#a7eb35\"/><stop offset=\".72\" stop-color=\"#47c331\"/><stop offset=\"1\" stop-color=\"#04784a\"/></linearGradient>\n<linearGradient id=\"cVein\" x1=\"1\" y1=\"0\" x2=\".24\" y2=\"1\"><stop stop-color=\"#e9ff71\"/><stop offset=\"1\" stop-color=\"#008348\"/></linearGradient>\n<linearGradient id=\"cBlue\" x1=\".12\" y1=\"0\" x2=\".75\" y2=\"1\"><stop stop-color=\"#45b3ef\"/><stop offset=\".2\" stop-color=\"#0779c5\"/><stop offset=\".58\" stop-color=\"#07519b\"/><stop offset=\"1\" stop-color=\"#082548\"/></linearGradient>\n<radialGradient id=\"cBody\" cx=\".35\" cy=\".2\" r=\".78\"><stop stop-color=\"#fff\"/><stop offset=\".44\" stop-color=\"#f9ffff\"/><stop offset=\".72\" stop-color=\"#e5f5ff\"/><stop offset=\".88\" stop-color=\"#accde7\"/><stop offset=\".98\" stop-color=\"#6d9abe\"/><stop offset=\"1\" stop-color=\"#a0d6f1\"/></radialGradient>\n<radialGradient id=\"cGlove\" cx=\".3\" cy=\".25\" r=\".8\"><stop stop-color=\"#fff\"/><stop offset=\".47\" stop-color=\"#e6f7ff\"/><stop offset=\".8\" stop-color=\"#a0c4e2\"/><stop offset=\"1\" stop-color=\"#6093b8\"/></radialGradient>\n<linearGradient id=\"cHood\" x1=\"0\" y1=\".2\" x2=\".08\" y2=\"1\"><stop stop-color=\"#fff\"/><stop offset=\".56\" stop-color=\"#f0fcff\"/><stop offset=\".88\" stop-color=\"#aacfe8\"/><stop offset=\"1\" stop-color=\"#6997bd\"/></linearGradient>\n<linearGradient id=\"cMask\" x1=\".25\" y1=\"0\" x2=\".4\" y2=\"1\"><stop stop-color=\"#0b3361\"/><stop offset=\".42\" stop-color=\"#071933\"/><stop offset=\".73\" stop-color=\"#061b38\"/><stop offset=\"1\" stop-color=\"#104978\"/></linearGradient>\n<linearGradient id=\"cRim\" x1=\".1\" y1=\"0\" x2=\".42\" y2=\"1\"><stop stop-color=\"#5888ae\"/><stop offset=\".3\" stop-color=\"#183a61\"/><stop offset=\".65\" stop-color=\"#34547e\"/><stop offset=\"1\" stop-color=\"#fff\"/></linearGradient>\n<linearGradient id=\"cGlass\" x1=\"0\" y1=\"0\" x2=\".45\" y2=\"1\"><stop stop-color=\"#d5ffff\" stop-opacity=\".7\"/><stop offset=\".24\" stop-color=\"#6bc6ff\" stop-opacity=\".32\"/><stop offset=\"1\" stop-color=\"#72c2fa\" stop-opacity=\"0\"/></linearGradient>\n<linearGradient id=\"cLight\" x1=\".35\" y1=\"0\" x2=\".42\" y2=\"1\"><stop stop-color=\"#f2ffff\"/><stop offset=\".45\" stop-color=\"#7efffc\"/><stop offset=\"1\" stop-color=\"#05c8ff\"/></linearGradient>\n<linearGradient id=\"cCheek\" x1=\"0\" y1=\"1\" x2=\"1\" y2=\"0\"><stop stop-color=\"#77e6fb\" stop-opacity=\".35\"/><stop offset=\"1\" stop-color=\"#22b7fc\" stop-opacity=\".85\"/></linearGradient>\n<radialGradient id=\"cGlow\"><stop stop-color=\"#28dbff\" stop-opacity=\".5\"/><stop offset=\".99\" stop-color=\"#00c8ff\" stop-opacity=\"0\"/></radialGradient>\n<linearGradient id=\"cChest\" x1=\"0\" y1=\"0\" x2=\".07\" y2=\"1\"><stop stop-color=\"#628eb4\"/><stop offset=\".26\" stop-color=\"#e0f4fa\"/><stop offset=\".6\" stop-color=\"#fff\"/><stop offset=\".82\" stop-color=\"#e4f4fa\"/><stop offset=\"1\" stop-color=\"#88b0cd\"/></linearGradient>\n<linearGradient id=\"cSole\" x1=\"0\" y1=\"0\" x2=\".1\" y2=\"1\"><stop stop-color=\"#7cb3db\"/><stop offset=\".54\" stop-color=\"#215d98\"/><stop offset=\"1\" stop-color=\"#102e55\"/></linearGradient>\n<g id=\"cEar\">\n <path d=\"M65 119C36 118 26 129 26 153C26 182 40 191 65 186Z\" fill=\"url(#cBlue)\" stroke=\"#092b52\" stroke-width=\"3\"/>\n <path d=\"M54 123C36 123 30 134 30 153C30 171 36 182 54 182L56 163Z\" fill=\"url(#cLeaf)\"/>\n <path d=\"M49 128Q33 130 35 154\" fill=\"none\" stroke=\"#eaff9d\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n <path d=\"M55 121Q46 151 54 184\" fill=\"none\" stroke=\"#0a345e\" stroke-width=\"10\"/>\n</g>\n<g id=\"cBoot\">\n <path d=\"M113 291c-3 8-14 16-17 28-3 14 13 20 32 16 10-2 16-11 18-24l-2-15Z\" fill=\"url(#cBlue)\" stroke=\"#09274c\" stroke-width=\"3\"/>\n <path d=\"M102 326c1-20 10-23 24-24 14-1 18 7 15 15-4 13-13 16-24 16-8 0-14-2-15-7Z\" fill=\"url(#cBody)\"/>\n <path d=\"M103 327q15 6 33-5c-2 10-24 15-33 5Z\" fill=\"url(#cSole)\"/>\n <path d=\"M107 319q8-8 19-5\" stroke=\"#fff\" fill=\"none\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n</g>\n<g id=\"cHand\">\n <path d=\"M101 241C78 228 60 251 54 273c-5 17 5 29 20 25 12-3 27-28 32-41Z\" fill=\"url(#cGlove)\" stroke=\"#0b325e\" stroke-width=\"3\"/>\n <path d=\"M97 260q-20-14-34-5 11-24 35-17l9 10-7 13Z\" fill=\"url(#cBlue)\"/>\n <path d=\"M61 257q15-7 34 8\" stroke=\"#83db40\" stroke-width=\"6\" fill=\"none\"/>\n <path d=\"M70 263q-8 5-8 16\" stroke=\"white\" stroke-linecap=\"round\" stroke-width=\"4.5\" fill=\"none\"/>\n</g>\n<g id=\"cBodyArt\">\n <use href=\"#cBoot\"/><use href=\"#cBoot\" transform=\"translate(320 0) scale(-1 1)\"/>\n <path d=\"M95 244q-4-19 21-31h86q25 7 22 33l-7 40c-5 26-22 31-57 31-41 0-54-8-58-28Z\" stroke=\"#092545\" stroke-width=\"3.5\" fill=\"url(#cBlue)\"/>\n <path d=\"M102 249c3 27 13 46 32 54 15 5 41 5 55 0 21-6 29-30 30-54q-57 36-117 0Z\" fill=\"url(#cLeaf)\" />\n <path d=\"M103 238q57 12 114 0c-7 26-12 59-31 68-12 6-40 6-53 0-20-10-22-39-30-68Z\" fill=\"url(#cChest)\" />\n <path d=\"M98 234Q160 265 222 234L219 220H99Z\" fill=\"#08315a\"/>\n <path d=\"M109 235q49 18 102 0\" stroke=\"#67d9ed\" stroke-linecap=\"round\" stroke-width=\"3\" fill=\"none\"/>\n <circle cx=\"160\" cy=\"275\" r=\"31\" fill=\"#abc9dd\"/>\n <circle cx=\"160\" cy=\"274\" r=\"29\" fill=\"white\"/>\n <image href=\"ecovsa-emblema.png\" x=\"131.5\" y=\"250\" width=\"57\" height=\"48\"/>\n</g>\n<g id=\"cHead\">\n <use href=\"#cEar\"/><use href=\"#cEar\" transform=\"translate(320 0) scale(-1 1)\"/>\n <path d=\"M160 62C90 62 47 80 47 148c0 61 41 85 114 85 71 0 112-24 112-85C273 81 230 62 160 62Z\" fill=\"url(#cBody)\" stroke=\"#0d3052\" stroke-width=\"3.8\"/>\n <path d=\"M51 137Q54 66 158 66c58 0 96 15 106 54-20-39-62-39-106-39-55 0-94 8-107 56Z\" fill=\"url(#cHood)\"/>\n <path d=\"M63 132c7-36 34-44 97-44s91 10 98 50c9 55-24 79-98 79S52 195 63 132Z\" fill=\"url(#cRim)\" stroke=\"#789fc1\" stroke-width=\"1.8\"/>\n <path d=\"M160 93c66 0 95 10 95 59 0 43-34 60-95 60s-95-17-95-60c0-49 29-59 95-59Z\" fill=\"url(#cMask)\" stroke=\"#08203b\" stroke-width=\"4\"/>\n <path d=\"M72 144q-1-47 84-47 49-1 71 11c-56 3-105 20-152 58Z\" fill=\"url(#cGlass)\"/>\n <path d=\"M82 125q13-20 51-21\" fill=\"none\" stroke=\"#d9ffff\" stroke-opacity=\".52\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n <path d=\"M80 184q19 25 80 25 62 0 80-25-21 20-80 20-58 0-80-20Z\" fill=\"#5dc0e0\" opacity=\".4\"/>\n <path d=\"M103 219q55 16 114 0\" stroke=\"#d4f9ff\" stroke-width=\"2.8\" fill=\"none\" stroke-linecap=\"round\"/>\n <path d=\"M143 72Q160 66 177 72L172 79Q160 83 148 79Z\" fill=\"#183c62\"/>\n <rect x=\"151\" y=\"72\" width=\"18\" height=\"5\" rx=\"2.5\" fill=\"#a5f657\"/>\n</g>\n<g id=\"cSprout\">\n <path d=\"M160 72Q153 48 132 43M161 73q5-15 22-24\" fill=\"none\" stroke=\"#08543c\" stroke-width=\"10\" stroke-linecap=\"round\"/>\n <path d=\"M159 69Q154 51 145 51M161 69l15-19\" fill=\"none\" stroke=\"#91dc39\" stroke-width=\"4\" stroke-linecap=\"round\"/>\n <path d=\"M154 59C121 65 104 46 99 23Q147 21 154 59Z\" fill=\"url(#cLeaf)\" stroke=\"#12664a\" stroke-width=\"2.8\"/>\n <path d=\"M103 26C124 38 142 40 153 58Q125 66 103 26Z\" fill=\"#258f47\" opacity=\".75\"/>\n <path d=\"M107 26q26 1 37 16\" fill=\"none\" stroke=\"#edff9b\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>\n <path d=\"M164 60Q154 17 225 5C223 44 198 68 164 60Z\" fill=\"url(#cLeaf2)\" stroke=\"#126548\" stroke-width=\"3\"/>\n <path d=\"M165 59C172 42 206 32 222 10Q213 60 165 59Z\" fill=\"#0b8747\" opacity=\".55\"/>\n <path d=\"M165 59Q191 34 201 29\" stroke=\"url(#cVein)\" stroke-width=\"3.8\" fill=\"none\" stroke-linecap=\"round\"/>\n <path d=\"M171 40Q179 20 208 13\" stroke=\"#f1ffa5\" fill=\"none\" stroke-width=\"4.7\" stroke-linecap=\"round\"/>\n</g>\n<g id=\"cEyes\">\n <ellipse cx=\"119\" cy=\"148\" rx=\"30\" ry=\"35\" fill=\"url(#cGlow)\"/><ellipse cx=\"201\" cy=\"148\" rx=\"30\" ry=\"35\" fill=\"url(#cGlow)\"/>\n <rect x=\"108\" y=\"129\" width=\"22\" height=\"38\" rx=\"11\" fill=\"url(#cLight)\"/><rect x=\"190\" y=\"129\" width=\"22\" height=\"38\" rx=\"11\" fill=\"url(#cLight)\"/>\n <path d=\"M114 144v-3q0-5 4-6m78 9v-3q0-5 4-6\" stroke=\"white\" stroke-linecap=\"round\" stroke-width=\"4\" fill=\"none\"/>\n</g>\n<g id=\"cStar\"><path d=\"M0-13Q2-2 11 0 2 2 0 13-2 2-11 0-2-2 0-13\" fill=\"#edffb0\"/></g>\n</defs>\n</svg>");
   }
   if (document.body) degradado(); else document.addEventListener('DOMContentLoaded', degradado);
 
@@ -54,7 +38,7 @@ window.EcoUI = (function () {
   function estado() { return U.ocupado ? 'pensando' : U.paso || U.fijo; }
   function setEstado(e, o) {
     o = o || {}; if (ESTADOS.indexOf(e) < 0) e = 'reposo'; clearTimeout(tPaso);
-    if (e === 'pensando' || e === 'listo') { U.paso = e; U.mensaje = o.mensaje || ''; tPaso = setTimeout(function () { U.paso = ''; U.mensaje = ''; pintarEstado(); }, o.dura || (e === 'listo' ? 8000 : 4000)); }
+    if (e === 'pensando' || e === 'listo' || o.temporal) { U.paso = e; U.mensaje = o.mensaje || ''; tPaso = setTimeout(function () { U.paso = ''; U.mensaje = ''; pintarEstado(); }, o.dura || (e === 'listo' ? 8000 : 4000)); }
     else { if (e === 'alerta' && U.fijo !== 'alerta' && o.suena) sonar('alerta'); U.fijo = e; U.paso = ''; U.mensaje = o.mensaje || ''; }
     if (o.contador !== undefined) U.cuenta = Math.max(0, Number(o.contador) || 0);
     pintarEstado();
@@ -83,7 +67,7 @@ window.EcoUI = (function () {
     if (b && b.cuenta.ale) return n(b.cuenta.ale, 'alerta abierta', 'alertas abiertas') + (b.cuenta.pide ? ' y ' + n(b.cuenta.pide, 'propuesta', 'propuestas') : '');
     if (k) return n(k, 'análisis en preparación', 'análisis en preparación');
     if (b && b.cuenta.pide) return n(b.cuenta.pide, 'propuesta espera tu sí', 'propuestas esperan tu sí');
-    return 'Todo al día';
+    return b ? 'Todo al día' : 'Consultando la operación…';
   }
 
   /* ════════ hablar con el servidor ════════ */
@@ -136,7 +120,7 @@ window.EcoUI = (function () {
   function h12(t) { var m = String(t || '').match(/(\d{1,2}):(\d{2})/); if (!m) return ''; var h = Number(m[1]); return ((h % 12) || 12) + ':' + m[2] + (h < 12 ? ' a.\u00a0m.' : ' p.\u00a0m.'); }
   function preguntarle(texto, pensar) {
     texto = String(texto || '').trim(); if (!texto || U.ocupado) return; abrir();
-    U.ocupado = 1; U.espera = texto; pintarEstado(); cuerpo(); pie(); var c = $('eco-cuerpo'); if (c) c.scrollTop = 0;
+    U.ocupado = 1; U.espera = texto; focoNuevo=true; pintarEstado(); cuerpo(); pie();
     var fin = function () { U.ocupado = 0; U.espera = ''; };
     pide('api_ecoConsulta', [pensar ? { texto: texto, pensar: true } : { texto: texto }], async function (r) {
       if (r && r.propuesta) {
@@ -148,17 +132,21 @@ window.EcoUI = (function () {
       }
       fin();
       if (!r || !r.ok) { respuesta(texto, [{ tipo: 'consulta', titulo: 'No pude responder', resumen: (r && r.error) || 'Vuelve a intentar.', acciones: [{ que: 'decir', t: 'Reintentar', texto: texto }] }]); }
-      else if (r.via === 'diferida') { U.lote = ++U.k; registrar(Object.assign({ fuera: false }, r.tarea)); lee(r.tarea.mensaje); avisa(r.tarea.mensaje); }
+      else if (r.via === 'diferida') { U.lote = ++U.k; $('eco-cuerpo').scrollTop=0; registrar(Object.assign({ fuera: false }, r.tarea)); lee(r.tarea.mensaje); avisa(r.tarea.mensaje); }
       else { respuesta(texto, r.tarjetas || []); if (r.estado === 'hecha' || (r.tarjetas || []).some(function (t) { return t.tipo === 'optimizacion'; })) tras(); }
-      var i = $('eco-texto'); if (i) i.value = ''; pintarEstado(); pie(true);
+      var i = $('eco-texto'); if (i && i.value.trim()===texto) i.value = ''; pintarEstado(); pie(true);
     }, function (e) { fin(); respuesta(texto, [{ tipo: 'consulta', titulo: 'No pude responder', resumen: e, acciones: [{ que: 'decir', t: 'Reintentar', texto: texto }] }]); pintarEstado(); pie(true); });
   }
   function respuesta(q, L) {
+    if (!L.length) L=[{tipo:'consulta',titulo:'Sin resultados',resumen:'Prueba con otra fecha o sede.'}];
     var lote = ++U.k; L.slice().reverse().forEach(function (t) { U.resp.unshift(Object.assign({ id: 'r' + (++U.k), lote: lote, q: q, hora: ahora(), acciones: [], metricas: [] }, t)); });
-    U.resp = U.resp.slice(0, 14); U.lote = lote; cuerpo(); if (L[0]) lee(L[0].titulo + '. ' + (L[0].resumen || ''));
+    U.resp = U.resp.slice(0, Math.max(14,L.length)); U.lote = lote; focoNuevo=true;
+    if(L[0]) setEstado(L[0].tono==='warn'||L[0].tipo==='error'||L[0].titulo==='No pude responder'?'alerta':'listo',{dura:2200,temporal:true});
+    cuerpo(); if (L[0]) lee(L[0].titulo + '. ' + (L[0].resumen || ''));
   }
   /* algo cambió en las rutas: que lo vea la pantalla de atrás */
   function tras() {
+    if(U.abierto) semanaEco();
     try { if (window.Eco3133) Eco3133.cargar(); if (typeof asEstado_ === 'function') asEstado_(); } catch (e) { /* sigue */ }
     try { var p = $('pantalla-plan'); if (p && p.classList.contains('activa')) { if (P42.vista === 'semana') p42Cargar_(P42.ref || PL_F, true); else if (P42.vista === 'mes') p43MesCargar_(P43.mesRef, true); else if (PL_F) plCargar_(PL_F, true, true); } } catch (e) { /* se verá al volver a entrar */ }
   }
@@ -213,7 +201,7 @@ window.EcoUI = (function () {
     res.filter(function (r) { return r.lote === U.lote || r.ext; }).forEach(function (r) { act.push(r); });
     T.filter(function (t) { return t.estado === 'error' || (t.estado === 'listo' && !t.aplicada); }).forEach(function (t) { act.push(deTarea(t)); });
     I.filter(function (x) { return x.carpeta === 'ale' && !x.leida; }).concat(I.filter(function (x) { return x.carpeta === 'pide'; })).forEach(function (x) { act.push(deEco(x)); });
-    res.filter(function (r) { return r.lote !== U.lote && !r.ext; }).forEach(function (r) { hist.push(r); });
+    // El historial de preguntas aparece en orden dentro de la conversación.
     T.filter(function (t) { return t.aplicada; }).forEach(function (t) { hist.push(deTarea(t)); });
     I.filter(function (x) { return x.carpeta === 'hizo'; }).forEach(function (x) { hist.push(deEco(x)); });
     return { act: act, prep: T.filter(function (t) { return t.estado === 'preparando'; }), hist: hist };
@@ -225,37 +213,164 @@ window.EcoUI = (function () {
   var IC = { x: '<path d="M6 6l12 12M18 6 6 18"/>', son: '<path d="M5 9.500v5h3.500L13 18V6L8.500 9.500zM16.500 9a4 4 0 0 1 0 6M18.800 6.700a7.500 7.500 0 0 1 0 10.600"/>', mudo: '<path d="M5 9.500v5h3.500L13 18V6L8.500 9.500zM16.500 9.500l5 5M21.500 9.500l-5 5"/>',
     eng: '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v3M12 17.500v3M3.500 12h3M17.500 12h3M6 6l2.100 2.100M15.900 15.900 18 18M18 6l-2.100 2.100M8.100 15.900 6 18"/>', ir: '<path d="M12 19V5M6 11l6-6 6 6"/>', ab: '<path d="m6 9.500 6 6 6-6"/>' };
   function ic(k) { return '<svg class="ec-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + IC[k] + '</svg>'; }
+  /* Semana consultada en el planificador. Solo lectura, sin editar el plan en memoria. */
+  var semana, turno = 0, saludo, focoNuevo = false;
+  function saludar() {
+    var m = $('eco-personaje');
+    clearTimeout(saludo); m.classList.remove('hola'); void m.offsetWidth; m.classList.add('hola');
+    saludo = setTimeout(function () { m.classList.remove('hola'); }, 1450);
+  }
+  function calcularSemana(S) {
+    var W = { lunes:S.lunes, dias:[], total:0, fuera:[], sin:[], fin:S.dias[S.dias.length-1].fecha };
+    S.dias.forEach(function (d) {
+      var cantidad = 0;
+      d.rutas.forEach(function (r) {
+        if (r.tipo === 'planta') return;
+        var K = p42Calc_(r, S);
+        r.paradas.forEach(function(p,i) {
+          var c = S.clientes[p.clienteId] || {}, k = K.p[i];
+          cantidad++;
+          if (d.pasado || d.feriado || p.hecha || p.suspendido || k.ok !== false) return;
+          W.fuera.push({fecha:d.fecha, sede:c.nombre || p.nombre || 'Sede '+p.clienteId, vehiculo:r.vehiculo, pos:i+1, desde:c.hDesde, hasta:c.hHasta, llegada:k.lleg, tipo:c.hTipo});
+        });
+      });
+      if (cantidad) W.dias.push({fecha:d.fecha, cantidad:cantidad});
+      W.total += cantidad;
+    });
+    (S.toca || []).forEach(function(t) { var c=S.clientes[t.id]; if(c) W.sin.push(c.nombre || t.nombre || 'Sede '+t.id); });
+    return W;
+  }
+  function corta(f) { return new Date(f+'T12:00:00').toLocaleDateString('es-PA',{day:'numeric',month:'short'}).replace(/\./g,''); }
+  function rango(W) { return corta(W.lunes)+' – '+corta(W.fin); }
+  function semanaEco() {
+    var token=++turno, ref=ahoraDia(), plan=typeof INI_TAB !== 'undefined' && INI_TAB === 'plan';
+    if(plan && typeof P42 !== 'undefined') ref = P42.vista==='semana' ? P42.ref || PL_F : P42.vista==='dia' ? PL_F : (typeof P43 !== 'undefined' && P43.mesRef || ref);
+    function mostrar(S) {
+      if (!U.abierto || token!==turno) return;
+      semana=null;
+      if (S && S.ok && S.dias && S.dias.length) {
+        try { semana=calcularSemana(S); } catch(e) { console.warn('Eco · Semana incompleta'); }
+      }
+      var W=semana;
+      $('eco-fechas').textContent = W ? rango(W) : (S===undefined?'Consultando…':'Reintentar');
+      $('eco-fechas').disabled = S===undefined;
+      $('eco-periodo').textContent = W && ahoraDia()>=W.lunes && ahoraDia()<=W.fin ? 'Esta semana' : 'Semana';
+      ['previstas','horarios','pendientes'].forEach(function(k,i) {
+        var v=$('eco-ui').querySelector('[data-semana="'+k+'"]');
+        v.querySelector('b').textContent=W?[W.total,W.fuera.length,W.sin.length][i]:'—';
+        v.disabled=!W;
+      });
+    }
+    mostrar();
+    pide('api_planSemana',[ref],mostrar,function(){mostrar(null);});
+  }
+  function responderSemana(k) {
+    var W=semana; if(!W || U.ocupado) return;
+    var titulo={previstas:'¿Cómo va la semana?',horarios:'¿Qué visitas quedan fuera de horario?',pendientes:'¿Qué sedes siguen sin día?'}[k];
+    var a={que:'semanaEco',lunes:W.lunes,conf:k==='horarios',t:k==='horarios' && W.fuera.length?'Revisar conflictos':'Abrir semana',p:1};
+    var t={tipo:'consulta',titulo:rango(W),acciones:[a]};
+    if(k==='previstas') {
+      t.resumen=n(W.total,'parada prevista','paradas previstas')+' en '+n(W.dias.length,'día','días')+'.';
+      t.puntos=W.dias.map(function(x){return diaCorto(x.fecha)+' · '+n(x.cantidad,'parada','paradas');});
+    } else if (k==='pendientes') {
+      t.resumen=W.sin.length?n(W.sin.length,'sede pendiente','sedes pendientes')+' de asignar.':'Todas las sedes de la semana tienen día.';
+      t.puntos=W.sin;
+    } else {
+      t.resumen=W.fuera.length?n(W.fuera.length,'visita fuera de horario','visitas fuera de horario')+' según la llegada prevista.':'No hay llegadas pendientes fuera de horario en el plan.';
+      t.tono=W.fuera.length?'warn':'ok';
+      t.extra=W.fuera.map(function(x){
+        var llegada=Math.round(x.llegada), dif=llegada-plMin_(x.hasta), tiempo=dif>0?dif:plMin_(x.desde)-llegada;
+        var hora=h12(Math.floor(llegada/60)%24+':'+String(llegada%60).padStart(2,'0'));
+        var lapso=(tiempo>=60?Math.floor(tiempo/60)+' h ':'')+(tiempo%60?tiempo%60+' min ':'')+(dif>0?'tarde':'antes');
+        var inicio='<span>'+esc(h12(x.desde))+'<small>Abre</small></span>', fin='<span>'+esc(h12(x.hasta))+'<small>Cierra</small></span>';
+        var eta='<span>'+esc(hora)+'<small>Llegada prevista</small></span>';
+        return '<div class="ec-visita"><div><strong>'+esc(x.sede)+'</strong><b>'+esc(lapso)+'</b></div><small>'+esc(diaCorto(x.fecha)+' · '+x.vehiculo+' · Parada '+x.pos+(x.tipo==='estricto'?'':' · Horario preferido'))+'</small><div class="ec-franja'+(dif>0?'':' antes')+'"><i></i><i></i><i></i></div><div class="ec-horas">'+(dif>0?inicio+fin+eta:eta+inicio+fin)+'</div></div>';
+      }).join('');
+    }
+    respuesta(titulo+' · '+rango(W),[t]);
+  }
+  function gesto(b) {
+    var k=b.dataset.gesto;
+    if(k==='saludo') { saludar(); sonar('listo'); }
+    if(k==='ampliar') {
+      var grande=$('eco-ui').classList.toggle('ec-grande');
+      b.setAttribute('aria-pressed',String(grande)); b.title=grande?'Restaurar tamaño':'Ampliar'; b.setAttribute('aria-label',b.title); b.innerHTML=ic(grande?'small':'big');
+    }
+    if(k==='actualizar') { semanaEco(); if(window.Eco3133) Eco3133.cargar(); }
+  }
+  function dialogo(c,L,pinta) {
+    var q={}, lotes=[];
+    U.resp.filter(function(t){return !t.ext;}).forEach(function(t) {
+      if(!q[t.lote]) { q[t.lote]=[]; lotes.unshift(t.lote); }
+      q[t.lote].push(t);
+    });
+    function usuario(texto){return '<div class="ec-usuario"><span>'+esc(texto)+'</span></div>'; }
+    function autor(hora){return '<div class="ec-autor">'+svg('reposo')+'Eco <time>'+esc(h12(hora))+'</time></div>'; }
+    var html=lotes.map(function(k){
+      var T=q[k];
+      return '<section class="ec-turno">'+usuario(T[0].q)+autor(T[0].hora)+T.map(function(t){
+        if(k===U.lote) return pinta(Object.assign({},t,{q:''}));
+        return tarjeta(Object.assign({},t,{q:'',acciones:[],extra:t.tipo==='consulta' && String(t.extra||'').startsWith('<div class="ec-visita">')?t.extra:''}));
+      }).join('')+'</section>';
+    }).join('');
+    if(U.espera) html+='<section class="ec-turno">'+usuario(U.espera)+autor(ahora())+'<div class="ec-t ec-espera">Revisando…<i class="ec-barra"></i></div></section>';
+    return html;
+  }
+  function teclas(e) {
+    if(!U.abierto || e.key!=='Tab' || !$('eco-ui').contains(document.activeElement)) return;
+    var f=Array.from($('eco-ui').querySelectorAll('button:enabled,input:enabled,summary')).filter(function(x){return x.getClientRects().length;});
+    var i=f.indexOf(document.activeElement);
+    if((e.shiftKey && i===0)||(!e.shiftKey && i===f.length-1)){
+      e.preventDefault();f[e.shiftKey?f.length-1:0].focus();
+    }
+  }
+  document.addEventListener('keydown',teclas);
+
+
+  IC.big="<path d=\"M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6\"/>"; IC.small="<path d=\"M4 10h6V4m4 0v6h6m0 4h-6v6m-4 0v-6H4\"/>";
   function crear() {
     var p = $('eco-ui'); if (p) return p;
-    p = document.createElement('aside'); p.id = 'eco-ui'; p.className = 'ec-panel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'eco-ui-t'); p.hidden = true;
-    p.innerHTML = '<div id="eco-cab" class="ec-cab"></div><div id="eco-cuerpo" class="ec-cu"></div>' +
-      '<form id="eco-pie" class="ec-pie"><div id="eco-chips" class="ec-chips" role="group" aria-label="Consultas rápidas"></div><div class="ec-in"><input id="eco-texto" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="Preguntar a Eco sobre la operación…" aria-label="Preguntar a Eco sobre la operación"><button type="submit" aria-label="Preguntar">' + ic('ir') + '</button></div></form>';
+    p = document.createElement('aside'); p.id = 'eco-ui'; p.className = 'ec-panel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'eco-ui-t'); p.hidden = true; p.setAttribute('aria-modal','true');
+    var fondo=document.createElement('div'); fondo.id='eco-velo'; fondo.onclick=cerrar; document.body.appendChild(fondo);
+    p.innerHTML = "<div class=\"ec-paisaje\"><svg id=\"eco-fondo\" viewBox=\"0 0 350 470\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\">\n <defs><pattern id=\"eco-patron\" width=\"19\" height=\"19\" patternUnits=\"userSpaceOnUse\"><circle cx=\"3\" cy=\"3\" r=\".78\" fill=\"#b8f9f2\" opacity=\".23\"/></pattern></defs>\n <rect width=\"350\" height=\"470\" fill=\"url(#eco-patron)\"/>\n <g fill=\"none\" stroke=\"#83c9c6\" stroke-width=\"1\" stroke-opacity=\".19\">\n <path d=\"M-20 208l80-40L70 134 205 58 179-10M-20 185l67-30 10-29 122-75-20-60M-20 164l51-25 13-28L157 45 135-10M-20 141l40-15 14-29L134 43 114-10M144 490l-19-66 40-66 48-22 146-114M176 490l-31-61 29-54 44-20L377 237M204 490l-33-61 18-42 44-20 153-110M220 483l-28-54 16-35 44-20 146-96\"/>\n </g><path d=\"M-15 287C45 260 10 236 42 214S96 247 139 210 222 78 308 108Q332 115 373 58\" fill=\"none\" stroke=\"#a8eedd\" stroke-width=\"1.6\" stroke-dasharray=\"4 6\"/>\n <g fill=\"#ceffae\"><circle cx=\"42\" cy=\"214\" r=\"4\"/><circle cx=\"308\" cy=\"108\" r=\"4\"/></g><g stroke=\"#ceffae\" fill=\"none\"><circle cx=\"42\" cy=\"214\" r=\"8\"/><circle cx=\"308\" cy=\"108\" r=\"8\"/></g>\n</svg><div class=\"ec-identidad\"><span><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 5h12v12H8M4 17H2V5M14 8h4l4 5v4h-2m-4 0h-2m1-4h6M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0\"/></svg>LOGÍSTICA</span><small id=\"eco-modo\"></small></div><div class=\"ec-hero\"><div class=\"ec-portrait\"><button type=\"button\" id=\"eco-personaje\" data-gesto=\"saludo\" aria-label=\"Saludar a Eco\"><i class=\"ec-orb\"></i><svg class=\"flechas\" viewBox=\"0 0 200 200\" aria-hidden=\"true\"><g fill=\"none\" stroke-linecap=\"round\" stroke-width=\"3\"><path d=\"M11 82A91 91 0 0 1 190 94\" stroke=\"url(#cLeaf2)\"/><path d=\"M189 118A91 91 0 0 1 10 106\" stroke=\"url(#cLeaf2)\"/></g><path d=\"M180 89l10 17 8-18M20 111l-10-17-8 18\" fill=\"#afe863\"/></svg><svg class=\"eco-svg\" viewBox=\"0 0 320 348\" data-estado=\"reposo\" aria-hidden=\"true\"><g class=\"tronco\">\n<use class=\"mano izq\" href=\"#cHand\"/><g transform=\"translate(320 0) scale(-1 1)\"><use class=\"mano der\" href=\"#cHand\"/></g><use href=\"#cBodyArt\"/></g>\n<g class=\"cabeza\">\n<use href=\"#cHead\"/>\n<use href=\"#cSprout\" class=\"brote\"/>\n<g class=\"ojos\"><g class=\"pupilas\"><use href=\"#cEyes\"/></g></g>\n<g fill=\"none\" stroke-linecap=\"round\">\n<g class=\"mejillas\" stroke=\"url(#cCheek)\" stroke-width=\"6\"><path d=\"M96 174h14m100 0h14\"/></g>\n<g stroke-width=\"6\" stroke=\"#79ffff\">\n<path class=\"exp reposo\" d=\"M144 175q16 18 32 0\"/>\n<path class=\"exp pensando\" d=\"M149 179q11-4 22-1\"/>\n<path class=\"exp alerta\" d=\"M146 182q14-12 28 0\" stroke=\"#ffcc89\"/>\n<path class=\"exp alerta\" d=\"M105 121q9 1 18-6m74 0q8 6 18 6\" stroke-width=\"4\" stroke=\"#b3ecff\"/>\n<path class=\"exp listo\" d=\"M108 151q11-21 24 0m56 0q12-21 24 0\" stroke-width=\"9\"/>\n<path class=\"exp listo\" d=\"M142 172q18 25 36 0Z\" fill=\"#64ecff\"/>\n</g></g></g>\n<g class=\"efectos\"><g class=\"exp listo\"><use href=\"#cStar\" x=\"282\" y=\"78\"/><use href=\"#cStar\" x=\"62\" y=\"45\"/></g>\n<g class=\"exp pensando\" fill=\"#c3f794\"><circle cx=\"263\" cy=\"74\" r=\"5\"/><circle cx=\"279\" cy=\"56\" r=\"7\"/><circle cx=\"302\" cy=\"36\" r=\"9\"/></g>\n<g class=\"exp alerta\"><circle cx=\"269\" cy=\"71\" r=\"22\" fill=\"#ffb85c\" stroke=\"#fff9dd\" stroke-width=\"3\"/><path d=\"M269 60v11m0 9v.5\" stroke=\"#582f15\" stroke-linecap=\"round\" stroke-width=\"5.5\"/></g></g></svg></button></div><strong>Eco</strong><div id=\"eco-actividad\"></div></div><div class=\"ec-semana\"><div class=\"ec-semTitulo\"><span id=\"eco-periodo\">Semana</span><button type=\"button\" data-gesto=\"actualizar\" id=\"eco-fechas\" title=\"Actualizar semana\"></button></div><button type=\"button\" class=\"ec-stat\" data-semana=\"previstas\"><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M7 5h10a3.5 3.5 0 0 1 0 7H7a3.5 3.5 0 0 0 0 7h10M7 5a2 2 0 1 1-4 0 2 2 0 1 1 4 0m14 14a2 2 0 1 1-4 0 2 2 0 1 1 4 0\"/></svg>Paradas previstas<b>—</b><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button><button type=\"button\" class=\"ec-stat\" data-semana=\"horarios\"><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2\"/></svg>Fuera de horario<b>—</b><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button><button type=\"button\" class=\"ec-stat\" data-semana=\"pendientes\"><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 10h18M8 3v4m8-4v4M7 14h3m4 0h2\"/></svg>Sedes sin día<b>—</b><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 6 6 6-6 6\"/></svg></button><div class=\"ec-pause\" id=\"eco-estado\"></div></div></div>"+'<div class="ec-conversa"><div id="eco-cab" class="ec-cab"></div><div id="eco-cuerpo" class="ec-cu"></div>' +
+      '<form id="eco-pie" class="ec-pie"><div id="eco-chips" class="ec-chips" role="group" aria-label="Consultas rápidas"></div><div class="ec-in"><input id="eco-texto" maxlength="600" autocomplete="off" enterkeyhint="send" placeholder="Pregúntale a Eco…" aria-label="Preguntar a Eco sobre la operación"><button type="submit" aria-label="Preguntar">' + ic('ir') + '</button></div></form></div>';
     document.body.appendChild(p);
+    $('eco-cab').innerHTML="<h2 id=\"eco-ui-t\">Conversación con Eco</h2><button type=\"button\" class=\"ec-bt\" title=\"Reglas de Eco\" aria-label=\"Reglas de Eco\" data-h=\"reglas\"></button><button type=\"button\" class=\"ec-bt\" data-h=\"sonido\"></button><button type=\"button\" class=\"ec-bt\" title=\"Ampliar\" aria-label=\"Ampliar\" data-gesto=\"ampliar\"><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6\"/></svg></button><button type=\"button\" class=\"ec-bt\" title=\"Cerrar\" aria-label=\"Cerrar\" data-h=\"cerrar\"><svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 6l12 12M6 18 18 6\"/></svg></button>";
+    p.querySelector('[data-h=reglas]').innerHTML=ic('eng');
+    p.querySelector('[type=submit]').innerHTML="<svg class=\"ec-ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 3 3 11l8 2 2 8zM11 13 21 3\"/></svg>";
     p.addEventListener('submit', function (e) { e.preventDefault(); preguntarle($('eco-texto').value); });
     p.addEventListener('click', alTocar); p.addEventListener('toggle', function (e) { if (e.target.id === 'eco-hist') U.hist = e.target.open; else if (e.target.id === 'eco-sabe') U.verSabe = e.target.open; else if (e.target.dataset.base) U.base[e.target.dataset.base] = e.target.open; }, true);
     return p;
   }
   function cabecera() {
-    var c = $('eco-cab'), b = datos(); if (!c) return; var e = estado(), au = b && b.estado === 'apagado' ? 'Apagado' : b && b.pausado ? 'En pausa' : AUTO[(b && b.autonomia) || ''] || '', q = c.querySelector('.eco-svg');
-    if (!q) c.innerHTML = '<span class="ec-av"><i class="ec-aro"></i>' + svg(e) + '</span><div class="ec-tt"><h2 id="eco-ui-t">Eco · Logística</h2><p></p></div><button type="button" class="ec-bt" data-h="sonido"></button><button type="button" class="ec-bt" data-h="cerrar" aria-label="Cerrar" title="Cerrar">' + ic('x') + '</button><div class="ec-f2"><span class="ec-au"></span><button type="button" class="ec-reg" data-h="reglas">' + ic('eng') + 'Reglas</button></div>';
-    c.querySelector('.ec-av').dataset.estado = e; c.querySelector('.eco-svg').dataset.estado = e; c.querySelector('.ec-tt p').textContent = linea();
-    var a = c.querySelector('.ec-au'); a.hidden = !au; a.textContent = au; a.title = 'Hasta dónde llega Eco por su cuenta. Se cambia en Reglas.'; a.dataset.off = b && (b.pausado || b.estado === 'apagado') ? '1' : '';
+    var c = $('eco-cab'), b = datos(); if (!c) return; var e = estado(), au = b && b.estado === 'apagado' ? 'Apagado' : b && b.pausado ? 'En pausa' : AUTO[(b && b.autonomia) || ''] || '';
+    $('eco-personaje').querySelector('.eco-svg').dataset.estado=e;
+    $('eco-actividad').textContent=U.ocupado?'Revisando tu consulta…':U.mensaje || 'Tu asistente de Logística';
+    $('eco-modo').textContent=au || (b?'Eco':'Consultando…');
+    $('eco-estado').textContent=b && b.pausado ? 'Planificación automática en pausa' : linea();
     var s = c.querySelector('[data-h=sonido]'), on = conSonido(), k = on ? 'son' : 'mudo'; if (s.dataset.k !== k) { s.dataset.k = k; s.innerHTML = ic(k); } s.setAttribute('aria-pressed', String(on)); s.setAttribute('aria-label', 'Sonido de Eco'); s.title = on ? 'Silenciar a Eco' : 'Activar el sonido de Eco';
   }
   function cuerpo() {
     var c = $('eco-cuerpo'); if (!c || !U.abierto) return; var L = lasTarjetas(), b = datos(), y = c.scrollTop, h = '', antes = VISTAS; VISTAS = {};
     var pinta = function (t) { VISTAS[t.id] = t; return tarjeta(t, { nueva: !antes[t.id] }); };
-    if (U.espera) h += '<article class="ec-t ec-espera" data-tono="info"><div class="ec-hd"><b>Revisando</b></div><h3>' + esc(U.espera) + '</h3><i class="ec-barra"></i></article>';
-    h += L.act.map(pinta).join('');
-    if (!h) h = '<div class="ec-va">' + svg('reposo') + '<b>' + (b ? 'Nada pide tu atención' : 'Leyendo la operación…') + '</b>' + (b ? '<p>Pregunta por una ruta, un camión o un cliente, prueba un «¿y si…?»' + (b.razona ? ' o pídeme un consejo' : '') + '.</p>' : '') + '</div>';
+    var charla=dialogo(c,L,pinta);
+    h=L.act.filter(function(t){ return !t.lote; }).map(pinta).join('');
+    if (!h && !charla && !L.prep.length) h = '<div class="ec-va">' + svg('reposo') + '<b>' + (b ? 'Nada pide tu atención' : 'Leyendo la operación…') + '</b>' + (b ? '<p>Pregunta por una ruta, un camión o un cliente, prueba un «¿y si…?»' + (b.razona ? ' o pídeme un consejo' : '') + '.</p>' : '') + '</div>';
     if (L.prep.length) h += '<h4>En preparación<small>' + L.prep.length + '</small></h4>' + L.prep.map(function (t) {
       var p = Number(t.progreso); return '<article class="ec-t ec-prep" data-tono="info" data-k="t:' + esc(t.id) + '" tabindex="-1"><div class="ec-hd"><b>' + (libre(t) ? 'Pensando' : 'Análisis') + '</b><time data-desde="' + t.local + '">' + lapso(t) + '</time></div><h3>' + esc(t.titulo) + '</h3>' + (p > 0 ? '<i class="ec-barra fija" role="progressbar" aria-valuenow="' + Math.min(100, p) + '" aria-valuemin="0" aria-valuemax="100"><em style="width:' + Math.min(100, p) + '%"></em></i>' : '<i class="ec-barra"></i>') + '<p class="ec-r">Puedes cerrar el panel y seguir. Te aviso cuando esté.</p></article>';
     }).join('');
     if (L.hist.length) h += '<details id="eco-hist"' + (U.hist ? ' open' : '') + '><summary>Resueltas<small>' + L.hist.length + '</small>' + ic('ab') + '</summary>' + L.hist.slice(0, 25).map(pinta).join('') + '</details>';
     if (U.sabe.length) h += '<details id="eco-sabe"' + (U.verSabe ? ' open' : '') + '><summary>Lo que contesto sin la IA<small>' + U.sabe.length + '</small>' + ic('ab') + '</summary><ul class="ec-sabe">' + U.sabe.map(function (z) { return '<li><span>' + esc(z.tema) + '<small>' + (z.sola ? 'La he contestado ' + n(z.sola, 'vez', 'veces') : 'Aprendida, sin usar todavía') + '</small></span><button type="button" data-olvida="' + esc(z.id) + '" aria-label="Olvidar: ' + esc(z.tema) + '">Olvidar</button></li>'; }).join('') + '</ul></details>';
     if (b) h += '<div class="ec-mas">' + (b.estado === 'apagado' || b.pausado ? '<button type="button" data-h="reanudar">' + (b.pausado ? 'Reanudar a Eco' : 'Encender a Eco') + '</button>' : '<button type="button" data-h="pausar">Pausar 1 hora</button>') + '<button type="button" data-h="bandeja">Abrir lo de Eco en el Buzón</button></div>';
+    var fecha=new Date(ahoraDia()+'T12:00:00').toLocaleDateString('es-PA',{weekday:'long',day:'numeric',month:'long'});
+    h='<div class="ec-fecha">'+esc(fecha.charAt(0).toUpperCase()+fecha.slice(1))+'</div>'+h+charla;
     var f = document.activeElement, fk = f && c.contains(f) ? [f.dataset.id, f.dataset.i] : null;
     c.innerHTML = h; c.scrollTop = y;
+    if(focoNuevo) {
+      focoNuevo=false;
+      var ultimo=c.querySelector('.ec-turno:last-child');
+      if(ultimo) c.scrollTop+=ultimo.getBoundingClientRect().top-c.getBoundingClientRect().top-10;
+    }
     if (fk && fk[0]) { f = c.querySelector('[data-id="' + CSS.escape(fk[0]) + '"][data-i="' + fk[1] + '"]'); if (f) f.focus({ preventScroll: true }); }
     clearInterval(tReloj); if (L.prep.length) tReloj = setInterval(function () { [].forEach.call(document.querySelectorAll('#eco-cuerpo [data-desde]'), function (e) { e.textContent = lapso({ local: Number(e.dataset.desde) }); }); }, 1000);
   }
@@ -269,6 +384,7 @@ window.EcoUI = (function () {
   }
   function abrir(o) {
     o = o || {}; var p = crear(), ya = U.abierto; if (!ya) { volver = document.activeElement; U.abierto = true; p.hidden = false; void p.offsetWidth; p.classList.add('ver'); document.body.classList.add('eco-abierto'); [].forEach.call(document.querySelectorAll('.ag119b-aviso[data-eco]'), function (e) { e.remove(); }); }
+    if(!ya){ saludar(); semanaEco(); focoNuevo=!!U.resp.length&&!o.ver&&!o.historial; }
     if (o.historial) U.hist = true; if (!U.lote && !ya) U.lote = 0;
     cabecera(); cuerpo(); pie(); pintarEstado(); if (!ya && window.Eco3133 && !datos()) Eco3133.cargar();
     var d = o.ver && $('eco-cuerpo').querySelector('[data-k="' + CSS.escape(o.ver) + '"]') || (o.historial && $('eco-hist'));
@@ -287,14 +403,17 @@ window.EcoUI = (function () {
   /* ════════ lo que hacen los botones ════════ */
   function alTocar(ev) {
     var b = ev.target.closest('button'); if (!b || b.disabled) return;
+    if (b.dataset.gesto) return gesto(b);
+    if (b.dataset.semana) return responderSemana(b.dataset.semana);
     if (b.dataset.olvida) return receta('olvidar', b.dataset.olvida, b);
     if (b.dataset.ch) return preguntarle(CH[b.dataset.ch][1]);
     if (b.dataset.h) return ({ cerrar: cerrar, sonido: sonido, reglas: function () { quitaSiTapa(true); mostrarTab('asis'); }, bandeja: function () { cerrar(); Eco3133.bandeja(); }, pausar: function () { Eco3133.interruptor('pausa', new Date(Date.now() - 18e6 + 36e5).toISOString().slice(0, 16)); }, reanudar: function () { Eco3133.interruptor('encendido'); } })[b.dataset.h]();
     var t = VISTAS[b.dataset.id], a = t && t.acciones[Number(b.dataset.i)]; if (a) accion(a, t, b);
   }
-  function quitaSiTapa(siempre) { if (siempre || innerWidth < 1200) cerrar(); }
+  function quitaSiTapa(siempre) { cerrar(); }
   function accion(a, t, b) {
-    if (typeof a.fn === 'function') return a.fn(t);
+    if (a.que==='semanaEco') { cerrar(); enSemana(a.lunes,function(){ if(a.conf && window.Planificar2) Planificar2.conflictos(true); }); return; }
+    if (typeof a.fn === 'function') { cerrar(); return a.fn(t); }
     if (a.que === 'dia') { quitaSiTapa(); if (INI_TAB === 'plan') p42AbrirDia_(a.fecha); else { P42.vista = 'dia'; asVerDia_(a.fecha); } }
     else if (a.que === 'mapa') { quitaSiTapa(); mostrarTab('mapadia'); }
     else if (a.que === 'ysi' || a.que === 'decir') preguntarle(a.texto);
