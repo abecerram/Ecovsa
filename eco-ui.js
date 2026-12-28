@@ -107,7 +107,8 @@ window.EcoUI = (function () {
   /* cada 6 segundos y solo mientras haya algo preparándose y la pestaña se esté viendo */
   function vigilar(ya) {
     clearTimeout(tPoll); if (!preparando().some(function (t) { return !t.fuera; }) || document.hidden) return;
-    tPoll = setTimeout(function () { pide('api_ecoTareas', [{ accion: 'estado' }], function (r) { if (r && r.ok) recibir(r.tareas, r.recetas); else vigilar(); }, function () { vigilar(); }); }, ya ? 300 : 6000);
+    const enChat=U.abierto&&U.resp.some(r=>r.esperaIA&&Date.now()-r.instante<18000);
+    tPoll = setTimeout(function () { pide('api_ecoTareas', [{ accion: 'estado' }], function (r) { if (r && r.ok) recibir(r.tareas, r.recetas); else vigilar(); }, function () { vigilar(); }); }, ya ? 300 : enChat ? 1200 : 6000);
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) vigilar(true); });
   function registrar(t) {
@@ -138,7 +139,7 @@ window.EcoUI = (function () {
     const m=memoria176(),ahora=Date.now(),turnos=[];
     const lotes=new Set();
     for(const r of U.resp){
-      if(r.hilo!==hiloActual||!r.q||r.canal!==datos()?.canalEco||!r.instante||ahora-r.instante>=1200000||r.tipo==='error'||r.esperaIA||lotes.has(r.lote))continue;
+      if(r.hilo!==hiloActual||!r.q||r.omitir||r.canal!==datos()?.canalEco||!r.instante||ahora-r.instante>=1200000||r.tipo==='error'||r.esperaIA||lotes.has(r.lote))continue;
       const respuesta=[r.titulo,r.resumen,...(r.puntos||[]).slice(0,6)].filter(Boolean).join(' · ').slice(0,480);
       turnos.unshift({pregunta:r.q.slice(0,240),respuesta});
       lotes.add(r.lote);
@@ -155,9 +156,12 @@ window.EcoUI = (function () {
       r.esperaIA=false;
       if(t.estado==='listo'&&v?.conclusion){
         Object.assign(r,{titulo:v.conclusion,resumen:v.razon||'',puntos:v.puntos||[],razon:v.pasos?.length?v.pasos.join(' · '):''});
+        r.acciones=[['util','Me sirvió'],['parcial','En parte'],['incorrecta','No era eso']].map(([valor,titulo])=>({que:'valorar31',id:t.id,valor,t:titulo}));
         if(r.hilo===hiloActual&&r.lote===U.lote){focoNuevo=true;lee(v.conclusion);}
       }else{
-        Object.assign(r,{tipo:'error',titulo:'No pude terminar la consulta',resumen:t.error||'Repite la pregunta.',acciones:[{que:'decir',t:'Reintentar',texto:r.q}]});
+        const acciones=[{que:'decir',t:'Reintentar',texto:r.q}];
+        if(/tardó demasiado/i.test(t.error))acciones.push({que:'decir',t:'Rutas de hoy',texto:'Rutas de hoy'},{que:'decir',t:'Ver semana',texto:'Rutas de esta semana'});
+        Object.assign(r,{tipo:'error',titulo:'No pude terminar la consulta',resumen:t.error||'Repite la pregunta.',acciones});
       }
     }
   }
@@ -179,6 +183,36 @@ window.EcoUI = (function () {
     return {tema:'dialogo',titulo:titulo,resumen:resumen};
   }
   const diasChat=['lunes','martes','miercoles','jueves','viernes','sabado','domingo'];
+  // Solo intenciones completas de lectura. Las preguntas sobre una persona, una
+  // recomendación o varias fechas conservan la interpretación conversacional.
+  function directa31(t,hoy,lunes){
+    const temas={
+      auditoria:/^(?:ver |muestrame |dame )?(?:la |mi )?auditoria(?: de(?: eco)?)?$/,
+      prioridades:/^(?:que (?:debo |hay que |tengo que )?revisar hoy|prioridades de hoy|que requiere atencion hoy)$/,
+      cobertura:/^(?:cobertura del mes|que (?:sedes|clientes) (?:quedan|estan) sin ruta este mes)$/,
+      anticipadas:/^(?:ver |muestrame )?(?:las )?(?:visitas|recolecciones) (?:anticipadas|adelantadas)$/,
+      demoras:/^(?:ver )?(?:demoras|puntualidad)(?: por conductor)?(?: (?:de )?este mes)?$/,
+      combustible:/^(?:ver )?(?:consumo de |rendimiento de |gasto de )?combustible(?: (?:de )?este mes)?$/,
+      capacidad:/^(?:ver )?capacidad (?:de )?esta semana$/,
+      ahorro:/^(?:ver )?ahorro (?:de )?(?:los )?borradores(?: de esta semana)?$/
+    };
+    for(const que of Object.keys(temas))if(temas[que].test(t))return {tema:'lectura31',que};
+    const periodo=t.match(/ (?:para |de |del |en )?(?:el dia de |el dia |la )?(hoy|manana|ayer|esta semana|proxima semana|semana que viene)$/);
+    if(!periodo)return;
+    const parte=t.slice(0,periodo.index);
+    const ruta=/^(?:(?:como (?:se )?(?:esta|estan|tenemos|tengo|quedaron|quedo|ven|ve|encuentran|encuentra|has|hemos|han|tienes|fueron|fue)(?: (?:programad|planificad|organizad|armad|previst|asignad|distribuid|estructurad|preparad)[ao]s?)?|cuales son|cuales|cuantas|que|muestrame|ver|dame|hay|tenemos) )?(?:(?:la )?(?:programacion|planificacion|organizacion|distribucion) de )?(?:todas )?(?:la |las |mis |nuestras )?rutas?(?: (?:que )?(?:hay|tengo|tenemos|estan|esta|se tienen|se encuentran|se han|tenemos que hacer))?(?: programadas?| previstas?| planificadas?| asignadas?| de recoleccion)?$/;
+    const clientes=/^(?:(?:que|cuantos|cuantas|muestrame|cuales son) )?(?:los |las )?(?:clientes|paradas|sedes)(?: (?:que )?(?:hay|tenemos|tengo|estan|vamos a visitar))?(?: programad[oa]s| previst[oa]s)?$/;
+    if(!ruta.test(parte)&&!clientes.test(parte))return;
+    let ref=periodo[1]==='esta semana'?lunes:moverFecha176(lunes,7),dia;
+    if(!periodo[1].includes('semana')){
+      const fecha=moverFecha176(hoy,{hoy:0,manana:1,ayer:-1}[periodo[1]]);
+      dia=(new Date(fecha+'T12:00:00Z').getUTCDay()+6)%7;
+      if(dia===6)return mensajeChat('El domingo está fuera del plan semanal de lunes a sábado.','Indica otro día para consultar el plan.');
+      ref=moverFecha176(fecha,-dia);
+    }
+    const detalle=clientes.test(parte);
+    return {tema:detalle?'clientes':dia==null?'rutas':'dia',detalle,ref,dia};
+  }
   function interpretar176(texto) {
     var t=planoChat(texto).replace(/^(?:(?:hola|buenas|buenos dias|buenas tardes|buenas noches|eco|por favor|oye|dime|me dices|me puedes decir|puedes decirme|quisiera saber|quiero saber)\s+)+/,'').replace(/ (?:por favor|porfa|eco)$/,'');
     var m=memoria176(),hoy=ahoraDia(),semanaActual=moverFecha176(hoy,-((new Date(hoy+'T12:00:00Z').getUTCDay()+6)%7));
@@ -193,6 +227,8 @@ window.EcoUI = (function () {
     if(plazo)return {tema:'simular',dias:Number(plazo[1])};
     if(m && m.dias && /^(?:y )?(?:cuales|que sedes|que visitas|cuales son)(?: son| quedan| siguen)?(?: las)? (?:previstas|estimadas|proyectadas|pendientes|sin fecha)$/.test(t))return {tema:/pendientes|sin fecha/.test(t)?'faltas':'estimadas',dias:m.dias};
     if(/\b(?:mueve|quita|borra|pasa|publica|guarda|asigna|elimina|agrega|cambia|aprueba|programa|arma|reprograma|envia|cancela|traslada|optimiza|organiza)\b/.test(t))return null;
+    const directa=directa31(t,hoy,semanaActual);
+    if(directa)return directa;
     var proxima=/\b(?:proxima semana|semana proxima|semana que viene|siguiente semana|semana siguiente)\b/.test(t);
     var actual=/\b(?:esta semana|semana actual)\b/.test(t);
     var ref=actual?semanaActual:proxima?moverFecha176(semanaActual,7):m&&m.ref;
@@ -424,6 +460,19 @@ window.EcoUI = (function () {
       respuesta(texto,[t]);pintarEstado();pie(true);
     }
     function fallo(){contexto176=null;termina({tipo:'error',titulo:'No pude verificar el período',resumen:'Vuelve a consultar la semana o el número de días. No cambié rutas.'});}
+    if(q.tema==='lectura31'){
+      contexto176=null;
+      const sesion=identificarChat(),auditoria=q.que==='auditoria';
+      pide('api_ecoTareas',[{accion:auditoria?'auditoria':'operacion',tema:q.que}],function(r){
+        if(sesion!==identificarChat())return;
+        const d=r?.lectura;
+        if(!r?.ok||!d)return termina({tipo:'error',titulo:'No pude verificar los datos',resumen:r?.error||'Intenta de nuevo.'});
+        const puntos=(d.puntos||[]).slice(0,40);
+        if(d.puntos?.length>40)puntos.push('Se muestran 40 de '+d.puntos.length+' resultados.');
+        termina({tipo:'consulta',omitir:auditoria,titulo:d.titulo,resumen:d.resumen,puntos,metricas:d.metricas||[],
+          razon:[d.nota,(d.fuentes||[]).join(' · ')].filter(Boolean).join(' · ')});
+      },fallo);return;
+    }
     if(q.tema==='dialogo'){
       if(q.falta)contexto176={falta:q.falta,limite:Date.now()+1200000};
       termina({tipo:'consulta',titulo:q.titulo,resumen:q.resumen});return;
@@ -734,7 +783,8 @@ window.EcoUI = (function () {
   var CH = { carga: ['Estado de carga', 'estado de carga de hoy'], conf: ['Conflictos de hoy', 'conflictos de hoy'], sab: ['Evaluar sábado', 'Analiza si conviene abrir ruta el sábado'], faltan: ['Paradas que faltan', 'cuántas paradas faltan hoy'], sem: ['Mejorar la semana', 'Analiza cómo mejorar la semana'], hizo: ['Qué hizo hoy', 'qué hiciste hoy'], sin: ['¿Y si salimos antes?', '¿Y si salimos a las 6:30?'], man: ['Ruta de mañana', 'quién cubre la ruta de mañana'], que: ['¿Qué harías hoy?', '¿Qué me recomiendas atender primero hoy y por qué?'] };
   Object.assign(CH,{semana176:['Próxima semana','¿Cómo tenemos la próxima semana?'],ver176:['Ver rutas','¿Cuáles son esas rutas?'],proponer176:['Ver alternativa','Muéstrame cómo quedaría'],plazo176:['Simular 45 días','Simula 45 días'],prev176:['Estimadas','¿Cuáles son las estimadas?'],avis176:['Pendientes','¿Cuáles quedan pendientes?'],nuevo176:['Cambiar de tema','Cambiar de tema']});
   var POR = { plan: ['sab', 'conf', 'sem'], mapadia: ['carga', 'faltan', 'conf'], avisos: ['man', 'conf', 'faltan'], solicitudes: ['hizo', 'conf', 'sab'], asis: ['hizo', 'sem', 'sin'] };
-  function chips() { var t = typeof INI_TAB === 'undefined' ? '' : INI_TAB; var L = POR[t] || ['carga', 'conf', 'sab'], b = datos(); var m=memoria176(); var opciones=m?(m.ref?['ver176','proponer176','nuevo176']:['prev176','avis176','nuevo176']):['semana176','plazo176']; return opciones.concat(b && b.razona ? ['que'].concat(L) : L); }
+  Object.assign(CH,{hoy31:['Revisar hoy','¿Qué debo revisar hoy?'],audit31:['Auditoría','Auditoría de Eco'],comb31:['Combustible','Combustible este mes']});
+  function chips() { var t = typeof INI_TAB === 'undefined' ? '' : INI_TAB; var L = POR[t] || ['carga', 'conf', 'sab'], b = datos(); var m=memoria176(); var opciones=m?(m.ref?['ver176','proponer176','nuevo176']:['prev176','avis176','nuevo176']):['semana176','plazo176']; return opciones.concat(['hoy31','audit31','comb31'],b && b.razona ? ['que'].concat(L) : L); }
   function pie(enfoca) {
     var c = $('eco-chips'); if (!c) return; var k = chips(), f = k.join() + U.ocupado; if (c.dataset.k !== f) { c.dataset.k = f; c.innerHTML = k.map(function (x) { return '<button type="button" data-ch="' + x + '"' + (U.ocupado ? ' disabled' : '') + '>' + esc(CH[x][0]) + '</button>'; }).join(''); }
     var i = $('eco-texto'), b = $('eco-pie').querySelector('[type=submit]'); i.readOnly = !!U.ocupado; b.disabled = !!U.ocupado; if (enfoca && U.abierto && matchMedia('(hover:hover)').matches) i.focus({ preventScroll: true });
@@ -770,6 +820,17 @@ window.EcoUI = (function () {
   }
   function quitaSiTapa(siempre) { cerrar(); }
   function accion(a, t, b) {
+    if(a.que==='valorar31'){
+      const turno=U.resp.find(r=>r.encargo===a.id);
+      if(!turno||turno.valorando)return;
+      turno.valorando=true;
+      function error(){turno.valorando=false;avisa('No pude guardar la valoración. Intenta de nuevo.');}
+      pide('api_ecoTareas',[{accion:'valorar',id:a.id,valor:a.valor}],function(r){
+        if(!r?.ok)return error();
+        turno.valorando=false;turno.acciones=[];
+        turno.razon=[turno.razon,'Valoración guardada · '+a.t].filter(Boolean).join(' · ');cuerpo();
+      },error);return;
+    }
     if (a.que==='semanaEco') { cerrar(); enSemana(a.lunes,function(){ if(a.conf && window.Planificar2) Planificar2.conflictos(true); }); return; }
     if (typeof a.fn === 'function') { cerrar(); return a.fn(t); }
     if (a.que === 'dia') { quitaSiTapa(); if (INI_TAB === 'plan') p42AbrirDia_(a.fecha); else { P42.vista = 'dia'; asVerDia_(a.fecha); } }
