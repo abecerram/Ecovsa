@@ -134,7 +134,7 @@
   }
 
   /* ── enlace ── */
-  function vista() { return (S.tab === 'pla' ? Pla.vC() : S.tab === 'tab' ? Tab.vista() : S.tab === 'res' ? vRes() : S.tab === 'inc' ? '<div class="cb c-pg">' + cab() + '</div><div class="c-inc">' + vIncobrables() + '</div>' : (h.viejo() ? h.franja() : '') + vA()); }
+  function vista() { return (/^(cta|res|inc)$/.test(S.tab) && window.E77 ? E77.aviso() : '') + (S.tab === 'pla' ? Pla.vC() : S.tab === 'tab' ? Tab.vista() : S.tab === 'res' ? vRes() : S.tab === 'inc' ? '<div class="cb c-pg">' + cab() + '</div><div class="c-inc">' + vIncobrables() + '</div>' : (h.viejo() ? h.franja() : '') + vA()); }
   function tras() { E.re = I.re; E.an = I.an; cierraM(); if (S.tab !== 'cta') document.body.classList.remove('c-con'); if (S.tab === 'pla') return Pla.trasC(); if (S.tab === 'tab') return Tab.tras(); if (S.tab !== 'cta') return; trasA(); var C = Ini.cola(); if (C && !$('#o-gr') && !$('.hoja.si') && !$('.lado.si')) setTimeout(function () { if (Ini.cola() && !$('#o-gr')) I.sig(); }, 250); }
   function pasaV(f) { if (document.startViewTransition && !h.quieto) try { document.startViewTransition(f); return; } catch (e) {} f(); }
   function control() { var d = $('#cb-demo'); if (d) d.remove(); if (window.Mar) return; }
