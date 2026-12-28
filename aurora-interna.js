@@ -45,24 +45,30 @@
   let ultimaSesion;
   let ultimaConsulta = 0;
   let pendiente;
+  let fallo = { llave: '', t: 0 };
 
   ui.permisos = () => {
     const llave = sesion();
     if (!llave) return Promise.resolve(false);
     if (llave === ultimaSesion && Date.now() - ultimaConsulta < 45_000) return Promise.resolve(true);
     if (pendiente?.llave === llave) return pendiente.promesa;
+    if (fallo.llave === llave && Date.now() - fallo.t < 10_000) return Promise.resolve(false);
 
     const validar = window.google?.script?.run;
     if (!validar) return Promise.resolve(false);
     const permiso = { llave };
     pendiente = permiso;
     permiso.promesa = new Promise(resolve => {
-      const limite = setTimeout(() => terminar(null), 4500);
+      /* 3.181 · a los 4,5 s se deja de esperar, pero la consulta sigue viva y su respuesta sirve. Antes se botaba y
+         salía otra en cada cambio de la pantalla: con el servidor lento, eso lo cargaba más (28 dic). */
+      const limite = setTimeout(() => { if (sesion() === llave) ui.permitidos = ['lobby']; resolve(false); }, 4500);
+      const suelta = setTimeout(() => terminar(null), 45_000);
       let terminado = false;
       function terminar(r) {
         if (terminado) return;
         terminado = true;
         clearTimeout(limite);
+        clearTimeout(suelta);
         if (pendiente === permiso) pendiente = null;
         if (r?.ok && r.permisos && sesion() === llave) {
           ui.usuario = r.usuario;
@@ -71,6 +77,7 @@
           ultimaConsulta = Date.now();
           resolve(true);
         } else {
+          fallo = { llave, t: Date.now() };
           if (sesion() === llave) ui.permitidos = ['lobby'];
           resolve(false);
         }

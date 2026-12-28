@@ -1936,7 +1936,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 </style>
 <link rel="stylesheet" href="recibos-ficha.css?v=3115">
 <link rel="stylesheet" href="aurora-interna.css?v=5">
-<script src="aurora-interna.js?v=3170" data-modulo="campo"></script>
+<script src="aurora-interna.js?v=3181" data-modulo="campo"></script>
 
 <link id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
 <style>
@@ -3228,7 +3228,21 @@ DESECHOS HOSPITALARIOS PELIGROSOS · DECRETO EJECUTIVO 111 DE 1999 · RESOLUCIÓ
 
 </div>
 
-<iframe id="mvr-frame" style="flex:1;width:100%;border:none;background:var(--fondo)"></iframe>
+<div id="mvr-caja"><div class="esp" aria-hidden="true"><div><i></i><i></i><i></i><i></i><i></i><i></i></div></div><iframe id="mvr-frame" title="Recibo"></iframe></div>
+<style>
+#mvr-caja{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--fondo)}
+#mvr-caja iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:none}
+#mvr-caja.lista iframe{opacity:1;transition:opacity .22s ease-out}
+#mvr-caja .esp{position:absolute;inset:0;padding:62px 16px 0}
+#mvr-caja .esp>div{max-width:560px;height:100%;margin:0 auto;padding:32px 36px;border-radius:10px 10px 0 0;background:#fff;box-shadow:0 1px 6px rgba(15,42,87,.08)}
+#mvr-caja .esp i{display:block;height:12px;margin-bottom:16px;border-radius:6px;background:#e6ecf4;animation:mvr-la 1.1s infinite alternate ease-in-out}
+#mvr-caja .esp i:nth-child(1){width:46%;height:34px;margin-bottom:26px}
+#mvr-caja .esp i:nth-child(3){width:82%}
+#mvr-caja .esp i:nth-child(4){height:92px}
+#mvr-caja .esp i:nth-child(6){width:64%}
+@keyframes mvr-la{to{opacity:.55}}
+@media (prefers-reduced-motion:reduce){#mvr-caja iframe,#mvr-caja.lista iframe{transition:none}#mvr-caja .esp i{animation:none}}
+</style>
 
 <div style="display:flex;gap:6px;padding:10px;border-top:1px solid var(--borde);background:#fff">
 
@@ -8087,12 +8101,10 @@ function rx2Enviar_(folio, canal){
   RECIBO_VISTA = folio;
   var m = $("modal-ver-recibo"); if(!m) return;
   $("mvr-titulo").textContent = (/^CV-/.test(folio) ? "Constancia " : "Recibo ") + folio;
-  var fr = $("mvr-frame"); fr.setAttribute("allow", "web-share; clipboard-write"); fr.src = "about:blank";
+  var fr = $("mvr-frame"); fr.setAttribute("allow", "web-share; clipboard-write");
   m.style.setProperty("display", "flex", "important");
   RX2.recargar = true;
-  conUrlApp(function(u){
-    fr.src = u + "?p=recibo&id=" + encodeURIComponent(folio) + (esSupervisor() ? "" : "&conductor=1") + "&enviar=" + canal;
-  });
+  cargarVisor_(encodeURIComponent(folio) + (esSupervisor() ? "" : "&conductor=1") + "&enviar=" + canal);
 }
 var _cerrarVista11_ = cerrarVistaRecibo;
 cerrarVistaRecibo = function(){ _cerrarVista11_(); if(RX2.recargar && $("rx2")){ RX2.recargar = false; rx2Cargar_(); } };
@@ -10169,21 +10181,31 @@ function abrirReciboPublico(folio){
 /* Lo visualiza aquí mismo: es la misma página Recibo, dentro de la app.
    Si mañana cambia el recibo, cambia también aquí — no hay dos diseños. */
 function modoVistaReciboLogistica_(){ return esConsultaLogistica_() ? "&solover=1" : esSupervisor() ? "" : "&conductor=1"; }
+/* 3.181 · el recibo se carga detrás de una hoja en espera y aparece cuando ya está dibujado: antes se veían
+   en blanco la página vacía, la de paso (index.html) y la del recibo, una tras otra. */
+var MVR_T = 0;
+function cargarVisor_(q){
+  var c = $("mvr-caja"), f = $("mvr-frame"); c.classList.remove("lista"); clearTimeout(MVR_T);
+  conUrlApp(function(u){
+    f.onload = function(){ clearTimeout(MVR_T); MVR_T = setTimeout(listoVisor_, 6000); };   // si el recibo no avisa, se muestra igual
+    f.src = (/script\.google/.test(u) ? u : new URL("Recibo.html", new URL(u, location.href)).href) + "?p=recibo&id=" + q;
+    MVR_T = setTimeout(listoVisor_, 12000);
+  });
+}
+function listoVisor_(){ clearTimeout(MVR_T); $("mvr-caja").classList.add("lista"); }
+window.addEventListener("message", function(e){ var f = $("mvr-frame"); if(f && e.origin === location.origin && e.source === f.contentWindow && e.data && e.data.tipo === "ecovsa:recibo-listo") listoVisor_(); });
 function verReciboEnPantalla(folio){
   RECIBO_VISTA = folio;
   var m = $("modal-ver-recibo"); if(!m) return;
   $("mvr-titulo").textContent = (/^CV-/.test(folio) ? "Constancia " : "Recibo ") + folio;
-  $("mvr-frame").src = "about:blank";
   m.style.setProperty("display", "flex", "important");
-  conUrlApp(function(u){
-    $("mvr-frame").src = u + "?p=recibo&id=" + encodeURIComponent(folio) + modoVistaReciboLogistica_();
-  });
+  cargarVisor_(encodeURIComponent(folio) + modoVistaReciboLogistica_());
 }
 
 function cerrarVistaRecibo(){
   var m = $("modal-ver-recibo");
   if(m) m.style.setProperty("display", "none", "important");
-  var f = $("mvr-frame"); if(f) f.src = "about:blank";
+  var f = $("mvr-frame"); if(f){ clearTimeout(MVR_T); f.onload = null; $("mvr-caja").classList.remove("lista"); f.src = "about:blank"; }
 }
 
 function abrirReciboEnPestana(){
@@ -28595,8 +28617,8 @@ window.addEventListener('resize',p399Alto_);
 <script id="js-3163" src="clientes-logistica.js?v=3170"></script>
 
 <!-- 3.164 · Recibos: cada recibo es una hoja y se ve dónde se quedó; el envío automático se maneja aquí. Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3165">
-<script id="js-3164" src="recibos-envio.js?v=3168"></script>
+<link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3181">
+<script id="js-3164" src="recibos-envio.js?v=3181"></script>
 <link id="estilo-3165" rel="stylesheet" href="gps-ruta.css?v=3165">
 <script id="js-3165" src="gps-ruta.js?v=3165"></script>
 
