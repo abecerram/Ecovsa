@@ -16462,6 +16462,43 @@ function asCargar_(){
 function asSel_(id, val, ops){ return '<select class="as-in" id="' + id + '">' + ops.map(function(o){ return '<option value="' + esc(o[0]) + '"' + (String(val) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>'; }
 function asHora_(id, val){ return '<input class="as-in" type="time" id="' + id + '" value="' + esc(val || "") + '">'; }
 function asNum_(id, val, min, max){ return '<input class="as-in n" type="number" inputmode="numeric" id="' + id + '" value="' + esc(val) + '" min="' + min + '" max="' + max + '">'; }
+function ecoPlazoHtml_(E) {
+  var max=Number(AS.maxDiasEco)||14;
+  return '<div class="ec176-plazo"><label for="as-dias">Días de planificación</label><div class="ec176-opciones">'+
+    [7,15,30,45,60,90].filter(function(v){return v<=max;}).map(function(v){return '<button type="button" data-plazo="'+v+'" aria-pressed="'+(Number(E.dias)===v)+'">'+v+'</button>';}).join('')+
+    '<span>'+asNum_("as-dias",E.dias,1,max)+' días</span></div><small id="ec176-fin"></small><p>Eco prepara borradores según tus permisos. Los ciclos que dependen del próximo recibo aparecen como estimaciones en la prueba. La publicación conserva su horario y alcance.</p></div>';
+}
+function ecoPlazoEnlazar_(){
+  var x=$('as-dias');if(!x)return;
+  x.required=true;x.step='1';
+  var botones=x.closest('.ec176-plazo').querySelectorAll('button');
+  x.oninput=function(){
+    var n=Number(x.value), hoy=new Date(Date.now()-18000000), fin=new Date(hoy);
+    fin.setUTCDate(hoy.getUTCDate()+n);
+    var fmt=function(d){return d.toLocaleDateString('es-PA',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'});};
+    hoy.setUTCDate(hoy.getUTCDate()+1);
+    $('ec176-fin').textContent=x.validity.valid?'Del '+fmt(hoy)+' al '+fmt(fin):'Elige entre 1 y '+x.max+' días enteros.';
+    botones.forEach(function(b){ b.setAttribute('aria-pressed',String(+b.dataset.plazo===n)); });
+  };
+  botones.forEach(function(b){ b.onclick=function(){x.value=b.dataset.plazo;x.oninput();}; });x.oninput();
+}
+function ecoPlazoValido_(){
+  var x=$('as-dias');
+  if(!x || x.checkValidity())return true;
+  x.focus();x.reportValidity();return false;
+}
+function ecoPlazoResumen_(r){
+  var p=r.proyeccion||[],a=r.pendientes||[];
+  function lista(datos,titulo){
+    if(!datos.length)return '';
+    return '<details class="ec176-proy"><summary>'+titulo+' · '+datos.length+'</summary>'+datos.map(function(z){
+      return '<div><b>'+esc(z.fecha)+'</b> · '+esc(z.sede||'Sede')+(z.motivo?' · '+esc(z.motivo):'')+'</div>';
+    }).join('')+'</details>';
+  }
+  return lista(p,'Visitas estimadas tras el próximo recibo')+lista(a,'Requieren revisión');
+}
+
+
 function asPintar_(){
   var c = $("as-cuerpo"); if(!c || !AS) return;
   var E = AS_EDIT, on = !!E.on;
@@ -16476,7 +16513,7 @@ function asPintar_(){
   h += '<section class="as-card" id="as-g"><h2>General</h2><p class="s">Cuándo trabaja y cómo te cuenta lo que hizo.</p>' +
     '<div class="as-f"><div><b>Piloto automático</b><small>' + (on ? 'Encendido' + (E.onDesde ? ' desde el ' + esc(nombreDia_(String(E.onDesde).slice(0, 10))) + (String(E.onDesde).length > 11 ? ' a las ' + esc(asH12_(String(E.onDesde).slice(11))) : '') + (E.onPor ? ' por ' + esc(E.onPor) : '') : '') + '.' : 'Apagado: no toca nada; planificas tú a mano.') + '</small></div><div class="c"><button class="as-sw' + (on ? ' on' : '') + '" onclick="asSwitch_()"></button></div></div>' +
     '<div class="as-f"><div><b>Cuándo trabaja</b><small>Cada mañana revisa los próximos días y, además, cada vez que entra un cliente o una visita.</small></div><div class="c">Cada mañana a las ' + asHora_("as-hora", E.hora) + ' y al entrar algo nuevo</div></div>' +
-    '<div class="as-f"><div><b>Cuántos días adelante arma</b><small>Las rutas más lejanas quedan en borrador y se acomodan cada mañana.</small></div><div class="c">' + asNum_("as-dias", E.dias, 1, 14) + ' días</div></div>' +
+    ecoPlazoHtml_(E) +
     '<div class="as-f"><div><b>Congelar la ruta de mañana <span class="as-sug">sugerencia</span></b><small>A esta hora publica al conductor la ruta de mañana y ya no la cambia, para no sorprenderlo.</small></div><div class="c">a las ' + asHora_("as-cong", E.congelar) + '</div></div>' +
     '<div class="as-f"><div><b>Cómo te cuenta lo que hizo</b><small>En el globito de abajo a la derecha.</small></div><div class="c">' + asSel_("as-aviso", E.aviso, [["tarjeta","Una tarjeta por cada cambio"],["resumen","Un resumen al día"]]) + '</div></div>' +
     '<div class="as-f"><div><b>Si algo no cabe en ningún día de la semana <span class="as-sug">sugerencia</span></b><small>Por ejemplo, un viernes de Oeste que se pasa.</small></div><div class="c">' + asSel_("as-nocabe", E.noCabe, [["globito","Me lo deja en el globito"],["semanaSig","Lo deja en su día sin avisar"]]) + '</div></div></section>';
@@ -16521,7 +16558,7 @@ function asPintar_(){
     '<div><b>Avisos del día anterior</b>Mandar a cada cliente el aviso de su recolección, con tu sí.</div><div><b>Recipientes por reponer</b>Llevar en la ruta los recipientes que le tocan a cada cliente.</div>' +
     '<div><b>Clientes por iniciar</b>Poner en ruta a los clientes aprobados en cuanto den su fecha.</div><div><b>Revivir los avisos del vigía</b>Contratos por vencer, altas esperando, mantenimientos.</div></div></section>';
   h += '</div></div>';
-  c.innerHTML = h;
+  c.innerHTML = h; ecoPlazoEnlazar_();
   [].forEach.call(c.querySelectorAll("#as-nav button"), function(b){ b.onclick = function(){ [].forEach.call(c.querySelectorAll("#as-nav button"), function(x){ x.classList.remove("on"); }); b.classList.add("on"); var t = $("as-" + b.getAttribute("data-as")); if(t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }; });
   [].forEach.call(c.querySelectorAll("#as-zonas button"), function(b){ b.onclick = function(){ b.classList.toggle("on"); }; });
   [].forEach.call(c.querySelectorAll("#as-fil button"), function(b){ b.onclick = function(){ asLeer_(); AS_FIL = b.getAttribute("data-f"); asPintar_(); var t = $("as-h"); if(t) t.scrollIntoView({ block: "start" }); }; });
@@ -16543,6 +16580,7 @@ function asLeer_(){
   return E;
 }
 function asGuardar_(despues){
+  if(!ecoPlazoValido_())return;
   if(AS_VUELO) return; var d = JSON.parse(JSON.stringify(asLeer_() || {})); delete d.on; AS_VUELO = true;
   google.script.run.withSuccessHandler(function(r){
     AS_VUELO = false;
@@ -16563,6 +16601,7 @@ function asSwitch_(){
   else preguntar({ titulo: "Encender el piloto automático", icono: "▶", boton: "Encender", texto: "Desde ahora arma y acomoda solo las rutas de los próximos días con tus reglas, y publica la ruta de mañana a la hora de congelar. Te cuenta todo en el globito y se puede deshacer. No manda nada a los clientes ni toca cobros.", alAceptar: hacer });
 }
 function asProbar_(){
+  if(!ecoPlazoValido_())return;
   var d = JSON.parse(JSON.stringify(asLeer_() || {})); delete d.on;
   toast("Probando tus reglas…");
   google.script.run.withSuccessHandler(function(r){
@@ -16570,8 +16609,8 @@ function asProbar_(){
     var TN = { normal: "Normal", colchon: "Colchón", viaje: "Viaje", descanso: "Descanso", feriado: "Feriado" }, NO = { congelado: "ya congelado", manual: "tuyo (a mano)", publicada: "ya publicada" };
     var filas = (r.dias || []).map(function(x){ return '<tr><td><b>' + esc(x.fechaTxt) + '</b><div style="font-size:11px;color:var(--ini-gris)">' + esc(TN[x.tipo] || x.tipo) + (x.no ? ' · ' + esc(NO[x.no] || x.no) : '') + '</div></td><td class="ce">' + (x.tipo === "descanso" || x.tipo === "feriado" ? '—' : x.paradas) + '</td><td>' + esc(x.regreso || '—') + '</td><td style="font-size:12.5px">' + esc(x.cambios || (x.nuevas ? x.nuevas + ' nuevas' : '')) + '</td></tr>'; }).join("");
     preguntar({ titulo: "Prueba de tus reglas · no cambié nada", icono: "🧪", boton: AS_EDIT && AS_EDIT.on ? "Guardar y aplicar ahora" : "Cerrar",
-      texto: 'Así quedaría la semana si aplico tus reglas ahora (tope ' + esc(asH12_(r.tope)) + (r.margen ? ', con ' + r.margen + ' min de margen' : '') + ').' +
-        '<div style="overflow-x:auto;margin-top:10px;text-align:left"><table class="as-tb"><thead><tr><th>Día</th><th class="ce">Paradas</th><th>Regresa</th><th>Cambios</th></tr></thead><tbody>' + filas + '</tbody></table></div>' +
+      texto: 'Así quedarían los próximos ' + r.dias.length + ' días (tope ' + esc(asH12_(r.tope)) + (r.margen ? ', con ' + r.margen + ' min de margen' : '') + ').' +
+        ecoPlazoResumen_(r) + '<div style="overflow:auto;max-height:42vh;margin-top:10px;text-align:left"><table class="as-tb"><thead><tr><th>Día</th><th class="ce">Paradas</th><th>Regresa</th><th>Cambios</th></tr></thead><tbody>' + filas + '</tbody></table></div>' +
         ((r.avisos || []).length ? '<div class="as-av rj" style="text-align:left">' + r.avisos.map(esc).join('<br>') + '</div>' : ''),
       alAceptar: function(){ if(!(AS_EDIT && AS_EDIT.on)) return; asGuardar_(function(){ google.script.run.withSuccessHandler(function(x){ toast(x && x.ok ? "Aplicado ✓" : ((x && x.error) || "No se pudo")); asCargar_(); asEstado_(); }).withFailureHandler(function(){ toast("Sin conexión"); }).api_asisAplicar(PIN); }); } });
   }).withFailureHandler(function(){ toast("Sin conexión"); }).api_asisProbar(PIN, d);
@@ -28509,8 +28548,8 @@ window.addEventListener('resize',p399Alto_);
 
 <!-- 3.133 · Eco, el agente de Logística (fase 1): reemplaza al asistente de rutas; maqueta v2 aprobada por Álvaro el 16 dic. -->
 <link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3150">
-<link id="estilo-3150" rel="stylesheet" href="eco-ui.css?v=3175">
-<script id="js-3150" src="eco-ui.js?v=3175"></script>
+<link id="estilo-3150" rel="stylesheet" href="eco-ui.css?v=3176">
+<script id="js-3150" src="eco-ui.js?v=3176"></script>
 <script id="js-3133" src="eco3133.js?v=3170"></script>
 
 <!-- 3.143 · Diseño único de Logística: menú por grupos, mismo encabezado y mismos botones. Maqueta aprobada por Álvaro el 24 dic. -->
