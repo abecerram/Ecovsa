@@ -1,0 +1,12 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Visor</title></head><body><script>
+/* Marco del visor de pantallas del SOC. Corre aislado (sandbox sin allow-same-origin): no ve la sesión, ni lo guardado en el navegador, ni la página de afuera.
+   Recibe de afuera el texto de la pantalla y sus ejemplos, y la escribe aquí. Sola no hace nada. */
+(function () {
+  if (parent === window) return;
+  var aislado = false; try { void localStorage.length; } catch (e) { aislado = true; } if (!aislado) return;
+  addEventListener('message', function una(e) { var m = e.data; if (e.source !== parent || !m || m.visor !== 1) return; removeEventListener('message', una);
+    window.VSM = { cfg: m.cfg, datos: m.datos, afuera: parent }; try { history.replaceState(null, '', m.cfg.ruta); } catch (x) {}
+    document.open(); document.write(m.html); document.close(); });
+  parent.postMessage({ visor: 'listo' }, '*');
+})();
+</script></body></html>
