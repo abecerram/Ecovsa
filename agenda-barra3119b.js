@@ -220,20 +220,7 @@
     BU.cerrar(true);
     ocultarAviso();
     if (window.EcovsaAgendaPantallas?.abrir(destino)) return;
-    if (window.AG119 && window.MK && location.pathname.endsWith('/Agenda.html')) {
-      try {
-        const id = /^#(?:me|yo)-(-?\d+)$/.exec(destino)?.[1];
-        if (id) {
-          await window.MK.recargar();
-          if (sesion() === llave && habilitada()) window.AG119.abrir(Number(id));
-        } else if (destino === '#nuevo') window.AG119.nuevo();
-        else window.MK.ir('cal');
-      } catch {
-        error = true;
-        abrir();
-      }
-      return;
-    }
+    if (window.EcovsaAgendaEquipo?.montada()) { window.EcovsaAgendaEquipo.abrir(destino); return; }
     const url = 'Agenda.html' + destino;
     if (!aurora.abrirRuta?.(url)) location.assign(url);
   }
@@ -589,7 +576,7 @@
       ir('#nuevo');
     }
   });
-  window.EcovsaAgendaBarra = { actualizar: () => consultar(true) };
+  window.EcovsaAgendaBarra = { actualizar: () => consultar(true), base: () => base };
   window.addEventListener('storage', e => {
     if (e.key === 'ecovsa_pin') { limpiar(); montar(); }
     else if (base && e.key === claveLecturas()) { leidas = leerMarcas(); operativas = cargarOperativas(); pintarBoton(); pintarPanel(); }
