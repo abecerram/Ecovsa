@@ -4772,14 +4772,14 @@ function abrirJornadaConRevision_(){
     if(r && r.bloqueado){ JV.vista = "bloqueo"; JV.bloqueo = r.bloqueo; JV.bloqueoEn = JV.bloqueoEn || ahoraHM(); jvGuardar_(); pintarBloqueo_(); return; }
     if(!r || !r.ok){ toast((r && r.error) || "No se pudo iniciar"); return; }
     RUTA.vehiculo = veh; guardarLocal(K_PAR, RUTA);
-    JORNADA = { jornadaId: r.jornadaId, kmInicio: km, horaInicio: hora, vehiculo: veh, fecha: RUTA.fecha || hoyISO(),
+    JORNADA = { jornadaId: r.jornadaId, kmInicio: km, horaInicio: hora, vehiculo: veh, fecha: hoyISO(),
                 tanque: JV.tanque, revisionId: JV.revisionId, cerrada: false };
     guardarLocal(K_JOR, JORNADA);
     JV = jvNuevo_(veh); JV.vista = "tablero"; jvGuardar_();
     if(r.aviso) toast(r.aviso); else toast("Jornada iniciada ✓ · buen viaje");
     renderJornada();
   }).withFailureHandler(function(){ toast("Sin señal: no se pudo iniciar la jornada"); })
-    .api_abrirJornada(PIN, { kmInicio: km, vehiculo: veh, fecha: RUTA.fecha || hoyISO(), horaInicio: hora,
+    .api_abrirJornada(PIN, { kmInicio: km, vehiculo: veh, fecha: hoyISO(), horaInicio: hora,
                              tanque: JV.tanque, revisionId: JV.revisionId });
 }
 
@@ -6666,7 +6666,7 @@ function crPintar_(){
     '<div><b>' + N.hechas + '/' + N.total + '</b><span>paradas hechas</span><em class="' + (sin ? "dn" : "up") + '">' + (N.total ? Math.round(N.hechas / N.total * 100) + '%' : '—') + (sin ? ' · ' + sin + ' sin hacer' : '') + '</em></div>' +
     '<div><b>' + nIni_(N.kg) + '</b><span>kg</span><em class="' + (dk === null ? "" : (dk >= 0 ? "up" : "dn")) + '">' + (dk === null ? "sin periodo anterior" : (dk >= 0 ? "▲ " : "▼ ") + Math.abs(dk) + '% vs anterior') + '</em></div>' +
     '<div><b>' + N.rutas + '</b><span>rutas</span><em class="' + (N.terminadas ? "dn" : "") + '">' + (N.terminadas ? N.terminadas + ' terminó antes' : 'ninguna terminó antes') + '</em></div>' +
-    '<div><b>' + nIni_(N.km) + '</b><span>km</span><em>' + N.jornadas + ' jornadas</em></div>' +
+    '<div><b>' + nIni_(N.km) + '</b><span>km</span><em>' + N.jornadas + ' jornadas' + (N.kmViajes ? ' · ' + nIni_(N.kmViajes) + ' km en viajes sin clientes' : '') + '</em></div>' +
     '<div><b>' + (N.jornadaProm ? Math.floor(N.jornadaProm / 60) + ' h ' + ("0" + N.jornadaProm % 60).slice(-2) : '—') + '</b><span>jornada promedio</span><em>' + (N.salidaProm ? 'salida ' + N.salidaProm : '') + '</em></div>' +
     '<div><b>' + (N.estrictos ? Math.round(N.estrictosOk / N.estrictos * 100) + '%' : '—') + '</b><span>horarios cumplidos</span><em class="' + (N.fueraHorario ? "dn" : "") + '">' + (N.fueraHorario ? N.fueraHorario + ' fuera de horario' : (N.estrictos ? 'todos a tiempo' : 'sin horarios estrictos')) + '</em></div></div>';
   h += '<div class="cr-tabs">' + [["tl","Línea de tiempo"],["an","Análisis de tiempos"],["li","Lista"]].map(function(t){ return '<button class="' + (CR_TAB === t[0] ? "on" : "") + '" onclick="CR_TAB=\'' + t[0] + '\';crPintar_()">' + t[1] + '</button>'; }).join("") + '</div>';
@@ -6699,6 +6699,8 @@ function crPuntos_(r, E){
   if(r.estado === "terminada" && r.cerradaEn) h += '<span class="cr-x" style="left:' + crPos_(r.cerradaEn, E) + '%">⛔</span>';
   return h;
 }
+/* los kilómetros de un viaje: los del odómetro de su jornada; con la jornada abierta, todavía no hay */
+function crKm_(r){ var j = r.jor; return j && j.abierta ? (r.fecha === hoyISO() ? 'en curso' : 'jornada sin cerrar') : r.km ? nIni_(r.km) + ' km' + (j && j.compartida ? ' con otro viaje' : '') : 'sin kilómetros'; }
 function crLinea_(){
   var E = crEscala_(), hrs = [];
   for(var m = E[0]; m <= E[1]; m += 120) hrs.push(m);
@@ -6706,12 +6708,12 @@ function crLinea_(){
     return CR.rutas.map(function(r){
       var cls = { completa: "", terminada: "r", pendientes: "a", encurso: "b" }[r.estado];
       return '<div class="cr-mc ' + cls + '" onclick="crAbrir_(\'' + r.rutaId + '\')"><div class="h1"><span>' + esc(nombreDia_(r.fecha)) + ' · ' + esc(String(r.conductor).split(" ")[0]) + '</span><span>' + r.hechas + '/' + r.total + '</span></div>' +
-        '<div class="h2">' + esc(r.vehiculo) + ' · ' + nIni_(r.kg) + ' kg · ' + nIni_(r.km) + ' km · ' + esc(crEstTxt_(r)) + '</div><div class="cr-trk" style="margin-top:6px">' + crPuntos_(r, E) + '</div></div>';
+        '<div class="h2">' + esc(r.vehiculo) + ' · ' + nIni_(r.kg) + ' kg · ' + crKm_(r) + ' · ' + esc(crEstTxt_(r)) + '</div><div class="cr-trk" style="margin-top:6px">' + crPuntos_(r, E) + '</div></div>';
     }).join("") + '<div class="cr-tip" id="cr-tip"></div>';
   }
   return '<div class="cr-card"><div class="cr-tl h"><span>Ruta</span><div class="hrs">' + hrs.map(function(m){ return '<span style="left:' + ((m - E[0]) / (E[1] - E[0]) * 100) + '%">' + plHH_(m).replace(/^0/, "") + '</span>'; }).join("") + '</div><span style="text-align:right">Resultado</span></div>' +
     CR.rutas.map(function(r){
-      return '<div class="cr-tl cr-fila' + (CR_SEL === r.rutaId ? " sel" : "") + '" onclick="crAbrir_(\'' + r.rutaId + '\')"><div class="who"><b>' + esc(nombreDia_(r.fecha)) + ' · ' + esc(String(r.conductor).split(" ")[0]) + '</b><span>' + esc(r.vehiculo) + ' · ' + nIni_(r.kg) + ' kg · ' + nIni_(r.km) + ' km</span></div>' +
+      return '<div class="cr-tl cr-fila' + (CR_SEL === r.rutaId ? " sel" : "") + '" onclick="crAbrir_(\'' + r.rutaId + '\')"><div class="who"><b>' + esc(nombreDia_(r.fecha)) + ' · ' + esc(String(r.conductor).split(" ")[0]) + '</b><span>' + esc(r.vehiculo) + ' · ' + nIni_(r.kg) + ' kg · ' + crKm_(r) + '</span></div>' +
         '<div class="cr-trk">' + crPuntos_(r, E) + '</div><div class="res">' + r.hechas + '/' + r.total + '<small>' + esc(crEstTxt_(r)) + '</small></div></div>';
     }).join("") +
     '<div class="cr-leg"><span><span class="pl-dot recurrentes"></span>hecha</span><span><span class="pl-dot tocan"></span>fuera de horario</span><span style="color:var(--ini-rojo)">○ no se hizo</span><span>▬ jornada</span><span>Pasa el cursor por una parada · toca una fila para abrirla</span></div>' +
@@ -6752,7 +6754,7 @@ function crDetalle_(r){
   });
   z += '</div>';
   var h = (esEscritorio_() ? '' : '') + '<div class="ini-pt" style="font-size:19px">' + D[d.getDay()] + ' ' + d.getDate() + ' · ' + esc(r.conductor) + ' · ' + esc(r.vehiculo) + '</div>' +
-    '<div class="ini-ps">Salió ' + esc(r.salida || "—") + (r.salidaPlan ? ' (plan ' + esc(r.salidaPlan) + ')' : '') + ' · regresó ' + esc(r.llegada || "—") + (r.regresoPlan ? ' (plan ' + esc(r.regresoPlan) + ')' : '') + ' · ' + r.hechas + ' de ' + r.total + ' · ' + nIni_(r.kg) + ' kg · ' + nIni_(r.km) + ' km' + (r.real && r.real.km ? ' · ' + nIni_(r.real.km, 1) + ' km por carretera' : (r.kmPlan ? ' · plan ' + nIni_(r.kmPlan, 1) + ' km por carretera' : '')) + (r.fueraHorario ? ' · ' + r.fueraHorario + ' fuera de horario' : '') + (r.estado === "terminada" ? ' · terminó antes' + (r.motivo ? ': ' + esc(r.motivo) : '') : '') + '</div>' +
+    '<div class="ini-ps">Salió ' + esc(r.salida || "—") + (r.salidaPlan ? ' (plan ' + esc(r.salidaPlan) + ')' : '') + ' · regresó ' + esc(r.llegada || "—") + (r.regresoPlan ? ' (plan ' + esc(r.regresoPlan) + ')' : '') + ' · ' + r.hechas + ' de ' + r.total + ' · ' + nIni_(r.kg) + ' kg · ' + crKm_(r) + (r.real && r.real.km ? ' · ' + nIni_(r.real.km, 1) + ' km por carretera' : (r.kmPlan ? ' · plan ' + nIni_(r.kmPlan, 1) + ' km por carretera' : '')) + (r.fueraHorario ? ' · ' + r.fueraHorario + ' fuera de horario' : '') + (r.estado === "terminada" ? ' · terminó antes' + (r.motivo ? ': ' + esc(r.motivo) : '') : '') + '</div>' +
     '<div class="cr-leg" style="margin-top:0"><span>○ hora planeada</span><span style="color:var(--ini-verde)">▬ tiempo en sitio real</span><span style="color:var(--ini-morado)">▬ más largo de lo normal</span><span style="color:#8A6300">▬ fuera de horario</span></div>' +
     (planes.length ? '' : '<div style="font-size:11.5px;color:var(--ini-gris);margin-top:4px">Esta ruta se publicó antes del planificador nuevo: no tiene hora planeada.</div>') + z;
   var sin = r.paradas.filter(function(p){ return !p.hecha; });
@@ -6822,7 +6824,7 @@ function crJornada_(rid){
   var r = CR.rutas.find(function(x){ return x.rutaId === rid; });
   abrirHojaIni_('<div class="ini-pt">⛽ Jornada y revisión</div><div class="ini-ps">' + esc(r.conductor) + ' · ' + esc(r.vehiculo) + ' · ' + esc(nombreDia_(r.fecha)) + '</div>' +
     '<div class="ini-dato"><b>Salida</b><span>' + esc(r.salida || "sin jornada") + (r.salidaPlan ? ' · plan ' + esc(r.salidaPlan) : '') + '</span></div><div class="ini-dato"><b>Regreso</b><span>' + esc(r.llegada || "—") + (r.regresoPlan ? ' · plan ' + esc(r.regresoPlan) : '') + '</span></div>' +
-    '<div class="ini-dato"><b>Kilómetros (odómetro)</b><span>' + nIni_(r.km) + ' km</span></div>' +
+    '<div class="ini-dato"><b>Kilómetros (odómetro)</b><span>' + crKm_(r) + '</span></div>' +
     (r.real && r.real.km ? '<div class="ini-dato"><b>Por carretera (recorrido real)</b><span>' + nIni_(r.real.km, 1) + ' km</span></div>' : (r.kmPlan ? '<div class="ini-dato"><b>Por carretera (plan de la ruta)</b><span>' + nIni_(r.kmPlan, 1) + ' km</span></div>' : '')) +
     '<div class="ini-dato"><b>Revisión de salida</b><span>' + (r.revisionSalida ? '✓ hecha' : 'no registrada') + '</span></div><div class="ini-dato"><b>Revisión de cierre</b><span>' + (r.revisionCierre ? '✓ hecha' : 'no registrada') + '</span></div>' +
     '<button class="ini-ok sec" style="margin-top:12px" onclick="cerrarHojaIni_();FL_SEL=\'' + esc(r.vehiculo) + '\';FL_FT=\'Revisiones\';mostrarTab(\'flota\')">Ver las revisiones de ' + esc(r.vehiculo) + '</button>');
@@ -6857,7 +6859,7 @@ function crGuardarTiempo_(id){
 }
 function crLista_(){
   return '<div class="cr-card"><table class="cr-tb"><tr><th>Día</th><th>Conductor</th><th>Camión</th><th>Paradas</th><th>kg</th><th>km</th><th>Salida</th><th>Regreso</th><th>Resultado</th></tr>' + CR.rutas.map(function(r){
-    return '<tr class="cl" onclick="CR_TAB=\'tl\';crAbrir_(\'' + r.rutaId + '\')"><td><b>' + esc(nombreDia_(r.fecha)) + '</b></td><td>' + esc(r.conductor) + '</td><td>' + esc(r.vehiculo) + '</td><td>' + r.hechas + '/' + r.total + '</td><td>' + nIni_(r.kg) + '</td><td>' + nIni_(r.km) + '</td><td>' + esc(r.salida || "—") + '</td><td>' + esc(r.llegada || "—") + '</td><td style="color:' + (r.estado === "completa" ? "var(--ini-verde)" : (r.estado === "terminada" ? "var(--ini-rojo)" : "#8A6300")) + '">' + esc(crEstTxt_(r)) + '</td></tr>'; }).join("") + '</table></div>';
+    return '<tr class="cl" onclick="CR_TAB=\'tl\';crAbrir_(\'' + r.rutaId + '\')"><td><b>' + esc(nombreDia_(r.fecha)) + '</b></td><td>' + esc(r.conductor) + '</td><td>' + esc(r.vehiculo) + '</td><td>' + r.hechas + '/' + r.total + '</td><td>' + nIni_(r.kg) + '</td><td>' + (r.jor && r.jor.abierta ? 'En curso' : r.km ? nIni_(r.km) : '—') + '</td><td>' + esc(r.salida || "—") + '</td><td>' + esc(r.llegada || "—") + '</td><td style="color:' + (r.estado === "completa" ? "var(--ini-verde)" : (r.estado === "terminada" ? "var(--ini-rojo)" : "#8A6300")) + '">' + esc(crEstTxt_(r)) + '</td></tr>'; }).join("") + '</table></div>';
 }
 
 /* ═══════ FLOTA ═════════════════════════════════════════════════════ */
@@ -9510,7 +9512,7 @@ if(r&&r.ok){
 
 RUTA.vehiculo = vehSel;
 
-JORNADA={jornadaId:r.jornadaId,kmInicio:parseFloat(km),horaInicio:ahoraHM(),vehiculo:vehSel,fecha:RUTA.fecha||hoyISO(),cerrada:false};
+JORNADA={jornadaId:r.jornadaId,kmInicio:parseFloat(km),horaInicio:ahoraHM(),vehiculo:vehSel,fecha:hoyISO(),cerrada:false};
 
 guardarLocal(K_JOR,JORNADA); guardarLocal(K_PAR,RUTA); renderJornada(); toast("Inicio de ruta registrado ✓");
 
@@ -9518,7 +9520,7 @@ guardarLocal(K_JOR,JORNADA); guardarLocal(K_PAR,RUTA); renderJornada(); toast("I
 
 })
 
-.api_abrirJornada(PIN,{kmInicio:parseFloat(km),vehiculo:vehSel,fecha:RUTA.fecha||hoyISO(),horaInicio:ahoraHM()});
+.api_abrirJornada(PIN,{kmInicio:parseFloat(km),vehiculo:vehSel,fecha:hoyISO(),horaInicio:ahoraHM()});
 
 }
 
@@ -17050,7 +17052,7 @@ UB37.app = function(){ return !!(window.EcovsaApp && EcovsaApp.iniciar); };
 UB37.appEstado = function(){ try{ return JSON.parse(EcovsaApp.estado()) || {}; }catch(e){ return {}; } };
 UB37.avisoApp = function(){
   if(!UB37.app() || !UB37.activo) return;
-  var P = RUTA.paradas || [], s = siguientePendiente(0), c = s >= 0 ? cli(P[s].clienteId) : null;
+  var P = (RUTA && RUTA.paradas) || [], s = P.length ? siguientePendiente(0) : -1, c = s >= 0 ? cli(P[s].clienteId) : null;
   var t = s >= 0 ? "Ruta en curso · Parada " + (s + 1) + " de " + P.length : "Ruta en curso";
   var x = c ? "Siguiente: " + c.nombre : "Toca para volver a tu ruta", k = t + "|" + x + "|" + UB37.destino();
   if(k === UB37._aviso) return; UB37._aviso = k;
@@ -17065,33 +17067,49 @@ UB37.rutaViva = function(){
   if((RUTA.fecha || "") !== hoyISO()) return false;
   return (RUTA.paradas || []).some(function(p){ return !pAtendida_(p); });
 };
+/* el viaje de hoy al que van los puntos: el que está en pantalla o, si el conductor lo quitó del tablero o abrió el de
+   otro día, el que ya venía compartiendo (su credencial de hoy). Vacío: salió sin ruta, por ejemplo a planta, y el
+   servidor lo une a la jornada abierta. Así no se pierde ni el regreso a la base ni el viaje a planta. */
+UB37.rutaPts = function(){
+  if(RUTA && RUTA.rutaId && (RUTA.fecha || "") === hoyISO()) return RUTA.rutaId;
+  var c = UB37.cred, n = function(x){ return String(x || "").trim().toLowerCase(); };
+  return c && c.fecha === hoyISO() && n(c.quien) === n(USUARIO && USUARIO.nombre) ? c.ruta : "";
+};
 UB37.toca = function(){
+  /* cerró la jornada de hoy: se apaga aunque hayan quedado paradas sin hacer, hasta que abra otra */
+  try{ if(window.JORNADA && JORNADA.cerrada && JORNADA.fecha === hoyISO()) return false; }catch(e){}
   if(UB37.rutaViva()) return true;
-  if(!PIN || esSupervisor() || !RUTA || !RUTA.rutaId || (RUTA.fecha || "") !== hoyISO()) return false;
-  return UB37.jornadaViva();
+  return !!PIN && !esSupervisor() && UB37.jornadaViva();
 };
 /* el evento «fin» sigue marcando cuándo terminó la ruta (lo usan el análisis de rutas y el mapa), una sola vez por ruta */
 UB37.finRuta = function(){
-  var k = (RUTA && RUTA.rutaId ? RUTA.rutaId : "") + "|" + hoyISO();
+  var k = (UB37.cred ? UB37.cred.ruta : RUTA && RUTA.rutaId ? RUTA.rutaId : "") + "|" + hoyISO();
   try{ if(localStorage.getItem("eco_ubi37_fin") === k) return; localStorage.setItem("eco_ubi37_fin", k); }catch(e){}
   UB37.evento("fin");
 };
 UB37.destino = function(){
   if(NV37.abierta() && NV37.cid > 0) return String(NV37.cid);
-  var s = siguientePendiente(0); return s >= 0 ? String(RUTA.paradas[s].clienteId) : "";
+  var s = RUTA && (RUTA.paradas || []).length ? siguientePendiente(0) : -1; return s >= 0 ? String(RUTA.paradas[s].clienteId) : "";
 };
 UB37.revisar = function(){
   if(!UB37.toca()){
     if(UB37.activo){ UB37.finRuta(); UB37.activo = false; if(UB37.app()) try{ EcovsaApp.detener(); }catch(e){} }
     UB37.chip(); return;
   }
-  if(UB37.activo){ if(!UB37.rutaViva()) UB37.finRuta(); return; }
-  if(UB37.cred && UB37.cred.ruta === RUTA.rutaId && UB37.aceptado){ UB37.arrancar(); return; }
+  var id = UB37.rutaPts(), suya = !!(id && UB37.cred && UB37.cred.ruta === id);
+  if(UB37.activo){
+    if(suya || !UB37.rutaViva()){
+      /* «fin» solo si la que se terminó es la que se está compartiendo, no porque en pantalla haya otra */
+      if(suya && RUTA && RUTA.rutaId === id && (RUTA.paradas || []).length && !UB37.rutaViva()) UB37.finRuta();
+      return;
+    }
+    /* empezó otra ruta de hoy: sigue compartiendo mientras llega la credencial de la nueva */
+  } else if(suya && UB37.aceptado){ UB37.arrancar(); return; }
   if(UB37.pidiendo) return;
   UB37.pidiendo = true;
-  llamar37_("api_ubiCredencial", PIN, RUTA.rutaId).then(function(r){
+  llamar37_("api_ubiCredencial", PIN, id).then(function(r){
     UB37.pidiendo = false;
-    if(!r || !r.ok || !r.activo){ UB37.cred = null; UB37.chip(); return; }
+    if(!r || !r.ok || !r.activo){ if(!UB37.activo) UB37.cred = null; UB37.chip(); return; }
     UB37.cred = r.cred; UB37.aceptado = !!r.aceptado; UB37.cadaSeg = r.cadaSeg || 60; UB37.cadaM = r.cadaM || 200; UB37.guardar();
     if(UB37.aceptado) UB37.arrancar(); else { UB37.chip(); if(!UB37.preguntado) UB37.explicar(); }
   }, function(){ UB37.pidiendo = false; UB37.chip(); });
@@ -19670,9 +19688,9 @@ I40.mapa = function(){
 /* ── los 4 números de hoy ── */
 I40.nums = function(){
   var t = INI.totales || {}, R = I40.rutas(), km = 0, atr = 0, at = [];
-  ((I40.md && I40.md.camiones) || []).forEach(function(x){ km += Number(x.km) || 0; });
+  km = Number(t.km) || 0;
   R.forEach(function(r){ r.paradas.forEach(function(p){ if(mdAtrasada40_(p)){ atr++; at.push(p.nombre); } }); });
-  return '<div class="i40-nums">' + [[(t.hechas || 0) + ' de ' + (t.total || 0), 'paradas hechas', (t.pct || 0) + '% de lo de hoy'], [nIni_(t.kg || 0, 1) + ' kg', 'recogidos hoy', (t.hechas || 0) + (t.hechas === 1 ? ' recibo' : ' recibos')], [nIni_(km, 1) + ' km', 'recorridos hoy', 'medidos con el GPS'], [atr, atr === 1 ? 'atrasada' : 'atrasadas', atr ? esc(at[0]) + (atr > 1 ? ' y ' + (atr - 1) + ' más' : '') : 'ninguna', atr ? 'am' : '']]
+  return '<div class="i40-nums">' + [[(t.hechas || 0) + ' de ' + (t.total || 0), 'paradas hechas', (t.pct || 0) + '% de lo de hoy'], [nIni_(t.kg || 0, 1) + ' kg', 'recogidos hoy', (t.hechas || 0) + (t.hechas === 1 ? ' recibo' : ' recibos')], [nIni_(km, 1) + ' km', 'recorridos hoy', km ? 'del odómetro, jornadas cerradas' : 'salen al cerrar la jornada'], [atr, atr === 1 ? 'atrasada' : 'atrasadas', atr ? esc(at[0]) + (atr > 1 ? ' y ' + (atr - 1) + ' más' : '') : 'ninguna', atr ? 'am' : '']]
     .map(function(n){ return '<div class="' + (n[3] || '') + '"><b>' + n[0] + '</b><span>' + n[1] + '</span><small>' + n[2] + '</small></div>'; }).join("") + '</div>';
 };
 /* ── lo que pasó hoy (lo mismo que los avisos del teléfono) ── */
@@ -27494,7 +27512,7 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
 .ca-hb b{text-align:right;color:var(--tm-tinta,#0f2140)}
 .ca-hm{display:grid;gap:3px;align-items:center;margin-bottom:3px}.ca-hm .hd{font-size:10px;color:var(--tm-gris2,#8a96a8);text-align:center;line-height:1.15}
 .ca-hm .hn b{display:block;font-size:12.5px;color:var(--tm-tinta,#0f2140)}.ca-hm .hn small{font-size:11px;color:var(--tm-gris2,#8a96a8)}
-.ca-hm i{display:block;height:28px;border-radius:5px}
+.ca-hm i{display:block;height:28px;border-radius:5px}@media(max-width:760px){:has(> .ca-hm){overflow-x:auto}}
 .ca-tip{position:fixed;pointer-events:none;background:var(--tm-tarjeta,#fff);color:var(--tm-tinta,#0f2140);border:1px solid var(--tm-linea,#e1e6ee);box-shadow:0 6px 18px rgba(20,48,107,.14);font-size:12px;font-weight:700;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .12s;z-index:9000;white-space:nowrap}
 .ca-slot{margin-top:4px}
 .ca-slot #cr-cuerpo .cr-kp{display:none}
@@ -27886,7 +27904,7 @@ function caPintar_(soloComp){
   var c = $("ca-cuerpo"); if(!c || !CA.d) return;
   if(soloComp){ var p = c.querySelector(".ca-c"); if(p && CA.parte === "res"){ c.classList.remove("go"); p.innerHTML = '<div class="ca-et">' + caIc_("kg") + 'Kilos recogidos · comparado</div>' + caComparar_(); void c.offsetWidth; requestAnimationFrame(function(){ c.classList.add("go"); }); return; } }
   caGuardar_(); c.classList.remove("go");
-  c.innerHTML = caFranja_() + CA_PARTES[CA.parte]();
+  c.innerHTML = caFranja_() + CA_PARTES[CA.parte]() + (CA.parte === "tie" || CA.parte === "gps" ? caViajes_() : "");
   c.querySelectorAll(".ca-c").forEach(function(x, i){ x.style.transitionDelay = (i * 0.05).toFixed(2) + "s"; });
   if(CA.parte === "tie"){ var s = $("ca-slot-tie"), cr = $("cr-cuerpo"); if(s && cr){ s.appendChild(cr); cr.style.display = ""; CR = caCR_(); try{ crPintarCab_(); crPintar_(); }catch(e){ console.warn(e); } caSub_(); } }
   alertasTiempos2B(c); if(CA.parte === "tie") activarTiempos2B(c);
@@ -27895,6 +27913,21 @@ function caPintar_(soloComp){
   void c.offsetWidth; requestAnimationFrame(function(){ c.classList.add("go"); caContar_(); });
 }
 function caContar_(){ var red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; document.querySelectorAll("#ca-cuerpo .ca-cn").forEach(function(el){ var fin = +el.dataset.v, d = +el.dataset.d, t0 = null; if(red) return; (function p(ts){ if(!t0) t0 = ts; var k = Math.min(1, (ts - t0) / 1100), e = 1 - Math.pow(1 - k, 3); el.textContent = caF_(fin * e, d); if(k < 1) requestAnimationFrame(p); })(performance.now()); }); }
+/* Los viajes que no pasan por clientes: a planta (creados, o reconocidos por su acta) y las jornadas sin ruta. Cada uno con lo suyo. */
+function caViajes_(){
+  var V = ((CA.d && CA.d.cierre) || {}).viajes || []; if(!V.length) return '';
+  var L = V.slice().reverse(), hoy = CA.d.hoy, cel = !esEscritorio_(), km = CA.d.cierre.numeros.kmViajes || 0, kg = V.reduce(function(s, v){ return s + ((v.jor && v.jor.actas) || []).reduce(function(a, x){ return a + x.kg; }, 0); }, 0);
+  var F = L.map(function(v){
+    var j = v.jor, A = (j && j.actas) || [], ab = j && j.abierta, otro = v.clase === 'otro';
+    return ['<b>' + caDia_(v.fecha) + '</b><small>' + esc(v.conductor) + ' · ' + esc(v.vehiculo) + '</small>', '<b>' + (otro ? 'Recorrido sin ruta' : esc(v.destino || 'Planta')) + '</b><small>' + (otro ? 'sin ruta ni acta ese día' : v.sinCrear ? 'reconocido por su acta' : 'viaje programado') + '</small>',
+      v.salida ? H12_(v.salida) : '—', v.llegada ? H12_(v.llegada) : ab ? (v.fecha === hoy ? 'En curso' : 'Sin cerrar') : '—', ab ? (v.fecha === hoy ? 'En curso' : 'Sin cerrar') : v.km ? '<b>' + caF_(v.km) + '</b>' + (j.compartida ? '<small>con la ruta de ese día</small>' : '') : j ? '—' : 'Sin jornada',
+      A.length ? '<b>' + caF_(A.reduce(function(s, x){ return s + x.kg; }, 0), 1) + '</b>' : '—', A.length ? A.map(function(x){ return esc(x.acta) + (x.hora ? '<small>' + H12_(x.hora) + '</small>' : ''); }).join('') : otro ? '—' : 'Sin acta'];
+  });
+  var T = ['Día', 'Viaje', 'Salida', 'Regreso', 'Kilómetros', 'Kilos entregados', 'Acta'];
+  return '<style>#ca-cuerpo .ca-vj .ca-tb th:nth-child(2),#ca-cuerpo .ca-vj .ca-tb td:nth-child(2){text-align:left}.ca-vj .ca-pcs{margin-top:10px}</style><div class="ca-c ca-vj" style="margin-top:14px"><div class="ca-et">' + caIc_('ruta') + 'Viajes a planta y recorridos sin clientes<span class="r">' + caF_(km) + ' km' + (kg ? ' · ' + caF_(kg, 1) + ' kg entregados' : '') + '</span></div>' +
+    (cel ? '<div class="ca-pcs">' + F.map(function(f){ return '<div class="ca-pc"><div class="ca-pc1"><span>' + f[0] + '</span></div><div class="ca-pc2">' + f.slice(1).map(function(x, i){ return '<div><small class="k">' + T[i + 1] + '</small>' + x + '</div>'; }).join('') + '</div></div>'; }).join('') + '</div>' : caTabla_(T, F)) + '</div>';
+}
+function H12_(h){ var m = plMin_(h); if(m === null) return esc(h); var k = Math.floor(m / 60); return ((k + 11) % 12 + 1) + ':' + ('0' + m % 60).slice(-2) + (k < 12 ? ' a. m.' : ' p. m.'); }
 function caCR_(){ var d = CA.d, k = d.cierre; return { ok: true, hoy: d.hoy, desde: d.desde, hasta: d.hasta, anterior: {}, conductor: "", numeros: k.numeros, rutas: k.rutas, tiempos: k.tiempos, clientes: k.clientesT, conductores: k.conductoresT, llama: k.llama, operadores: k.operadores, base: k.base, google: k.google }; }
 function caSub_(){ var s = $("cr-sub"); if(!s || !CA.d) return; var n = { res: "Resumen", rec: "Lo recogido", cli: "Por cliente", tie: "Tiempos", gps: "GPS de la ruta", com: "Comparar conductores", car: "Carga de trabajo", fuel: "Combustible" }[CA.parte];
   s.textContent = n + " · " + (CA.d.desde === CA.d.hasta ? caDia_(CA.d.desde) : "del " + caDia_(CA.d.desde) + " al " + caDia_(CA.d.hasta)); }
@@ -28580,7 +28613,7 @@ window.addEventListener('resize',p399Alto_);
 <!-- 3.119a · Actividades recibidas en Mi día de Logística -->
 <script id="js-3119a-agenda" src="agenda-logistica3119a.js?v=3119a"></script>
 <!-- 3.155 · Combustible por ruta, en Cierre y análisis. Maqueta aprobada por Álvaro el 25 dic. -->
-<script src="combustible-rutas.js?v=3155"></script>
+<script src="combustible-rutas.js?v=3183"></script>
 
 <!-- 3.133 · Eco, el agente de Logística (fase 1): reemplaza al asistente de rutas; maqueta v2 aprobada por Álvaro el 16 dic. -->
 <link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3150">
@@ -28602,11 +28635,11 @@ window.addEventListener('resize',p399Alto_);
 <script id="js-3147" src="planificar-2.js?v=3157"></script>
 
 <!-- 3.157 · Mapa del día, con el mapa grande de Planificar. Va después de planificar-2.js porque usa sus piezas. Maqueta aprobada por Álvaro el 25 dic. -->
-<script id="js-3157" src="mapa-dia.js?v=3168"></script>
+<script id="js-3157" src="mapa-dia.js?v=3183"></script>
 
 <!-- 3.159 · Inicio de Logística, el Tablero. Va al final: reemplaza el Inicio de la computadora y «Mi día» del teléfono. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3159" rel="stylesheet" href="tablero-inicio.css?v=3163">
-<script id="js-3159" src="tablero-inicio.js?v=3168"></script>
+<script id="js-3159" src="tablero-inicio.js?v=3183"></script>
 
 <!-- 3.161 · Entregas a planta, la línea (antes Disposición final). Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3161" rel="stylesheet" href="entregas-planta.css?v=3170">
@@ -28620,7 +28653,7 @@ window.addEventListener('resize',p399Alto_);
 <link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3181">
 <script id="js-3164" src="recibos-envio.js?v=3181"></script>
 <link id="estilo-3165" rel="stylesheet" href="gps-ruta.css?v=3165">
-<script id="js-3165" src="gps-ruta.js?v=3165"></script>
+<script id="js-3165" src="gps-ruta.js?v=3183"></script>
 
 <!-- 3.166 · Flota y mantenimiento: la ficha de cada camión, con su foto o en 3D, y la hoja del mecánico que se llena sola. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3166" rel="stylesheet" href="flota-ficha.css?v=3166">

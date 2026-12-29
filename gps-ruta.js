@@ -18,6 +18,8 @@ window.GpsRuta = (function () {
   function mDe(s) { var d = new Date(s * 1000 - 5 * 36e5); return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60; }
   function ll(p) { return m36LL_(p.lat, p.lng) ? [Number(p.lat), Number(p.lng)] : null; }
   function acc(f) { return 'GpsRuta.' + f; }
+  function esHoy() { return D.ruta.fecha === hoyISO(); }
+  function sinCli(r) { return r.tipo === 'planta' ? 'viaje a planta' : r.tipo === 'otro' ? 'recorrido sin ruta' : ''; }
   function abierta() { return !!(D && $('gx') && $('e41-cuerpo') && $('e41-cuerpo').contains($('gx'))); }
 
   /* ════════ cargar: la ruta anterior se queda a la vista hasta que llega la nueva ════════ */
@@ -50,25 +52,27 @@ window.GpsRuta = (function () {
   function ajusta() { if (!abierta()) { if (E.ro) E.ro.disconnect(); return; } var w = $('gx-z').clientWidth; if (!w || w === E.w) return; linea(); pone(); pastillas(); if (map) map.invalidateSize({ pan: false }); }
   function pastillas() { pastilla($('gx-mo'), E.modo); pastilla($('gx-vx'), String(E.vx)); }
 
+  function may1(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function cabeza() {
     var L = (D.recientes || []).slice(), id = D.ruta.rutaId, k = L.findIndex(function (x) { return x.rutaId === id; }); if (k < 0) { L.unshift(D.ruta); k = 0; }
     var ir = function (q, t, ic) { return '<button type="button" class="pn-ic" ' + (L[q] ? 'onclick="' + acc("ruta('" + att(L[q].rutaId) + "')") + '"' : 'disabled') + ' aria-label="' + t + '" title="' + t + '">' + ic + '</button>'; }, u = min(R.ultimo), up = min(R.ultimoPlan);
-    var t = !V.length ? 'Todavía no hay visitas marcadas.' : !R.cambio ? (V.length === 1 ? 'Una visita.' : 'Siguió el orden del plan.') : 'Visitó <b>' + R.cambio + ' de ' + n(R.visitas, 'cliente', 'clientes') + '</b> en otro orden.';
-    if (u !== null && up !== null && V.length === P.length) t += ' Llegó al último ' + (Math.abs(u - up) < 6 ? 'a la hora del plan' : dur(u - up) + (u < up ? ' antes' : ' después') + ' de lo planeado') + '.';
+    var A = R.actas || [], t = sinCli(D.ruta) ? may1(sinCli(D.ruta)) + (A.length ? '. Entregó <b>' + num(A.reduce(function (s, x) { return s + x.kg; }, 0)) + ' kg</b>' + (A[0].hora ? ' a las ' + H(min(A[0].hora)) : '') + ', acta ' + esc(A[0].acta) + '.' : '.') : !V.length ? 'Todavía no hay visitas marcadas.' : !R.cambio ? (V.length === 1 ? 'Una visita.' : 'Siguió el orden del plan.') : 'Visitó <b>' + R.cambio + ' de ' + n(R.visitas, 'cliente', 'clientes') + '</b> en otro orden.';
+    if (u !== null && up !== null && V.length && V.length === P.length) t += ' Llegó al último ' + (Math.abs(u - up) < 6 ? 'a la hora del plan' : dur(u - up) + (u < up ? ' antes' : ' después') + ' de lo planeado') + '.';
     return '<header class="gx-cab"><div><h1>' + dia(D.ruta.fecha) + ' · ' + esc(D.ruta.conductor) + '</h1><p>' + t + '</p></div><div class="gx-nv">' + ir(k + 1, 'Ruta anterior', I.izq) +
-      '<select aria-label="Elegir la ruta" onchange="' + acc('ruta(this.value)') + '">' + L.map(function (x) { return '<option value="' + att(x.rutaId) + '"' + (x.rutaId === id ? ' selected' : '') + '>' + esc(e41Dia_(x.fecha) + ' · ' + String(x.conductor).split(' ')[0] + ' · ' + x.vehiculo) + '</option>'; }).join('') + '</select>' + ir(k - 1, 'Ruta siguiente', I.der) +
+      '<select aria-label="Elegir la ruta" onchange="' + acc('ruta(this.value)') + '">' + L.map(function (x) { return '<option value="' + att(x.rutaId) + '"' + (x.rutaId === id ? ' selected' : '') + '>' + esc(e41Dia_(x.fecha) + ' · ' + String(x.conductor).split(' ')[0] + ' · ' + x.vehiculo + (sinCli(x) ? ' · ' + sinCli(x) : '')) + '</option>'; }).join('') + '</select>' + ir(k - 1, 'Ruta siguiente', I.der) +
       '<button type="button" class="pn-b" onclick="e41Excel_()">Excel</button></div></header>';
   }
   function cifras() {
     var no = function (t) { return '<em>' + t + '</em>'; }, K = [
-      ['Kilómetros', R.km ? num(R.km) + ' <i>km</i>' : no('Sin dato'), R.km ? (R.kmDe === 'odometro' ? 'del odómetro' + (R.compartida ? ', con otra ruta' : '') : 'aprox., del GPS: falta el odómetro') + (R.kmPlan ? ' · plan ' + num(R.kmPlan, 0) : '') : 'sin odómetro ni GPS'],
-      ['En ruta', R.min === null ? no('Sin dato') : dur(R.min), R.salio ? (R.cerro && !R.abierta ? rango(R.salio, R.cerro) : 'desde las ' + H(min(R.salio)) + (R.abierta ? ', sin cerrar' : '')) : ''],
+      ['Kilómetros', R.km ? num(R.km) + ' <i>km</i>' : no(!R.abierta ? 'Sin dato' : esHoy() ? 'En curso' : 'Sin cerrar'), (R.km ? 'del odómetro' + (R.compartida ? ', con otro viaje' : '') : R.abierta ? 'salen al cerrar la jornada' : 'falta el odómetro') + (R.kmPlan ? ' · plan ' + num(R.kmPlan, 0) : '')],
+      ['En ruta', R.min === null ? no(R.abierta && esHoy() ? 'En curso' : 'Sin dato') : dur(R.min), R.salio ? (R.cerro && !R.abierta ? rango(R.salio, R.cerro) : 'desde las ' + H(min(R.salio)) + (R.abierta ? ', sin cerrar' : '')) : ''],
       ['<i style="background:var(--cli)"></i>En los clientes', R.nClientes ? dur(R.enClientes) : no('Sin dato'), R.nClientes ? R.porCliente + ' min en cada uno' : 'sin horas de recibo'],
       ['<i style="background:var(--cam)"></i>En camino', R.camino === null ? no('Sin dato') : dur(R.camino), R.fuera ? 'y ' + dur(R.fuera) + ' detenido' + (R.nivel === 'aprox' ? ', aprox.' : '') : R.camino === null ? 'sin hora de salida' : 'el resto de la jornada'],
       ['<i style="background:var(--otro)"></i>Orden cambiado', V.length ? R.cambio + ' <i>de ' + R.visitas + '</i>' : no('Sin dato'), V.length ? (R.cambio ? 'clientes fuera de turno' : 'igual que el plan') : 'sin visitas'],
       ['En su horario', R.horCon ? R.horOk + ' <i>de ' + R.horCon + '</i>' : no('Sin horario'), !V.length ? 'sin visitas' : R.horSin ? n(R.horSin, 'cliente', 'clientes') + ' sin horario puesto' : 'todos tienen horario', R.horOk < R.horCon ? 'ma' : ''],
       ['Velocidad', R.vel ? R.vel.media + ' <i>km/h</i>' : no('Sin medir'), R.vel ? 'máxima ' + (R.vel.max > D.velMax ? '<span class="bad">' + R.vel.max + ' km/h</span>' : R.vel.max + ' km/h') : 'el GPS no la mandó'],
-      ['Rendimiento', R.kgKm !== null ? num(R.kgKm, 2) + ' <i>kg/km</i>' : no(V.length ? 'Falta el odómetro' : 'Sin dato'), num(D.stats.kg) + ' kg en ' + n(D.stats.hechas, 'recibo', 'recibos')]];
+      ['Rendimiento', R.kgKm !== null ? num(R.kgKm, 2) + ' <i>kg/km</i>' : no(R.abierta ? (esHoy() ? 'En curso' : 'Sin cerrar') : V.length ? 'Falta el odómetro' : 'Sin dato'), num(D.stats.kg) + ' kg en ' + n(D.stats.hechas, 'recibo', 'recibos')]], A = R.actas || [];
+    if (sinCli(D.ruta)) K = K.slice(0, 2).concat([K[6], ['Entregado', A.length ? num(A.reduce(function (s, x) { return s + x.kg; }, 0)) + ' <i>kg</i>' : no('Sin acta'), A.length ? 'acta ' + esc(A[0].acta) : '']]);
     return '<dl class="pn-tj gx-ci">' + K.map(function (k) { return '<div class="' + (k[3] || '') + '"><dt>' + k[0] + '</dt><dd>' + k[1] + '</dd><small>' + k[2] + '</small></div>'; }).join('') + '</dl>';
   }
   function horario(p) { var h = p.horario; if (p.llego && !h) return '<span class="g">Sin horario</span>'; if (!h) return '<span class="g">—</span>'; return rango(h.desde, h.hasta) + (h.dif ? '<small class="bad">' + dur(h.dif) + (h.dif > 0 ? ' tarde' : ' antes') + '</small>' : '<small class="ok">a tiempo</small>'); }
@@ -210,7 +214,7 @@ window.GpsRuta = (function () {
   /* ════════ Excel, con lo real ════════ */
   function excel() {
     if (!D || !D.real || D !== E41.d) return antes.excel.apply(this, arguments); var x = function (v) { return v === null || v === undefined ? 'sin medir' : v; };
-    var f = [['Ruta', D.ruta.rutaId], ['Fecha', D.ruta.fecha], ['Conductor', D.ruta.conductor], ['Vehículo', D.ruta.vehiculo], ['Salió', R.salio], ['Cerró', R.cerro], ['Km', R.km || '', R.kmDe === 'odometro' ? 'odómetro' : R.kmDe ? 'GPS' : ''], ['Km que alcanzó a ver el GPS', R.kmGps || ''], ['Km planeados', R.kmPlan || ''],
+    var f = [['Ruta', D.ruta.rutaId], ['Fecha', D.ruta.fecha], ['Conductor', D.ruta.conductor], ['Vehículo', D.ruta.vehiculo], ['Salió', R.salio], ['Cerró', R.cerro], ['Km', R.km || (R.abierta ? 'jornada sin cerrar' : 'sin dato'), R.km ? 'odómetro' : ''], ['Km que alcanzó a ver el GPS', R.kmGps || ''], ['Km planeados', R.kmPlan || ''],
       ['Minutos en ruta', R.min], ['Minutos en los clientes', R.enClientes], ['Minutos en camino', R.camino], ['Minutos detenido fuera de un cliente', x(R.fuera), R.nivel === 'aprox' ? 'aproximado' : ''], ['Velocidad media (km/h)', R.vel ? R.vel.media : 'sin medir'], ['Velocidad máxima (km/h)', R.vel ? R.vel.max : 'sin medir'],
       ['Clientes fuera de su turno del plan', R.cambio + ' de ' + R.visitas], ['En su horario', R.horOk + ' de ' + R.horCon], ['Clientes sin horario', R.horSin], ['Kg recogidos', D.stats.kg], ['Kg por km', R.kgKm || ''], [],
       ['Orden real', 'Orden del plan', 'Cliente', 'Planeada', 'Llegó', 'Salió', 'En el cliente (min)', 'Horario del cliente', 'Fuera de horario (min)', 'Kg', 'Recibo']];
@@ -224,7 +228,7 @@ window.GpsRuta = (function () {
   function periodo() {
     var G = CA.d.gps, r = G.real; if (!r) return antes.gps.apply(this, arguments);
     var L = G.semanas.map(function (s, i) { return { x: caDia_(s.semana).replace(/^\w+ /, ''), v: s.km, on: i === G.semanas.length - 1, lab: caF_(s.km), tip: 'semana del ' + caDia_(s.semana) + ' · odómetro ' + caF_(s.km) + ' km · GPS ' + caF_(s.kmGps) + ' km' }; }), li = function (v, t, s) { return '<div><b>' + v + '</b><span>' + t + '<small>' + s + '</small></span></div>'; };
-    return '<div class="ca-slot" id="ca-slot-gps"></div><div class="ca-g ca-g2 gx-per"><div class="ca-c"><div class="ca-et">' + caIc_('ruta') + 'Kilómetros por semana<span class="r">odómetro de la jornada</span></div><div style="margin-top:12px">' + caBarras_(820, 330, L) + '</div></div><div class="ca-c"><div class="ca-et">' + caIc_('bar') + 'Las rutas del período</div><div class="gx-pr">' +
+    return '<div class="ca-slot" id="ca-slot-gps"></div><div class="ca-g ca-g2 gx-per"><div class="ca-c"><div class="ca-et">' + caIc_('ruta') + 'Kilómetros por semana<span class="r">odómetro de la jornada' + (CA.d.cierre.numeros.kmViajes ? ' · ' + caF_(CA.d.cierre.numeros.kmViajes) + ' km son de viajes sin clientes' : '') + '</span></div><div style="margin-top:12px">' + caBarras_(820, 330, L) + '</div></div><div class="ca-c"><div class="ca-et">' + caIc_('bar') + 'Las rutas del período</div><div class="gx-pr">' +
       li(r.rutasCambio + ' <i>de ' + r.rutas + '</i>', 'rutas cambiaron el orden', caF_(r.cambio) + ' de ' + caF_(r.visitas) + ' visitas fuera de su turno') +
       li(r.horCon ? Math.round(r.horOk / r.horCon * 100) + ' <i>%</i>' : '—', 'en el horario del cliente', r.horCon ? r.horOk + ' de ' + r.horCon + '; otras ' + r.horSin + ' visitas sin horario' : 'ningún cliente visitado tiene horario') +
       (r.conVel ? li(G.excesos, 'excesos de más de 80 km/h', 'medido en ' + r.conVel + ' de ' + n(r.rutas, 'ruta', 'rutas')) : li('—', 'velocidad sin medir', 'el GPS no la mandó en ninguna ruta')) +

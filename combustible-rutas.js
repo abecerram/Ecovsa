@@ -60,7 +60,7 @@
     var ok = costo !== null && costo > 0 && lit > 0 && km > 0, hs = x.jornadas.map(function (q) { return q.salida; }).filter(Boolean).sort(), hl = x.jornadas.map(function (q) { return q.llegada; }).filter(Boolean).sort();
     var tr = x.rutas.map(function (z) { var d = P[z.rutaId] || {}, L = d.paradas || [], H = L.filter(function (p) { return p.hecha; }); L = H.length ? H.sort(function (a, b) { return String(a.hi || '99').localeCompare(String(b.hi || '99')); }) : L; return { id: z.rutaId, real: d.real, kg: Number(d.kg) || 0, n: L.length, par: L.filter(function (p) { return m36LL_(p.lat, p.lng); }), col: color(x.fecha, d, por[x.fecha] || []) }; });
     var ci = []; x.jornadas.forEach(function (q) { ((q.estimacion || {}).ciclos || []).forEach(function (c) { ci.push(c); }); });
-    return { id: x.id, f: x.fecha, placa: x.placa || x.vehiculo, veh: x.vehiculo, con: x.conductor, km: km, lit: ok ? lit : 0, costo: ok ? costo : 0, pr: ok ? costo / lit : 0, rend: ok ? km / lit : 0, ok: ok, med: es, no: ok ? null : porque0(x), tr: tr, n: S(tr, 'n'), kg: S(tr, 'kg'), sal: hs[0] || t.salida || '', lle: hl.length === x.jornadas.length && hl.length ? hl[hl.length - 1] : '', sd: x.jornadas.length, rid: t.rutaId || '', ci: ci, col: tr.length ? tr[0].col : '#64748b', m: med[t.rutaId], mr: x.rutas.length === 1 && x.jornadas.length < 2 && med[t.rutaId] && med[t.rutaId].km !== null };
+    return { id: x.id, f: x.fecha, placa: x.placa || x.vehiculo, veh: x.vehiculo, con: x.conductor, km: km, lit: ok ? lit : 0, costo: ok ? costo : 0, pr: ok ? costo / lit : 0, rend: ok ? km / lit : 0, ok: ok, med: es, no: ok ? null : porque0(x), tr: tr, n: S(tr, 'n'), kg: S(tr, 'kg'), vj: x.viaje || null, sal: hs[0] || t.salida || '', lle: hl.length === x.jornadas.length && hl.length ? hl[hl.length - 1] : '', sd: x.jornadas.length, rid: t.rutaId || '', ci: ci, col: tr.length ? tr[0].col : '#64748b', m: med[t.rutaId], mr: x.rutas.length === 1 && x.jornadas.length < 2 && med[t.rutaId] && med[t.rutaId].km !== null };
   }
   /* lo que llega reemplaza lo que había en esas mismas fechas: sirve para el arranque, para ir más atrás y para refrescar un día */
   function carga(r) {
@@ -248,7 +248,7 @@
 
   /* ── la lista de rutas ── */
   /* un día puede traer dos rutas o dos salidas del mismo camión y conductor: es una sola cuenta */
-  function varias(r) { return r.tr.length > 1 ? r.tr.length + ' rutas' : r.sd > 1 ? r.sd + ' salidas' : r.tr.length ? '' : 'sin ruta'; }
+  function varias(r) { return r.tr.length > 1 ? r.tr.length + ' rutas' : r.sd > 1 ? r.sd + ' salidas' : r.tr.length ? '' : r.vj && r.vj.clase === 'planta' ? 'viaje a planta' : 'sin ruta'; }
   function listaR(M) {
     var L = M.A.slice(), mx = Math.max.apply(null, L.map(vv).concat([1e-6])); L.sort(function (a, b) { return E.ord === 'mayor' ? vv(b) - vv(a) || (a.f < b.f ? 1 : -1) : a.f + a.sal + a.id < b.f + b.sal + b.id ? 1 : -1; });
     q('#cx-n').textContent = L.length; lista(q('#cx-l'), L.map(function (r) {
