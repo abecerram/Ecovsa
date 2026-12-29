@@ -33,7 +33,7 @@
 
   /* ── datos al día ── */
   function corte() { return { f: maxf(b().facturas || [], 'fecha'), p: maxf((b().pagos || []).filter(function (p) { return !p.mano; }), 'fecha') }; }
-  /* 3.182: facturas y pagos entran cuando se tengan, en cualquier orden. Nada se bloquea ni se pone en pausa: solo se dice, con su fecha,
+  /* 3.184: facturas y pagos entran cuando se tengan, en cualquier orden. Nada se bloquea ni se pone en pausa: solo se dice, con su fecha,
      hasta dónde llegan los pagos cuando ya tienen más de 10 días (y no se han cargado otros después). */
   function viejo() { return false; }
   function tarde() { var p = corte().p; return !!p && MK.dias(p, hoy()) > 10 && !(b().lotes || []).some(function (l) { return l.estado === 'CARGADO' && l.pagos > 0 && l.fecha && MK.dias(l.fecha.slice(0, 10), hoy()) <= 10; }); }
@@ -262,7 +262,7 @@
   MK.op.pintar = function (id) {
     if (id !== 'midia') document.body.classList.remove('cb-tapa'); if (id !== 'cartera') document.body.classList.remove('c-con'); var m = $('#main'); if (!MK.base) return;
     if (NUEVAS[id]) { if (id !== 'pfac') window.PF = null; m.innerHTML = NUEVAS[id](); } else { ORI.pintar(id); if (!$('.cb-fr', m)) m.insertAdjacentHTML('afterbegin', franja()); }
-    segs(m); if (id === 'inicio' && window.Ini) Ini.tras(); else if (id === 'cartera' && window.Car) Car.tras(); else { E.re = window.Ini ? Ini.h.re : null; E.an = window.Ini ? Ini.h.an : null; } /* 3.182: la cuenta también se abre desde Buzón, Cobros al Estado y las demás */ var f = $('#cb-f .cb-fi'); if (f) arma(f); if (id === 'lote' && window.Cag) Cag.tras(); if (id === 'pfac') { var g = $('.gm'), o = g && $('.on', g); if (g && g.scrollWidth > g.clientWidth) g.scrollLeft = o ? o.offsetLeft - g.clientWidth / 2 : 9999; } if (id === 'midia' && !E.ab) document.body.classList.remove('cb-tapa');
+    segs(m); if (id === 'inicio' && window.Ini) Ini.tras(); else if (id === 'cartera' && window.Car) Car.tras(); else { E.re = window.Ini ? Ini.h.re : null; E.an = window.Ini ? Ini.h.an : null; } /* 3.184: la cuenta también se abre desde Buzón, Cobros al Estado y las demás */ var f = $('#cb-f .cb-fi'); if (f) arma(f); if (id === 'lote' && window.Cag) Cag.tras(); if (id === 'pfac') { var g = $('.gm'), o = g && $('.on', g); if (g && g.scrollWidth > g.clientWidth) g.scrollLeft = o ? o.offsetLeft - g.clientWidth / 2 : 9999; } if (id === 'midia' && !E.ab) document.body.classList.remove('cb-tapa');
   };
   window.abrirCuenta = function (k) { if (E.todo) return ORI.abrirCuenta(k); if (!cta(k)) { MK.aviso('Esa cuenta ya no debe nada o no existe.'); return; } if (enDia()) { E.ab = ''; } abre(k); };
   function todo(k) { E.todo = 1; ORI.abrirCuenta(k); E.todo = 0; }

@@ -1,4 +1,4 @@
-/* Cobros 3.182 · el orden de la casa: menú corto, Cobros al Estado dentro de Cartera, «Por facturar» dentro de Facturas
+/* Cobros 3.184 · el orden de la casa: menú corto, Cobros al Estado dentro de Cartera, «Por facturar» dentro de Facturas
    y pagos, y Ajustes con tres pestañas (Cómo cobramos, Asistente y Datos). Prefijo or-. */
 (function () {
   'use strict';

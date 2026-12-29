@@ -1,4 +1,4 @@
-/* Cobros 3.182 · La ficha del cliente, una sola (imágenes 01 a 04, aprobadas el 28 dic 2026): debajo de la línea de tiempo y del
+/* Cobros 3.184 · La ficha del cliente, una sola (imágenes 01 a 04, aprobadas el 28 dic 2026): debajo de la línea de tiempo y del
    contacto van sus Facturas, Pagos, Historial, Acuerdos y Datos. Reemplaza el panel de «Más de esta cuenta». Prefijo fi-. */
 (function () {
   'use strict';

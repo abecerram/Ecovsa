@@ -1063,7 +1063,7 @@ function vFacturas() {
 }
 function filtroFac(f) { FFAC = f; MK.repintar(); }
 function nuevaFactura() {
-  /* 3.182: también los clientes registrados que todavía no tienen cuenta (con la base vacía no había a quién elegir) */
+  /* 3.184: también los clientes registrados que todavía no tienen cuenta (con la base vacía no había a quién elegir) */
   var ya = {}; (B().cuentas || []).forEach(function (c) { (c.clienteIds || []).forEach(function (i) { ya[i] = 1; }); });
   var fichas = (B().cuentas || []).concat((B().fichas || []).filter(function (x) { return !ya[x.id]; }).map(function (x) { return { clave: 'F:' + x.id, cliente: x.nombre, ruc: x.ruc }; }));
   MK.lado('<h2>Nueva factura</h2><div class="sub">Como la emitió contabilidad. El vencimiento sale del plazo.</div>' +
@@ -1228,7 +1228,7 @@ function leerLote(yaTengo) {
   if (idx.monto < 0 || (idx.factura < 0 && idx.cliente < 0)) { MK.aviso('No encontré las columnas de monto y factura o cliente en la primera fila.'); return; }
   var NOM = { tipo: 'tipo', fecha: 'fecha', factura: 'n.º de factura', cliente: 'cliente', ruc: 'RUC', monto: 'monto', ref: 'referencia', metodo: 'método' };
   var cols = Object.keys(SIN).filter(function (k) { return idx[k] >= 0; }).map(function (k) { return '<span>' + MK.esc(cab0[idx[k]].trim()) + ' <i>→ ' + NOM[k] + '</i></span>'; }).join('');
-  /* 3.182: sin columna «tipo», los títulos o el nombre del archivo dicen si son pagos */
+  /* 3.184: sin columna «tipo», los títulos o el nombre del archivo dicen si son pagos */
   var sonPagos = cab.some(function (c) { return /\b(pago|pagado|abono|cobro|cobrado|recibo|receipt|paid|payment|metodo|cheque)\b/.test(c); }) || (/pago|abono|cobro|recibo/i.test(archivo) && !/factura/i.test(archivo));
   var vistas = {};
   var F = B().facturas || [], P = B().pagos || [];
@@ -1310,7 +1310,7 @@ function leerSage(rows, archivo, origen) {
   var L = rows.slice(1).map(function (r, i) {
     return { n: i + 2, fecha: sageFecha(r[I.f], origen), cta: String(r[I.cta] == null ? '' : r[I.cta]).trim(), ref: String(r[I.ref] || '').trim(), des: String(r[I.des] || '').trim(), deb: sageMonto(r[I.deb]), cre: sageMonto(r[I.cre]) };
   });
-  /* 3.182: una fila de factura sin fecha o sin monto no se pierde callada: queda aparte */
+  /* 3.184: una fila de factura sin fecha o sin monto no se pierde callada: queda aparte */
   var sinLeer = L.filter(function (x) { return x.cta === SAGE_FAC && (!x.fecha || !(x.deb || x.cre)); }).map(function (x) { return { n: x.n, tipo: 'P', fecha: x.fecha, factura: x.des.replace(/^\s*invoice\s*[:#]?\s*/i, '').trim(), cliente: '', ruc: '', monto: x.cre, ref: x.ref, metodo: '', nota: '' }; });
   L = L.filter(function (x) { return x.cta && x.fecha && (x.deb || x.cre); });
   if (!L.length) { MK.aviso('El diario no trae filas con cuenta, fecha y monto.'); return; }
@@ -2273,7 +2273,7 @@ function cargarIA() {
 function vAsis() {
   if (!IA.aj) { cargarIA(); return MK.cabeza('Asistente IA', '') + '<div class="cargando">Cargando…</div>'; }
   var A = IA.aj, tabs = [['tablero', 'Tablero'], ['chat', 'Pregúntale a ' + iaNombre()]];
-  if (A.esAdmin && !window.Ord) tabs.push(['ajustes', 'Ajustes']);   // 3.182: están en Ajustes de Cobros › Asistente
+  if (A.esAdmin && !window.Ord) tabs.push(['ajustes', 'Ajustes']);   // 3.184: están en Ajustes de Cobros › Asistente
   if (!A.esAdmin && IA.pest === 'ajustes') IA.pest = 'tablero';
   var h = MK.cabeza((A.nombre ? A.nombre + ' · ' : '') + 'Asistente IA', 'Te ayuda a ordenar el día y a redactar los mensajes. Nunca envía nada: tú revisas y envías.', MK.chips(tabs, IA.pest, 'iaPest'));
   if (!A.conectada) h += '<div class="aviso am">' + MK.ic('alerta', 16) + ' La asistente todavía no está conectada. ' + (A.esAdmin ? '<a href="Configuracion.html#ia">Conéctala en Configuración › Conexión de IA</a>.' : 'El administrador la conecta en Configuración.') + '</div>';
@@ -2386,7 +2386,7 @@ function iaGuardarAjustes(btn) {
 
 </script>
 <!-- 3.169 · las pantallas nuevas de Cobros (maqueta «Cartera de Cobros con Planes de pago», aprobada el 27 dic 2026). Van al final: se montan sobre la pantalla de siempre. -->
-<link rel="stylesheet" href="cobros-nucleo.css?v=31820"><link rel="stylesheet" href="cobros-dia.css?v=31820"><link rel="stylesheet" href="cobros-inicio.css?v=31820"><link rel="stylesheet" href="cobros-cartera.css?v=31820"><link rel="stylesheet" href="cobros-tablero.css?v=31820"><link rel="stylesheet" href="cobros-asis.css?v=31820"><link rel="stylesheet" href="cobros-facturas.css?v=31820"><link rel="stylesheet" href="cobros-planes.css?v=31820"><link rel="stylesheet" href="cobros-herramientas.css?v=31820"><link rel="stylesheet" href="cobros-carga.css?v=31820"><link rel="stylesheet" href="cobros-ficha.css?v=31820">
-<script src="cobros-fuente.js?v=31820"></script><script src="cobros-nucleo.js?v=31820"></script><script src="cobros-dia.js?v=31820"></script><script src="cobros-inicio.js?v=31820"></script><script src="cobros-cartera.js?v=31820"></script><script src="cobros-tablero.js?v=31820"></script><script src="cobros-asis.js?v=31820"></script><script src="cobros-facturas.js?v=31820"></script><script src="cobros-planes.js?v=31820"></script><script src="cobros-herramientas.js?v=31820"></script><script src="cobros-carga.js?v=31820"></script><script src="cobros-orden.js?v=31820"></script><script src="cobros-ficha.js?v=31820"></script>
+<link rel="stylesheet" href="cobros-nucleo.css?v=31840"><link rel="stylesheet" href="cobros-dia.css?v=31840"><link rel="stylesheet" href="cobros-inicio.css?v=31840"><link rel="stylesheet" href="cobros-cartera.css?v=31840"><link rel="stylesheet" href="cobros-tablero.css?v=31840"><link rel="stylesheet" href="cobros-asis.css?v=31840"><link rel="stylesheet" href="cobros-facturas.css?v=31840"><link rel="stylesheet" href="cobros-planes.css?v=31840"><link rel="stylesheet" href="cobros-herramientas.css?v=31840"><link rel="stylesheet" href="cobros-carga.css?v=31840"><link rel="stylesheet" href="cobros-ficha.css?v=31840">
+<script src="cobros-fuente.js?v=31840"></script><script src="cobros-nucleo.js?v=31840"></script><script src="cobros-dia.js?v=31840"></script><script src="cobros-inicio.js?v=31840"></script><script src="cobros-cartera.js?v=31840"></script><script src="cobros-tablero.js?v=31840"></script><script src="cobros-asis.js?v=31840"></script><script src="cobros-facturas.js?v=31840"></script><script src="cobros-planes.js?v=31840"></script><script src="cobros-herramientas.js?v=31840"></script><script src="cobros-carga.js?v=31840"></script><script src="cobros-orden.js?v=31840"></script><script src="cobros-ficha.js?v=31840"></script>
 </body>
 </html>

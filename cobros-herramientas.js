@@ -1,4 +1,4 @@
-/* Cobros 3.182 · Las herramientas de la pantalla de antes que se habían quedado sin entrada con el diseño nuevo (3.169).
+/* Cobros 3.184 · Las herramientas de la pantalla de antes que se habían quedado sin entrada con el diseño nuevo (3.169).
    Son las mismas de siempre, puestas donde ahora se trabaja: promociones que terminan, anular una promesa, historial de
    gestiones y resultados, pegar de Excel, lotes cargados, y las direcciones viejas que abren su sitio (prefijo hr-). */
 (function () {

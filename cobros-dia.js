@@ -182,7 +182,7 @@
   /* en A y B, tras un pago la cuenta queda atendida y sigue la próxima */
   var pag0 = Cob2.paga; Cob2.paga = function (d) { var r = pag0(d); if (S.mov) delete S.mov[d.clave]; if (S.op === 'a') { var L = (S.L || []).map(function (x) { return x.c.clave; }), i = L.indexOf(d.clave); S.k = L.slice(i + 1).concat(L.slice(0, i)).filter(function (q) { return !E.hechos[q]; })[0] || ''; S.dir = 'de'; } S.ab = ''; suelta2(); return r; };
   var con0 = Cob2.contacto; Cob2.contacto = function (k, d) { var r = con0(k, d); suelta2(); return r; };
-  /* 3.182: la ficha se queda abierta y se pone al día; solo se cierra cuando se va cobrando de una en una */
+  /* 3.184: la ficha se queda abierta y se pone al día; solo se cierra cuando se va cobrando de una en una */
   function suelta2() { if (!window.Fic || (window.Ini && Ini.cola())) cierraG(1); }
   $$('.cb-b'); MK.op.paginas.forEach(function (p) { if (p.id === 'midia') { p.n = 'Tablero'; p.i = 'tabla'; } });
   window.Cob3 = { vista: vista, tras: tras, control: control, op: op, va: function (n, k) { if ($('#o-gr')) return Ini.cola() ? Ini.sig() : cierraG(); va(n, k); }, via: function (v) { S.via = v; S.prom = 0; E.re(); }, que: function (k, t) { if ($('#o-gr') && t !== 'promete' && t !== 'pago') return E.an(k, { clave: k, tipo: t, canal: 'llamada' }); que(k, t); }, pr: pr, dia: function (k, f) { if (!f) return; if ($('#o-gr')) return E.an(k, { clave: k, tipo: 'promete', canal: 'llamada', fechaPrometida: f, montoPrometido: monto(cta(k)) }); dia(k, f); }, verla: function () { S.ver = 1; MK.repintar(); }, diaB: diaB, queB: function (t) { finGlobo({ tipo: t }); }, cierraG: cierraG, abC: abC, diaC: diaC, queC: queC, zoomC: zoomC, S: S };

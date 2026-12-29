@@ -1,4 +1,4 @@
-/* Cobros 3.182 · Cargar facturas y pagos, y «empezar desde cero» (prefijo e2-).
+/* Cobros 3.184 · Cargar facturas y pagos, y «empezar desde cero» (prefijo e2-).
    Un archivo o los dos, cuando los tengan. Los archivos se leen con los mismos lectores de siempre (leerSage, leerSageFac
    y leerLote, en Cobros.html); qué es nuevo, qué ya estaba y a qué factura va cada pago lo decide el servidor, con una sola
    regla (api_cobPrevia y api_cobCargarLote). La pantalla no pregunta nada: lo que no se puede leer queda aparte. */
