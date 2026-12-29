@@ -8,7 +8,7 @@
   function cd(f) { var d = new Date(f + 'T12:00:00'); return may(MK.DIAS[d.getDay()]) + ' ' + d.getDate(); }
   function todos() { return h.lista(); }
   function hechas() { return Object.keys(E.hechos).length; }
-  function chip() { var v = h.viejo(); return v ? '' : '<button class="o-sa" onclick="MK.ir(\'lote\')"><i></i>Sage al ' + fl(h.corte().p) + '</button>'; }
+  function chip() { var c = h.corte(), t = h.tarde(); return '<button class="o-sa' + (t ? ' ta' : c.p || c.f ? '' : ' va0') + '" onclick="MK.ir(\'lote\')"><i></i>' + (c.p ? (t ? 'Pagos hasta el ' : 'Sage al ') + fl(c.p) : c.f ? 'Facturas hasta el ' + fl(c.f) : 'Cargar facturas y pagos') + '</button>'; }
   function cab(t, s, x) { return '<header class="cb-h o-h"><div><h1>' + t + '</h1><p>' + s + '</p></div><div class="o-hd">' + (x || '') + chip() + '</div></header>'; }
   function control() { if (window.Ini) Ini.control(); }
   function op(o) { S.op = o; S.k = ''; S.ab = ''; S.via = ''; S.prom = 0; cierraG(1); if (MK.seccion !== 'midia') MK.ir('midia'); else { MK.repintar(); scrollTo(0, 0); } control(); }
@@ -45,7 +45,7 @@
       '</section>' +
       '<section class="q2">' + (x.h ? '<div class="yh"><span>' + ic('check', 24) + '</span><b>Atendida</b><p>' + esc(x.h) + '</p><button class="cb-b" onclick="Cob3.va(1)">Seguir con la próxima</button></div>' :
         (V.length ? h.seg('via', V, v, 'Cob3.via') + (v === 'tel' ? guion(x) : mensaje(c)) : '<p class="gt">No hay teléfono ni correo de esta cuenta. Sin eso no se le puede cobrar.</p><button class="cb-b pri an" onclick="contacto(\'' + c.clave + '\')">' + ic('lapiz', 16) + 'Completar el contacto</button>') +
-        '<div class="qr"><b>' + (S.prom ? '¿Qué día paga?' : v === 'tel' || !v ? 'Al colgar, marca qué pasó' : 'O si ya te respondió') + '</b>' + (S.prom ? eligeDia(c.clave, 'dia') + '<button class="cb-lk" onclick="Cob3.pr(0)">Volver</button>' : '<div class="rs2">' + [['promete', 'calendario', 'Prometió pagar'], ['pago', 'billete', 'Ya pagó'], ['noContesta', 'telefono', 'No contestó'], c.reclamo ? ['resuelto', 'check', 'Reclamo resuelto'] : ['reclamo', 'alerta', 'Tiene un reclamo']].map(function (r) { return '<button onclick="Cob3.que(\'' + c.clave + '\',\'' + r[0] + '\')">' + ic(r[1], 19) + r[2] + '</button>'; }).join('') + '</div>') + '</div>' +
+        (h.tarde() ? '<p class="o-ta">Los pagos cargados llegan hasta el ' + fl(h.corte().p) + '. Si pagó después, todavía no se ve.</p>' : '') + '<div class="qr"><b>' + (S.prom ? '¿Qué día paga?' : v === 'tel' || !v ? 'Al colgar, marca qué pasó' : 'O si ya te respondió') + '</b>' + (S.prom ? eligeDia(c.clave, 'dia') + '<button class="cb-lk" onclick="Cob3.pr(0)">Volver</button>' : '<div class="rs2">' + [['promete', 'calendario', 'Prometió pagar'], ['pago', 'billete', 'Ya pagó'], ['noContesta', 'telefono', 'No contestó'], c.reclamo ? ['resuelto', 'check', 'Reclamo resuelto'] : ['reclamo', 'alerta', 'Tiene un reclamo']].map(function (r) { return '<button onclick="Cob3.que(\'' + c.clave + '\',\'' + r[0] + '\')">' + ic(r[1], 19) + r[2] + '</button>'; }).join('') + '</div>') + '</div>' +
         '<div class="pq"><button class="cb-lk" onclick="Cob3.va(1)">Dejar para luego</button></div>') + '</section>' + (window.Fic ? Fic.html(c.clave) : '');
   }
   function mensaje(c) { return h.borr(c).replace(/<div class="cb-seg"[\s\S]*?<\/div>/, '').replace(/<button class="cb-lk"[\s\S]*?<\/button>/, ''); }
@@ -169,7 +169,7 @@
   function zoomC(z) { var o = $('#oc'), hx = S.x / S.w; S.zo = z; $$('[data-seg=zc] button', o).forEach(function (b, i) { b.setAttribute('aria-pressed', ['42', '90', '180'][i] === z); }); h.segs(o); o.classList.add('su3'); S.x = null; tamC(); setTimeout(function () { o.classList.remove('su3'); }, 560); }
 
   /* ── enlace ── */
-  function vista() { return (h.viejo() ? h.franja() : '') + (S.op === 'a' ? vA() : S.op === 'b' ? vB() : vC()); }
+  function vista() { return (S.op === 'a' ? vA() : S.op === 'b' ? vB() : vC()); }
   function tras() {
     document.body.dataset.op = S.op;
     E.re = function () { if ($('#o-gr')) { var x = todos().filter(function (y) { return y.c.clave === S.k; })[0]; var z = $('#o-gr .oz'); if (x) { z.innerHTML = hojaA(x); h.segs(z); h.arma(z); } } else if (S.op === 'a') { var y = scrollY; S.dir = 'qu'; MK.repintar(); S.dir = ''; scrollTo(0, y); } else if (S.op === 'c' && S.ab) { var q = $('#oc .fc.ab .mas>div'); if (q) { q.innerHTML = detC(S.LC.filter(function (v) { return v.c.clave === S.ab; })[0]); h.segs(q); } } };

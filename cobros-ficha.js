@@ -14,7 +14,7 @@
   function facs(k) { return h.facs(k); }
   function abre(f) { return f.saldo > 0.009; }
   function pagos(k) { return (b().pagos || []).filter(function (p) { return p.clave === k; }).sort(function (a, z) { return a.fecha < z.fecha ? 1 : a.fecha > z.fecha ? -1 : 0; }); }
-  function sueltos(k) { var ya = {}, X = Fac.falta(); /* lo que se acaba de usar ya no sale, aunque el servidor todavía no conteste */ if (facs(k).some(abre) && !h.viejo()) { (b().conciliar || []).forEach(function (c) { if (!X.some(function (x) { return x.id === c.pagoId; })) ya[c.pagoId] = 1; }); } return (b().conciliar || []).filter(function (c) { return c.pago && (c.pago.clave === k || c.clave === k) && c.tipo !== 'duplicado' && !ya[c.pagoId]; }); }
+  function sueltos(k) { var ya = {}, X = Fac.falta(); /* lo que se acaba de usar ya no sale, aunque el servidor todavía no conteste */ if (facs(k).some(abre)) { (b().conciliar || []).forEach(function (c) { if (!X.some(function (x) { return x.id === c.pagoId; })) ya[c.pagoId] = 1; }); } return (b().conciliar || []).filter(function (c) { return c.pago && (c.pago.clave === k || c.clave === k) && c.tipo !== 'duplicado' && !ya[c.pagoId]; }); }
   function plan(k) { return (b().planes || []).filter(function (p) { return p.clave === k && p.estado !== 'ANULADO'; }); }
   function vivo(p) { return /^(PROPUESTO|ACTIVO|ATRASADO)$/.test(p.estado); }
 

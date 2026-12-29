@@ -1063,17 +1063,20 @@ function vFacturas() {
 }
 function filtroFac(f) { FFAC = f; MK.repintar(); }
 function nuevaFactura() {
-  var fichas = (B().cuentas || []);
+  /* 3.182: también los clientes registrados que todavía no tienen cuenta (con la base vacía no había a quién elegir) */
+  var ya = {}; (B().cuentas || []).forEach(function (c) { (c.clienteIds || []).forEach(function (i) { ya[i] = 1; }); });
+  var fichas = (B().cuentas || []).concat((B().fichas || []).filter(function (x) { return !ya[x.id]; }).map(function (x) { return { clave: 'F:' + x.id, cliente: x.nombre, ruc: x.ruc }; }));
   MK.lado('<h2>Nueva factura</h2><div class="sub">Como la emitió contabilidad. El vencimiento sale del plazo.</div>' +
     '<div class="f2"><div><label class="lb">Número</label><input class="in" id="nf-num" placeholder="0000000131" autofocus></div><div><label class="lb">Fecha</label><input class="in" type="date" id="nf-fec" value="' + MK.hoy + '"></div></div>' +
     '<label class="lb">Cuenta</label><select class="in" id="nf-cu"><option value="">— elige —</option>' + fichas.slice().sort(function (a, b) { return a.cliente < b.cliente ? -1 : 1; }).map(function (c) { return '<option value="' + c.clave + '">' + MK.esc(c.cliente) + (c.ruc ? ' · ' + MK.esc(c.ruc) : '') + '</option>'; }).join('') + '</select>' +
-    '<div class="small muted" style="margin-top:4px">¿Cliente nuevo? Primero créalo en Mercadeo, o cárgalo con «Cargar lote».</div>' +
+    '<div class="small muted" style="margin-top:4px">¿Cliente nuevo? Primero créalo en Mercadeo, o carga su factura en «Cargar».</div>' +
     '<div class="f3"><div><label class="lb">Subtotal</label><input class="in" id="nf-mon" placeholder="0.00" oninput="var m=Number(this.value.replace(/,/g,\'\'))||0;document.getElementById(\'nf-itb\').value=(m*0.07).toFixed(2)"></div><div><label class="lb">ITBMS</label><input class="in" id="nf-itb" placeholder="7 %"></div><div><label class="lb">Plazo (días)</label><input class="in" id="nf-pla" value="30"></div></div>' +
     '<div class="f2"><div><label class="lb">Periodo</label><input class="in" id="nf-per" placeholder="p. ej. agosto 2026"></div><div><label class="lb">Concepto</label><input class="in" id="nf-con" value="Servicio ECOVSA"></div></div>' +
     '<div class="pie2"><button class="btn" onclick="MK.cerrarLado()">Cancelar</button><button class="btn pri" onclick="guardarFactura(this)">' + MK.ic('check', 16) + 'Guardar factura</button></div>');
 }
 function guardarFactura(btn) {
-  var c = cu(MK.val('nf-cu'));
+  var kc = MK.val('nf-cu'), c = cu(kc);
+  if (/^F:/.test(kc)) c = (B().fichas || []).filter(function (x) { return 'F:' + x.id === kc; }).map(function (x) { return { cliente: x.nombre, razon: x.razon, ruc: x.ruc, clienteIds: [x.id] }; })[0];
   if (!MK.val('nf-num')) { MK.aviso('Escribe el número.'); return; }
   if (!c) { MK.aviso('Elige la cuenta.'); return; }
   MK.ocupado(btn, true);
