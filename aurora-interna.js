@@ -28,7 +28,7 @@
     ['alta', 'Mercadeo', 'Mercadeo.html'], ['cobros', 'Cobros', 'Cobros.html'],
     ['finanzas', 'Finanzas', 'Finanzas.html'], ['administracion', 'Administración', 'Administracion.html'],
     ['fumigacion', 'Fumigación', 'Fumigacion.html'], ['solicitud', 'Solicitud de pago', 'SolicitudPago.html'],
-    ['certificados', 'Certificados', 'Certificado.html'], ['config', 'Configuración', 'Configuracion.html'],
+    ['certificados', 'Certificados', 'Certificado.html'], ['config', 'SOC', 'Configuracion.html'],
     ['calidad', 'Calidad', 'Calidad.html'], ['seguridad', 'Seguridad', 'Seguridad.html']
   ].map(([id, nombre, archivo]) => ({ id, nombre, archivo }));
 

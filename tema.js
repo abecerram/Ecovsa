@@ -113,7 +113,7 @@
     var u = usuario || {}, m = document.createElement('div'); m.id = 'tm-menu-us';
     var ic = function (p) { return '<svg viewBox="0 0 24 24">' + p + '</svg>'; };
     m.innerHTML = '<div class="q"><b>' + esc(u.nombre || '') + '</b><span>' + esc(ROLES[u.rol] || u.rol || '') + '</span></div>' +
-      (u.rol === 'admin' ? '<a class="cfg" href="Configuracion.html">' + ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>') + 'Configuración del sistema</a>' : '') +
+      (u.rol === 'admin' ? '<a class="cfg" href="Configuracion.html">' + ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>') + 'SOC · Seguridad y ajustes</a>' : '') +
       '<a data-a="bloq">' + ic('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>') + 'Bloquear pantalla</a>' +
       '<a data-a="salir">' + ic('<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/>') + 'Salir</a>';
     document.body.appendChild(m);
