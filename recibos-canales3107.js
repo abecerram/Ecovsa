@@ -16,7 +16,7 @@ function asunto(d){if(d.constancia&&w.Constancia)return w.Constancia.asunto(d.co
 function base64(blob){return new Promise(function(ok,mal){var f=new FileReader();f.onload=function(){ok(String(f.result).split(',')[1]);};f.onerror=function(){mal(Error('No se pudo leer el PDF.'));};f.readAsDataURL(blob);});}
 function cargar(src,prueba){if(prueba())return Promise.resolve();if(librerias[src])return librerias[src];librerias[src]=new Promise(function(ok,mal){var s=document.createElement('script');s.src=src;s.onload=function(){prueba()?ok():mal(Error('No se pudo preparar la biblioteca del recibo.'));};s.onerror=function(){mal(Error('No se pudo cargar el PDF. Reintenta con conexión.'));};document.head.appendChild(s);}).catch(function(e){delete librerias[src];throw e;});return librerias[src];}
 function pdfCanonico(d,e){return cargar('jspdf.umd.min.js',function(){return !!w.jspdf;}).then(function(){return cargar('recibos-pdf3107.js?v=3168',function(){return !!w.RecibosPDF3107;});}).then(function(){return w.RecibosPDF3107.crear(d,e);});}
-C.pdfCanonico=pdfCanonico; C.base64=base64;
+C.pdfCanonico=pdfCanonico; C.base64=base64; C.mensaje=mensaje; C.asunto=asunto;
 function nuevo(pin,folio){return {pin:pin,folio:folio,cfg:{correo:'',reciboDigital:'',whatsapp:''},canal:'',inicial:'',extra:'',telefono:'',guardar:false,agregar:false,busy:false,payload:null,pdf:null,ready:false,error:'',incierto:false,correoOk:false,waOk:false,waPreparado:false,id:crypto.randomUUID()};}
 function elegido(s){return modo(s.canal)||modo(s.cfg.reciboDigital);}
 function guardarModo(s,canal){var m=elegido(s);return m&&m!==canal?'ambos':(m||canal);}
