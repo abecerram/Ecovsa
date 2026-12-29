@@ -33,14 +33,12 @@
 
   /* ── datos al día ── */
   function corte() { return { f: maxf(b().facturas || [], 'fecha'), p: maxf((b().pagos || []).filter(function (p) { return !p.mano; }), 'fecha') }; }
-  /* al día si el último cobro es reciente, o si en los últimos 10 días se cargó un lote de Sage que sí traía cobros */
-  function viejo() { return MK.dias(corte().p, hoy()) > 10 && !(b().lotes || []).some(function (l) { return l.estado === 'CARGADO' && l.pagos > 0 && l.fecha && MK.dias(l.fecha.slice(0, 10), hoy()) <= 10; }); }
-  /* las facturas ya se cargaron pero los cobros no: se dice eso, no «carga Sage» */
-  function faltanCobros() { var c = corte(); return viejo() && !!c.p && MK.dias(c.p, c.f) > 10; }
+  /* 3.184: facturas y pagos entran cuando se tengan, en cualquier orden. Nada se bloquea ni se pone en pausa: solo se dice, con su fecha,
+     hasta dónde llegan los pagos cuando ya tienen más de 10 días (y no se han cargado otros después). */
+  function viejo() { return false; }
+  function tarde() { var p = corte().p; return !!p && MK.dias(p, hoy()) > 10 && !(b().lotes || []).some(function (l) { return l.estado === 'CARGADO' && l.pagos > 0 && l.fecha && MK.dias(l.fecha.slice(0, 10), hoy()) <= 10; }); }
   function franja() {
-    var c = corte(), v = viejo(), n = MK.dias(c.p, hoy());
-    return '<div class="cb cb-fr' + (v ? ' v' : '') + '"><span class="pu"></span><p>' + (v ? faltanCobros() ? '<b>Faltan los cobros.</b> Las facturas llegan hasta el ' + fl(c.f) + ', pero los cobros solo hasta el ' + fl(c.p) + ': algunas cuentas ya pueden haber pagado.' : '<b>Los datos llegan hasta el ' + fl(c.p) + '.</b> Van ' + n + ' días sin cargar Sage: algunas cuentas ya pueden haber pagado.' : '<b>Datos al día hasta el ' + fl(c.p) + '.</b>') + '</p>' +
-      (v ? '<span class="pa">' + ic('pausa', 14) + 'Cartas en pausa</span>' + (MK.seccion === 'lote' ? '' : '<button class="cb-b pri" onclick="MK.ir(\'lote\')">' + ic('subir', 15) + (faltanCobros() ? 'Cargar los cobros' : 'Cargar Sage') + '</button>') : MK.seccion === 'lote' ? '' : '<button class="cb-lk" onclick="MK.ir(\'lote\')">Cargar Sage</button>') + '</div>';
+    var c = corte(); return '<div class="cb cb-fr"><span class="pu"></span><p>' + (c.f || c.p ? [c.f ? 'Facturas hasta el ' + fl(c.f) : '', c.p ? (c.f ? 'pagos' : 'Pagos') + ' hasta el ' + fl(c.p) : ''].filter(Boolean).join(', ') + '.' : 'Todavía no hay facturas ni pagos cargados.') + '</p>' + (MK.seccion === 'lote' ? '' : '<button class="cb-lk" onclick="MK.ir(\'lote\')">Cargar</button>') + '</div>';
   }
   function modo() { E.his = []; E.ab = ''; MK.cerrarLado(); var t = $('.cb-to'); if (t) t.remove(); CobF.pideBase(); }
   function demo() { if (window.Cob3) Cob3.control(); }
@@ -155,8 +153,7 @@
     var c = cta(k); if (!c) return ''; var v = viejo(), x = { c: c, m: motivo(c) }, h = E.hechos[k], A = facs(k).filter(function (f) { return f.saldo > 0.009; }).sort(function (a, z) { return a.fecha < z.fecha ? -1 : 1; }), a = AC[x.m.a];
     return '<header><div><h2>' + esc(c.cliente) + '</h2><p>' + esc([c.contacto, c.telefono, c.correo].filter(Boolean).join(' · ') || 'Sin teléfono ni correo') + '</p></div><button class="cb-x" aria-label="Cerrar" onclick="Cob2.cierra()">' + ic('x', 17) + '</button></header>' +
       bloque(k) +
-      (v ? '<div class="qh v"><b>No se le cobra todavía</b><p>La deuda es la del ' + fl(corte().p) + '. Al cargar Sage se sabe si ya pagó.</p><button class="cb-b pri" onclick="MK.ir(\'lote\')">' + ic('subir', 15) + 'Cargar Sage</button></div>'
-        : '<div class="qh"><b>' + (h ? 'Atendida hoy' : 'Qué toca') + '</b><p>' + esc(h || x.m.t) + '</p>' + (E.msj ? borr(c) : (h ? '' : '<div class="bs"><button class="cb-b pri" onclick="Cob2.hace(\'' + k + '\',\'' + x.m.a + '\')">' + ic(a[0], 15) + a[1] + '</button>' + (x.m.a !== 'llamar' && c.telefono ? '<button class="cb-b" onclick="Cob2.hace(\'' + k + '\',\'llamar\')">' + ic('telefono', 15) + 'Llamar</button>' : '') + (x.m.a !== 'escribir' && (c.telefono || c.correo) ? '<button class="cb-b" onclick="Cob2.hace(\'' + k + '\',\'escribir\')">' + ic('whatsapp', 15) + 'Escribir</button>' : '') + '</div>')) + '</div>' +
+      ('<div class="qh"><b>' + (h ? 'Atendida hoy' : 'Qué toca') + '</b><p>' + esc(h || x.m.t) + '</p>' + (E.msj ? borr(c) : (h ? '' : '<div class="bs"><button class="cb-b pri" onclick="Cob2.hace(\'' + k + '\',\'' + x.m.a + '\')">' + ic(a[0], 15) + a[1] + '</button>' + (x.m.a !== 'llamar' && c.telefono ? '<button class="cb-b" onclick="Cob2.hace(\'' + k + '\',\'llamar\')">' + ic('telefono', 15) + 'Llamar</button>' : '') + (x.m.a !== 'escribir' && (c.telefono || c.correo) ? '<button class="cb-b" onclick="Cob2.hace(\'' + k + '\',\'escribir\')">' + ic('whatsapp', 15) + 'Escribir</button>' : '') + '</div>')) + '</div>' +
           '<div class="qp"><b>¿Qué pasó?</b><div class="bs">' + [['promete', 'Prometió pagar'], ['yaPago', 'Dice que ya pagó'], ['noContesta', 'No contestó']].concat([c.reclamo ? ['resuelto', 'Reclamo resuelto'] : ['reclamo', 'Tiene un reclamo']]).map(function (t) { return '<button class="cb-b" onclick="Cob2.paso(\'' + k + '\',\'' + t[0] + '\',this)">' + t[1] + '</button>'; }).join('') + '</div><div class="pr"></div></div>') +
       '<div class="fa"><b>' + pl(A.length, 'factura abierta', 'facturas abiertas') + '</b>' + A.map(function (f) { return '<div><span>' + esc(f.factura.replace(/^0+/, '')) + '</span><span>' + may(MK.mesNombre(f.periodo).split(' ')[0]) + '</span><span class="' + (f.mora ? 'ro' : '') + '">' + (f.mora ? pl(f.mora, 'día', 'días') + ' vencida' : 'vence el ' + fl(f.vencimiento)) + '</span><b class="num">' + D(f.saldo) + '</b></div>'; }).join('') + '</div>' +
       '<div class="bs pi"><button class="cb-b" onclick="registrarPago(\'' + k + '\')">' + ic('billete', 15) + 'Registrar pago</button><button class="cb-b" onclick="Cob2.todo(\'' + k + '\')">Más opciones de la cuenta</button></div>';
@@ -212,143 +209,6 @@
   function avisar() { var L = lista().filter(function (x) { return !x.h && x.m.g === 3; }); MK.hoja('<div class="cb cb-ho"><h2>Avisar a ' + pl(L.length, 'cuenta', 'cuentas') + '</h2><p>Cada una recibe su propio mensaje, con su factura y su fecha. Quita las que no quieras.</p><div class="av2">' + L.map(function (x) { return '<label><input type="checkbox" checked value="' + x.c.clave + '"><span><b>' + esc(x.c.cliente) + '</b><small>' + esc(x.m.t) + '</small></span><b class="num">' + D(x.c.saldo) + '</b></label>'; }).join('') + '</div><div class="bs fin"><button class="cb-b" onclick="MK.cerrarHoja()">Cancelar</button><button class="cb-b pri" onclick="Cob2.avisa2()">' + ic('check', 15) + 'Dejar listos los mensajes</button></div></div>'); }
   function avisa2() { var K = $$('.av2 input:checked').map(function (i) { return i.value; }); if (!K.length) return; MK.cerrarHoja(); guarda(); E.listos = E.listos || {}; K.forEach(function (k) { E.listos[k] = 1; }); sigue(); di(pl(K.length, 'mensaje listo', 'mensajes listos') + ': ábrelos uno por uno para mandarlos', 1); abre(K[0]); hace(K[0], 'escribir'); }
 
-  /* ═══ CARGAR SAGE ═══
-     Los archivos se leen con los mismos lectores de siempre (leerSage, leerSageFac, leerLote, en Cobros.html):
-     la lista de facturas primero, para que los cobros de esas facturas nuevas amarren en el mismo lote.
-     «Antes» es la cartera de hoy; «Después», cómo quedaría con lo que entra. Nada se guarda hasta «Guardar todo». */
-  var XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-  function conXlsx(f) { if (window.XLSX) return f(); var t = document.createElement('script'); t.src = XLSX_URL; t.onload = f; t.onerror = function () { E.carga = { fase: 'vacio', ver: 'des', rev: {} }; MK.repintar(); MK.aviso('No se pudo cargar el lector de Excel. Revisa la conexión.'); }; document.head.appendChild(t); }
-  function leeArchivo(f) {
-    return new Promise(function (ok) {
-      var rd = new FileReader(), xl = /\.xlsx?$/i.test(f.name);
-      rd.onload = function (e) {
-        try {
-          if (!xl) return ok({ nombre: f.name, txt: String(e.target.result) });
-          var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' }), H = [];
-          wb.SheetNames.forEach(function (n) { var ws = wb.Sheets[n], rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }); if (rows.length) H.push({ hoja: n, rows: rows, csv: XLSX.utils.sheet_to_csv(ws, { FS: '\t', rawNumbers: false, dateNF: 'dd/mm/yyyy' }) }); });
-          ok({ nombre: f.name, hojas: H });
-        } catch (x) { ok({ nombre: f.name, error: 'No se pudo leer ' + f.name + '.' }); }
-      };
-      rd.onerror = function () { ok({ nombre: f.name, error: 'No se pudo leer ' + f.name + '.' }); };
-      if (xl) rd.readAsArrayBuffer(f); else rd.readAsText(f);
-    });
-  }
-  /* los títulos no siempre están en la primera fila (Sage pone arriba la empresa y el período):
-     se buscan en las primeras 15. Si las facturas y los cobros vienen lado a lado, se separan. */
-  function tablas(h) {
-    if (!h.rows) return [h];
-    for (var i = 0; i < Math.min(15, h.rows.length); i++) {
-      var r = h.rows[i], sf = esSageFac(r), sp = esSage(r); if (!sf && !sp) continue;
-      if (!(sf && sp)) return [{ hoja: h.hoja, rows: h.rows.slice(i) }];
-      var T = [], a = 0, j; for (j = 0; j <= r.length; j++) if (j === r.length || String(r[j] == null ? '' : r[j]).trim() === '') { if (j > a) T.push([a, j]); a = j + 1; }
-      return T.map(function (t) { return { hoja: h.hoja, rows: h.rows.slice(i).map(function (f) { return f.slice(t[0], t[1]); }).filter(function (f, n) { return !n || f.some(function (x) { return x !== ''; }); }) }; });
-    }
-    return [h];
-  }
-  /* corre un lector de la pantalla de siempre y devuelve lo que dejó en LOTE */
-  function corre(fn) { var rp = MK.repintar, av = MK.aviso; corre.t = ''; MK.repintar = function () {}; MK.aviso = function (t) { corre.t = t; }; window.LOTE = null; try { fn(); } finally { MK.repintar = rp; MK.aviso = av; } return window.LOTE; }
-  function leeS(files) {
-    files = [].slice.call(files || []); if (!files.length) return;
-    E.carga = { fase: 'lee', ver: 'ant', rev: {} }; MK.repintar();
-    conXlsx(function () {
-      Promise.all(files.map(leeArchivo)).then(function (A) {
-        var F = [], P = [], O = [], mal = [], nada = [];
-        A.forEach(function (a) {
-          if (a.error) return mal.push(a.error);
-          (a.hojas || [{ txt: a.txt }]).reduce(function (l, h) { return l.concat(tablas(h)); }, []).forEach(function (h) {
-            var c0 = h.rows ? h.rows[0] : null;
-            if (c0 && esSageFac(c0)) F.push({ a: a.nombre, h: h }); else if (c0 && esSage(c0)) P.push({ a: a.nombre, h: h }); else if ((h.csv || h.txt || '').trim()) O.push({ a: a.nombre, h: h });
-          });
-        });
-        var filas = [], sage = null, sageFac = null, base = b(), viejas = base.facturas, nombres = [];
-        F.forEach(function (x) { var L = corre(function () { leerSageFac(x.h.rows, x.a, 'archivo'); }); if (L) { filas = filas.concat(L.filas); sageFac = L.sageFac; nombres.push(x.a); } else mal.push(corre.t || 'No se pudo leer ' + x.a + '.'); });
-        /* las facturas nuevas cuentan para que sus cobros amarren en el mismo lote */
-        var som = filas.filter(function (r) { return r.tipo === 'F' && (r.g === 'n' || r.g === 's'); }).map(function (r) { return { factura: r.factura, fecha: r.fecha, total: r.monto, saldo: r.monto, cobrado: 0, clave: r.cuenta ? r.cuenta.clave : '', cliente: r.cuenta ? r.cuenta.cliente : r.cliente, mora: 0, nueva: 1 }; });
-        base.facturas = viejas.concat(som);
-        try {
-          P.forEach(function (x) { var L = corre(function () { leerSage(x.h.rows, x.a, 'archivo'); }); if (L) { filas = filas.concat(L.filas); sage = L.sage; nombres.push(x.a); } else mal.push(corre.t || 'No se pudo leer ' + x.a + '.'); });
-          O.forEach(function (x) { var L = corre(function () { window.LOTE = { txt: x.h.csv || x.h.txt, archivo: x.a }; leerLote(true); }); if (L && L.filas) { filas = filas.concat(L.filas); nombres.push(x.a); } else nada.push(x.h.hoja ? 'la hoja «' + x.h.hoja + '» de ' + x.a : x.a); });
-        } finally { base.facturas = viejas; }
-        filas.forEach(function (r, i) { r.n = i + 2; });
-        if (!filas.length) { E.carga = { fase: 'vacio', ver: 'des', rev: {} }; MK.repintar(); MK.aviso(mal[0] || 'No reconocí los archivos. Sube la lista de facturas o el diario de cobros de Sage.'); return; }
-        E.carga = { fase: 'previa', ver: 'ant', rev: {}, filas: filas, sage: sage, sageFac: sageFac, archivo: nombres.filter(function (n, i, l) { return l.indexOf(n) === i; }).join(' + '), mal: mal, nada: nada };
-        window.LOTE = null;
-        if (MK.seccion !== 'lote') return; MK.repintar(); setTimeout(function () { if (E.carga.fase === 'previa' && E.carga.ver === 'ant') ver('des'); }, 900);
-      });
-    });
-  }
-  function entra(r) { return r.g === 'n' || r.g === 's' || (r.g === 'd' && r.acepta); }
-  function dudas() { return (E.carga.filas || []).filter(function (r) { return r.g === 'd' && r.monto > 0 && r.fecha; }); }
-  function comp() {
-    var C = E.carga, R = (C.filas || []).filter(entra), base = b(), m = {}, num = {}, hy = hoy();
-    if (C.sage && !C.sage.cuadra) R = [];
-    (base.facturas || []).forEach(function (f) { num[f.factura] = f; });
-    (base.cuentas || []).forEach(function (c) { m[c.clave] = { k: c.clave, n: c.cliente, a: c.saldo, d: c.saldo }; });
-    var V = base.totales || {}, N = { saldo: V.saldo || 0, vencido: V.vencido || 0, mas90: V.mas90 || 0 }, f = 0, p = 0, f1 = '', p1 = '', fi = '';
-    var nuevas = {};
-    R.forEach(function (r) {
-      var k = r.cuenta && r.cuenta.clave;
-      if (r.tipo === 'F') { f++; if (r.fecha > f1) f1 = r.fecha; if (!fi || r.fecha < fi) fi = r.fecha; nuevas[r.factura] = { k: k, fecha: r.fecha }; if (k && m[k]) m[k].d += r.monto; N.saldo += r.monto; if (r.fecha && MK.dias(r.fecha, hy) > 30) N.vencido += r.monto; }
-    });
-    R.forEach(function (r) {
-      var x = num[r.factura || r.aplicaA], k = (r.cuenta && r.cuenta.clave) || (x && x.clave) || (nuevas[r.factura] || {}).k;
-      if (r.tipo === 'P') { p++; if (r.fecha > p1) p1 = r.fecha; }
-      if (r.tipo === 'P' || r.tipo === 'NC') { if (k && m[k]) m[k].d -= r.monto; N.saldo -= r.monto; if (x && x.mora > 0) N.vencido -= r.monto; if (x && x.mora > 90) N.mas90 -= r.monto; }
-    });
-    var L = Object.keys(m).map(function (k) { var x = m[k]; x.d = Math.max(0, r2(x.d)); return x; }).filter(function (x) { return x.a > 0.009 || x.d > 0.009; });
-    ['saldo', 'vencido', 'mas90'].forEach(function (k) { N[k] = Math.max(0, r2(N[k])); });
-    var c = corte();
-    return { L: L, V: V, N: N, f: f, p: p, f0: c.f, fi: fi, f1: f1 || c.f, p0: c.p, p1: p1 || c.p };
-  }
-  /* lo que no se pudo leer se dice antes de guardar: una hoja que no se reconoce ya no se pierde callada */
-  function sinP(C, X) { return X.f > 0 && !(C.filas || []).some(function (r) { return r.tipo === 'P'; }); }
-  function avisoL(C, X) {
-    var N = (C.mal || []).concat((C.nada || []).map(function (n) { return 'No reconocí ' + n + '.'; })), s = sinP(C, X); if (!N.length && !s) return '';
-    return '<section class="li cb-ojo"><b class="gd">' + (s ? 'No encontré los cobros' : 'Algo no se leyó') + '</b>' + N.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (s ? '<p>Si guardas así, estas facturas van a salir como deuda aunque ya estén pagadas. Sube también el diario de cobros de Sage.</p>' : '<p>Lo demás sí se puede guardar.</p>') + '<div class="bs"><button class="cb-b" onclick="Cob2.otra()">Subir los archivos otra vez</button></div></section>';
-  }
-  function vCarga() {
-    var C = E.carga, h = franja() + '<div class="cb" id="cb-car"><header class="cb-h"><div><h1>Cargar Sage</h1><p>' + (C.fase === 'previa' ? 'Esto es lo que cambia. Todavía no se ha guardado nada.' : 'Las facturas y los cobros se cargan juntos, en un solo lote.') + '</p></div></header>';
-    if (C.fase === 'vacio' || C.fase === 'lee') {
-      h += '<div class="so' + (C.fase === 'lee' ? ' lee' : '') + '" id="cb-so"><input type="file" id="cb-ar" multiple accept=".xlsx,.xls,.csv,.txt"><div class="hj"><div class="h1' + (C.fase === 'lee' ? ' si' : '') + '">' + ic('factura', 26) + '<b>Lista de facturas</b><small>' + (C.fase === 'lee' ? 'Leyendo…' : 'Lo que se facturó') + '</small></div><div class="h2' + (C.fase === 'lee' ? ' si' : '') + '">' + ic('billete', 26) + '<b>Diario de cobros</b><small>' + (C.fase === 'lee' ? 'Leyendo…' : 'Lo que pagaron') + '</small></div></div>' +
-        (C.fase === 'lee' ? '<p class="ld"><i></i></p>' : '<h2>Suelta aquí los dos archivos de Sage</h2><p>En cualquier orden, o un solo Excel con dos hojas. El sistema reconoce cuál es cuál.</p><div class="bs escribe"><label class="cb-b pri" for="cb-ar">' + ic('subir', 15) + 'Elegir archivos</label></div>') + '</div>';
-      return h + '<div class="lh"><b>Última carga</b><span>Facturas hasta el ' + fl(corte().f, 1) + ' y cobros hasta el ' + fl(corte().p, 1) + '.</span></div></div>';
-    }
-    if (C.fase === 'listo') { var R0 = C.lote || {}; return h + '<div class="ya"><span class="pa2">' + ic('check', 22) + '</span><div><b>Todo quedó en un solo lote</b><p>' + esc(R0.loteId || '') + ': ' + pl(R0.facturas || 0, 'factura', 'facturas') + ' y ' + pl(R0.pagos || 0, 'cobro', 'cobros') + (R0.notas ? ' y ' + pl(R0.notas, 'nota de crédito', 'notas de crédito') : '') + ', cargados hoy. Facturas hasta el ' + fl(corte().f) + ' y cobros hasta el ' + fl(corte().p) + '.' + (R0.saltadas && R0.saltadas.length ? ' Se saltaron ' + R0.saltadas.length + ' que ya estaban.' : '') + '</p></div><div class="bs"><button class="cb-b pri" onclick="MK.ir(\'inicio\')">Ir al Inicio</button><button class="cb-b escribe" onclick="Cob2.quita()">Quitar este lote</button></div></div></div>'; }
-    var X = comp();
-    var de = C.ver === 'des', T = de ? X.N : X.V, K = de ? 'd' : 'a', mx = Math.max.apply(null, X.L.map(function (x) { return Math.max(x.a, x.d); }).concat([1])), O = X.L.slice().sort(function (p, q) { return q[K] - p[K] || q.a - p.a; }), li = X.L.filter(function (x) { return x.a > 0.009 && x.d < 0.01; }).length;
-    var REV = dudas(), nr = REV.filter(function (r) { return C.rev[r.n] == null; }).length, sc = (C.filas || []).filter(function (r) { return r.g === 's'; }).length, ya = (C.filas || []).filter(function (r) { return r.g === 'y'; }).length, S = C.sage, rar = (S && S.raros) || [], noCu = S && !S.cuadra;
-    h += '<div class="ar3"><span>' + ic('factura', 15) + '<b>' + pl(X.f, 'factura nueva', 'facturas nuevas') + '</b>' + (X.f ? X.fi === X.f1 ? ' del ' + fl(X.f1) : ' del ' + fl(X.fi) + ' al ' + fl(X.f1) : '') + '</span><span>' + ic('billete', 15) + '<b>' + pl(X.p, 'cobro nuevo', 'cobros nuevos') + '</b>' + (X.p ? ' hasta el ' + fl(X.p1) : '') + '</span>' + (ya ? '<span>' + pl(ya, 'fila ya estaba', 'filas ya estaban') + '</span>' : '') + '<button class="cb-lk" onclick="Cob2.otra()">Cambiar archivos</button></div>';
-    h += avisoL(C, X) + '<div class="pv2"><section class="li"><div class="to">' + seg('ver', [['ant', 'Antes'], ['des', 'Después']], C.ver, 'Cob2.ver') + '<div class="tt">' + [['Deben', T.saldo], ['Vencido', T.vencido], ['Más de 90 días', T.mas90]].map(function (x, i) { return '<div><span>' + x[0] + '</span><b class="num" data-t="' + i + '">' + D(x[1]) + '</b></div>'; }).join('') + '</div></div><div class="cs">' + O.map(function (x) { return '<div class="c2" data-k="' + esc(x.k) + '"><span>' + esc(x.n) + '</span><i><s style="width:' + (Math.sqrt(x[K] / mx) * 100).toFixed(1) + '%"></s></i><b class="num">' + (x[K] > 0.009 ? D(x[K]) : 'No debe') + '</b></div>'; }).join('') + '</div></section>' +
-      '<aside class="rv">' + (noCu ? '<section><b class="gd">El diario no cuadra</b><p>Débitos ' + D(S.deb) + ' y créditos ' + D(S.cre) + '. No se carga nada hasta que contabilidad lo corrija.</p></section>' : '') +
-      (li ? '<section><b class="gd">' + pl(li, 'cuenta deja de deber', 'cuentas dejan de deber') + '</b><p>Ya habían pagado. Con los datos viejos se les habría cobrado por error.</p></section>' : '') +
-      (sc ? '<section><b class="gd">' + pl(sc, 'fila sin cuenta', 'filas sin cuenta') + '</b><p>Entran y quedan en «Por conciliar» para amarrarlas a su cliente.</p></section>' : '') +
-      '<section><b class="gd">' + (nr ? nr + ' por revisar' : REV.length ? 'Todo revisado' : 'Nada por revisar') + '</b>' + REV.map(function (r) { var q = C.rev[r.n], o = [['Cargarla igual', 'Entra en el lote'], ['Dejar para después', 'No entra; queda fuera de este lote']]; return '<div class="rr' + (q != null ? ' ok' : '') + '"><b>' + esc((r.tipo === 'F' ? 'Factura ' : r.tipo === 'NC' ? 'Nota de crédito ' : 'Cobro ') + (r.factura || '') + ' · ' + D(r.monto) + (r.cliente ? ' · ' + r.cliente : '')) + '</b>' + (q != null ? '<p>' + ic('check', 14) + esc(o[q][1]) + '. <button class="cb-lk" onclick="Cob2.rev(' + r.n + ')">Cambiar</button></p>' : '<p>' + esc(r.why) + '</p><div class="bs">' + o.map(function (x, i) { return '<button class="cb-b" onclick="Cob2.rev(' + r.n + ',' + i + ')">' + esc(x[0]) + '</button>'; }).join('') + '</div>') + '</div>'; }).join('') + '</section>' +
-      (rar.length ? '<section><b class="gd">Para preguntarle a contabilidad</b><ul>' + rar.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' : '') + '</aside></div>';
-    return h + '<div class="gu2"><span>' + (noCu ? 'El diario no cuadra: no se guarda nada.' : sinP(C, X) ? 'No hay cobros en lo que subiste.' : nr ? 'Lo que no decidas queda apartado, sin sumar.' : 'Listo para guardar.') + '</span><button class="cb-b" onclick="Cob2.otra()">Cancelar</button><button class="cb-b' + (sinP(C, X) ? '' : ' pri') + ' escribe" onclick="Cob2.guarda(this)"' + (noCu || !(C.filas || []).some(entra) ? ' disabled' : '') + '>' + (sinP(C, X) ? 'Guardar solo las facturas' : ic('check', 15) + 'Guardar todo') + '</button></div></div>';
-  }
-  function ver(v) {
-    if (E.carga.ver === v) return; var A = {}, o = $('#cb-car .cs'); $$('.c2', o).forEach(function (r) { A[r.dataset.k] = [r.offsetTop, $('s', r).style.width]; }); var X = comp(), T0 = v === 'des' ? X.V : X.N, T1 = v === 'des' ? X.N : X.V; E.carga.ver = v; var sy = scrollY; MK.repintar(); scrollTo(0, sy);
-    [['saldo'], ['vencido'], ['mas90']].forEach(function (k, i) { cuenta($('#cb-car [data-t="' + i + '"]'), T0[k[0]] || 0, T1[k[0]] || 0, D); });
-    if (!quieto) $$('#cb-car .c2').forEach(function (r) { var a = A[r.dataset.k], s = $('s', r), w = s.style.width; if (!a) return; r.style.transition = 'none'; r.style.transform = 'translateY(' + (a[0] - r.offsetTop) + 'px)'; s.style.transition = 'none'; s.style.width = a[1]; r.offsetWidth; r.style.transition = ''; r.style.transform = ''; s.style.transition = ''; s.style.width = w; });
-  }
-  function rev(n, i) { var r = (E.carga.filas || []).filter(function (x) { return x.n === n; })[0]; if (!r) return; if (i == null) { delete E.carga.rev[n]; r.acepta = false; } else { E.carga.rev[n] = i; r.acepta = i === 0; } var y = scrollY; MK.repintar(); scrollTo(0, y); }
-  function guardaL(btn) {
-    var C = E.carga, R = (C.filas || []).filter(entra); if (!R.length) return; if (C.sage && !C.sage.cuadra) { MK.aviso('El diario no cuadra: no se carga nada.'); return; }
-    var facs = R.filter(function (r) { return r.tipo === 'F'; }).map(function (r) { return { factura: r.factura, fecha: r.fecha, cliente: r.cuenta ? r.cuenta.cliente : r.cliente, razon: r.cuenta ? r.cuenta.razon : r.cliente, ruc: r.ruc || (r.cuenta ? r.cuenta.ruc : ''), monto: r.monto, clienteId: r.cuenta && r.cuenta.clienteIds ? r.cuenta.clienteIds[0] : '', subtotal: r.subtotal, itbms: r.itbms }; });
-    var ncs = R.filter(function (r) { return r.tipo === 'NC' && r.aplicaA; }).map(function (r) { return { nota: r.factura, fecha: r.fecha, monto: r.monto, factura: r.aplicaA, cliente: r.cliente }; });
-    var pags = R.filter(function (r) { return r.tipo === 'P'; }).map(function (r) { return { factura: r.factura, fecha: r.fecha, monto: r.monto, referencia: r.ref, metodo: r.metodo, nota: r.nota || '', cliente: r.cuenta ? (r.cuenta.razon || r.cuenta.cliente) : r.cliente }; });
-    if (btn) MK.ocupado(btn, true, 'Guardando…');
-    MK.llamar('api_cobCargarLote', { archivo: C.archivo || 'Sage ' + hoy(), facturas: facs, pagos: pags, notas: ncs }).then(function (r) {
-      E.carga = { fase: 'listo', ver: 'des', rev: {}, lote: r }; E.hechos = {}; E.ab = '';
-      MK.recargar().then(function () { MK.ir('inicio'); di('Sage cargado en un solo lote: ' + r.loteId); });
-    }, function () { if (btn) MK.ocupado(btn, false); });
-  }
-  function quita() {
-    var L = (E.carga.lote || {}).loteId; if (!L) return;
-    MK.hoja('<div class="cb cb-ho"><h2>Quitar el lote ' + esc(L) + '</h2><p>Las facturas y los cobros de este lote salen juntos y todo queda como antes de cargarlo. Solo se puede si nadie les registró pagos a mano.</p><label class="lb">Por qué se quita</label><input class="in" id="cb-qm"><div class="bs fin"><button class="cb-b" onclick="MK.cerrarHoja()">Cancelar</button><button class="cb-b pri" id="cb-qs">Sí, quitarlo</button></div></div>');
-    $('#cb-qs').onclick = function () { var m = MK.val('cb-qm'); if (!m) { MK.aviso('Escribe por qué se quita.'); return; } MK.llamar('api_cobAnularLote', L, m).then(function () { MK.cerrarHoja(); E.carga = { fase: 'vacio', ver: 'des', rev: {} }; MK.recargar(); di('Lote quitado'); }); };
-  }
-
   /* ═══ RECOLECTADO Y FACTURADO ═══ */
   function claveDe(id) { var c = (b().cuentas || []).filter(function (c) { return (c.clienteIds || []).map(Number).indexOf(Number(id)) >= 0; })[0]; return c ? c.clave : ''; }
   /* el mes del servicio de una factura: su «periodo» si viene como AAAA-MM; si no, el mes anterior a su fecha
@@ -366,16 +226,19 @@
       return { ym: ym, cur: cur, car: car, err: err, L: L, rec: S(function (x) { return x.l.t; }), fac: S(function (x) { return x.f ? x.f.total : 0; }), dif: cur ? 0 : S(function (x) { return x.dif; }), n: cur ? 0 : L.filter(function (x) { return x.dif; }).length };
     });
   }
+  /* cuántos servicios faltan por facturar, solo si ya se leyeron todos los meses (no los pide) */
+  function nFac() { return doce().every(function (ym) { return CobF._LI[ym]; }) ? meses().reduce(function (s, m) { return s + m.n; }, 0) : null; }
   function vFac() {
-    var cab = '<header class="cb-h"><div><h1>Recolectado y facturado</h1><p>', sg = seg('vfac', [['mes', 'Mes por mes'], ['rep', 'Reporte para contabilidad']], E.vfac, 'Cob2.vfac'); if (E.vfac === 'rep') return franja() + '<div class="cb cb-sv">' + sg + '</div>' + ORI.vParaFacturar();
+    var arr = '<div class="cb c-pg fp-pa">' + Fac.cab() + Fac.barra('porf') + '</div>', cab = '<header class="cb-h cb-pf"><div><p>', sg = seg('vfac', [['mes', 'Mes por mes'], ['rep', 'Reporte para contabilidad']], E.vfac, 'Cob2.vfac'); if (E.vfac === 'rep') return arr + '<div class="cb cb-sv">' + sg + '</div>' + ORI.vParaFacturar();
+    var QF = String(Fac.S.q || '').trim().toUpperCase();
     var M = meses(), T = M.filter(function (m) { return !m.cur; }), falta = r2(T.reduce(function (s, m) { return s + m.dif; }, 0)), nf = T.reduce(function (s, m) { return s + m.n; }, 0); 
     M.forEach(function (m) { m.L.forEach(function (x) { x.ym = m.ym; }); });
-    var A = M.filter(function (m) { return m.ym === E.mes; })[0] || { todo: 1, rec: r2(T.reduce(function (s, m) { return s + m.rec; }, 0)), fac: r2(T.reduce(function (s, m) { return s + m.fac; }, 0)), n: nf, L: T.reduce(function (l, m) { return l.concat(m.L.filter(function (x) { return x.dif; })); }, []) }, mx = Math.max.apply(null, M.map(function (m) { return m.rec; }).concat([1])), carga = M.filter(function (m) { return m.car; }).length, X = A.L.filter(function (x) { return A.cur || E.solo === 'todos' || x.dif; }).sort(function (p, q) { return (A.todo ? (p.ym < q.ym ? 1 : p.ym > q.ym ? -1 : 0) : 0) || q.dif - p.dif || q.l.t - p.l.t; }), cn = Object.keys(E.conta), ct = r2(cn.reduce(function (s, k) { return s + E.conta[k]; }, 0));
-    var h = franja() + '<div class="cb" id="cb-fac">' + cab + (nf ? '<b class="fal">' + D(falta) + '</b> ' + (viejo() ? 'sin factura en el sistema. Al cargar Sage se sabe cuáles faltan de verdad.' : 'de servicios ya dados que no tienen factura.') : 'Todo lo recolectado tiene su factura.') + '</p></div>' + sg + '</header>';
-    h += '<section class="li gx"><div class="gm" role="group" aria-label="Meses">' + M.map(function (m) { return '<button class="' + (m.ym === E.mes ? 'on' : '') + (m.cur ? ' cu2' : '') + '" onclick="Cob2.mes(\'' + m.ym + '\')" aria-pressed="' + (m.ym === E.mes) + '" aria-label="' + esc(MK.mesNombre(m.ym)) + '"><em class="num">' + (m.car ? '…' : m.err ? 'sin datos' : m.cur ? 'En curso' : m.dif ? D0(m.dif) : '') + '</em><span style="height:' + (m.rec / mx * 100).toFixed(1) + '%"><i style="height:' + (m.cur || !m.rec ? 0 : m.dif ? Math.min(93, m.fac / m.rec * 100) : 100).toFixed(1) + '%"></i></span><b>' + may(MESC[Number(m.ym.slice(5)) - 1]) + '</b></button>'; }).join('') + '</div><p class="ley"><i class="ve"></i>facturado<i class="fx"></i>recolectado sin factura<i class="cx"></i>mes en curso' + (carga ? ' · calculando ' + pl(carga, 'mes', 'meses') + '…' : '') + '</p></section>';
+    var A = M.filter(function (m) { return m.ym === E.mes; })[0] || { todo: 1, rec: r2(T.reduce(function (s, m) { return s + m.rec; }, 0)), fac: r2(T.reduce(function (s, m) { return s + m.fac; }, 0)), n: nf, L: T.reduce(function (l, m) { return l.concat(m.L.filter(function (x) { return x.dif; })); }, []) }, mx = Math.max.apply(null, M.map(function (m) { return m.rec; }).concat([1])), carga = M.filter(function (m) { return m.car; }).length, X = A.L.filter(function (x) { return (QF ? String(x.n).toUpperCase().indexOf(QF) >= 0 : 1) && (A.cur || E.solo === 'todos' || x.dif); }).sort(function (p, q) { return (A.todo ? (p.ym < q.ym ? 1 : p.ym > q.ym ? -1 : 0) : 0) || q.dif - p.dif || q.l.t - p.l.t; }), cn = Object.keys(E.conta), ct = r2(cn.reduce(function (s, k) { return s + E.conta[k]; }, 0));
+    var h = arr + '<div class="cb" id="cb-fac">' + cab + (nf ? '<b class="fal">' + D(falta) + '</b> ' + 'de servicios ya dados que no tienen factura cargada.' : 'Todo lo recolectado tiene su factura.') + '</p></div>' + sg + '</header>';
+    if (carga || M.some(function (m) { return m.rec || m.err; })) h += '<section class="li gx"><div class="gm" role="group" aria-label="Meses">' + M.map(function (m) { return '<button class="' + (m.ym === E.mes ? 'on' : '') + (m.cur ? ' cu2' : '') + '" onclick="Cob2.mes(\'' + m.ym + '\')" aria-pressed="' + (m.ym === E.mes) + '" aria-label="' + esc(MK.mesNombre(m.ym)) + '"><em class="num">' + (m.car ? '…' : m.err ? 'sin datos' : m.cur ? 'En curso' : m.dif ? D0(m.dif) : '') + '</em><span style="height:' + (m.rec / mx * 100).toFixed(1) + '%"><i style="height:' + (m.cur || !m.rec ? 0 : m.dif ? Math.min(93, m.fac / m.rec * 100) : 100).toFixed(1) + '%"></i></span><b>' + may(MESC[Number(m.ym.slice(5)) - 1]) + '</b></button>'; }).join('') + '</div><p class="ley"><i class="ve"></i>facturado<i class="fx"></i>recolectado sin factura<i class="cx"></i>mes en curso' + (carga ? ' · calculando ' + pl(carga, 'mes', 'meses') + '…' : '') + '</p></section>';
     h += '<section class="li"><div class="to"><h2>' + (A.todo ? pl(nf, 'servicio por facturar', 'servicios por facturar') : may(MK.mesNombre(E.mes))) + '</h2><span class="rs">' + (A.cur ? 'Van ' + D(A.rec) + ' en servicios. Se factura al cerrar el mes.' : 'Recolectado ' + D(A.rec) + ', facturado ' + D(A.fac)) + '</span>' + (A.todo ? '' : '<button class="cb-lk" onclick="Cob2.mes(\'' + E.mes + '\')">Ver todo el año</button>') + (A.cur || A.todo ? '' : seg('solo', [['falta', 'Sin factura', A.n], ['todos', 'Todos', A.L.length]], E.solo, 'Cob2.solo')) + '</div><div class="fs">' + (X.length ? X.map(function (x, i) {
       var id = x.ym + '|' + x.id, ab = E.abm === id, q = E.conta[id] != null, R = ab ? CobF.recibos(x.id, x.ym, x.l.recibos) : [];
-      return '<div class="ff' + (ab ? ' ab' : '') + (x.dif && !A.cur ? ' fa2' : '') + '" style="--n:' + i + '"><div class="f1" onclick="Cob2.abm(\'' + id + '\')"><button class="no" aria-expanded="' + ab + '"><b>' + esc(x.n) + '</b><small>' + (A.todo ? may(MK.mesNombre(x.ym).split(' ')[0]) + ', ' : '') + pl(x.l.v, 'recolección', 'recolecciones') + ', ' + MK.num(x.l.kg, 1) + ' kg</small></button><span class="tr" aria-hidden="true">' + M.map(function (m) { var y = m.L.filter(function (z) { return z.id === x.id; })[0]; return '<i class="' + (!y ? 'n' : m.cur ? 'c' : y.dif ? 'f' : '') + (m.ym === x.ym ? ' on' : '') + '" title="' + esc(MK.mesNombre(m.ym)) + '"></i>'; }).join('') + '</span><span class="sa"><b class="num">' + D(x.dif && !A.cur ? x.dif : x.l.t) + '</b><small>' + (A.cur ? 'hasta hoy' : !x.dif ? 'factura ' + x.f.factura.replace(/^0+/, '') : x.f ? 'se facturó de menos' : 'sin factura') + '</small></span><span class="ac">' + (x.dif && !A.cur && !viejo() ? (q ? '<button class="cb-b si" onclick="event.stopPropagation();Cob2.pasa(\'' + id + '\',' + x.dif + ')">' + ic('check', 15) + 'En la lista</button>' : '<button class="cb-b" onclick="event.stopPropagation();Cob2.pasa(\'' + id + '\',' + x.dif + ')">Pasar a contabilidad</button>') : '') + '</span></div><div class="f2b"><div><p>' + esc(x.l.d) + '. ' + D(x.l.sub) + ' más ITBMS ' + D(x.l.itb) + ' da ' + D(x.l.t) + (x.f ? '. La factura ' + x.f.factura.replace(/^0+/, '') + ' salió por ' + D(x.f.total) : '') + '.</p><ul>' + R.map(function (r) { return '<li><b>' + esc(r[0]) + '</b><span>' + may(fds(r[1])) + '</span><span class="num">' + MK.num(r[2], 1) + ' kg</span></li>'; }).join('') + '</ul></div></div></div>'; }).join('') : '<div class="va">Todo lo ' + (A.todo ? 'recolectado' : 'de ' + MK.mesNombre(E.mes).split(' ')[0]) + ' tiene su factura.</div>') + '</div></section>';
+      return '<div class="ff' + (ab ? ' ab' : '') + (x.dif && !A.cur ? ' fa2' : '') + '" style="--n:' + i + '"><div class="f1" onclick="Cob2.abm(\'' + id + '\')"><button class="no" aria-expanded="' + ab + '"><b>' + esc(x.n) + '</b><small>' + (A.todo ? may(MK.mesNombre(x.ym).split(' ')[0]) + ', ' : '') + pl(x.l.v, 'recolección', 'recolecciones') + ', ' + MK.num(x.l.kg, 1) + ' kg</small></button><span class="tr" aria-hidden="true">' + M.map(function (m) { var y = m.L.filter(function (z) { return z.id === x.id; })[0]; return '<i class="' + (!y ? 'n' : m.cur ? 'c' : y.dif ? 'f' : '') + (m.ym === x.ym ? ' on' : '') + '" title="' + esc(MK.mesNombre(m.ym)) + '"></i>'; }).join('') + '</span><span class="sa"><b class="num">' + D(x.dif && !A.cur ? x.dif : x.l.t) + '</b><small>' + (A.cur ? 'hasta hoy' : !x.dif ? 'factura ' + x.f.factura.replace(/^0+/, '') : x.f ? 'se facturó de menos' : 'sin factura') + '</small></span><span class="ac">' + (x.dif && !A.cur ? (q ? '<button class="cb-b si" onclick="event.stopPropagation();Cob2.pasa(\'' + id + '\',' + x.dif + ')">' + ic('check', 15) + 'En la lista</button>' : '<button class="cb-b" onclick="event.stopPropagation();Cob2.pasa(\'' + id + '\',' + x.dif + ')">Pasar a contabilidad</button>') : '') + '</span></div><div class="f2b"><div><p>' + esc(x.l.d) + '. ' + D(x.l.sub) + ' más ITBMS ' + D(x.l.itb) + ' da ' + D(x.l.t) + (x.f ? '. La factura ' + x.f.factura.replace(/^0+/, '') + ' salió por ' + D(x.f.total) : '') + '.</p><ul>' + R.map(function (r) { return '<li><b>' + esc(r[0]) + '</b><span>' + may(fds(r[1])) + '</span><span class="num">' + MK.num(r[2], 1) + ' kg</span></li>'; }).join('') + '</ul></div></div></div>'; }).join('') : '<div class="va">Todo lo ' + (A.todo ? 'recolectado' : 'de ' + MK.mesNombre(E.mes).split(' ')[0]) + ' tiene su factura.</div>') + '</div></section>';
     return h + (cn.length ? '<div class="gu2"><span><b>' + pl(cn.length, 'servicio', 'servicios') + '</b> para contabilidad, ' + D(ct) + '</span><button class="cb-b" onclick="Cob2.limpia()">Vaciar</button><button class="cb-b pri" onclick="Cob2.manda()">Dejar lista la relación</button></div>' : '') + '</div>';
   }
 
@@ -394,22 +257,21 @@
   }
 
   /* ── enlace con la pantalla real ── */
-  var ORI = { vParaFacturar: window.vParaFacturar, abrirCuenta: window.abrirCuenta, pintar: MK.op.pintar, pintar319: window.pintar319 }, NUEVAS = { cartera: function () { return Car.vista(); }, inicio: function () { return window.Ini ? Ini.vista() : ''; }, lote: vCarga, pfac: vFac };
-  MK.op.paginas.splice(1, 0, { id: 'inicio', n: 'Inicio', i: 'casa' }); MK.op.inicio = 'inicio'; MK.op.paginas = MK.op.paginas.filter(function (p) { return p.id !== 'seg' && p.id !== 'midia'; }); MK.op.paginas.forEach(function (p) { if (p.id === 'pfac') p.n = 'Recolectado y facturado'; if (p.id === 'lote') { p.n = 'Cargar Sage'; } if (p.id === 'asis') p.oculto = true; });
+  var ORI = { vParaFacturar: window.vParaFacturar, abrirCuenta: window.abrirCuenta, pintar: MK.op.pintar, pintar319: window.pintar319 }, NUEVAS = { cartera: function () { return Car.vista(); }, inicio: function () { return window.Ini ? Ini.vista() : ''; }, lote: function () { return window.Cag ? Cag.vista() : ''; }, pfac: vFac };
+  MK.op.paginas.splice(1, 0, { id: 'inicio', n: 'Inicio', i: 'casa' }); MK.op.inicio = 'inicio'; MK.op.paginas = MK.op.paginas.filter(function (p) { return p.id !== 'seg' && p.id !== 'midia'; }); MK.op.paginas.forEach(function (p) { if (p.id === 'pfac') p.n = 'Por facturar'; if (p.id === 'lote') { p.n = 'Cargar'; } if (p.id === 'asis') p.oculto = true; });
   MK.op.pintar = function (id) {
     if (id !== 'midia') document.body.classList.remove('cb-tapa'); if (id !== 'cartera') document.body.classList.remove('c-con'); var m = $('#main'); if (!MK.base) return;
     if (NUEVAS[id]) { if (id !== 'pfac') window.PF = null; m.innerHTML = NUEVAS[id](); } else { ORI.pintar(id); if (!$('.cb-fr', m)) m.insertAdjacentHTML('afterbegin', franja()); }
-    segs(m); if (id === 'inicio' && window.Ini) Ini.tras(); else if (id === 'cartera' && window.Car) Car.tras(); else E.re = E.an = null; var f = $('#cb-f .cb-fi'); if (f) arma(f); if (id === 'lote') suelta(); if (id === 'pfac') { var g = $('.gm'), o = g && $('.on', g); if (g && g.scrollWidth > g.clientWidth) g.scrollLeft = o ? o.offsetLeft - g.clientWidth / 2 : 9999; } if (id === 'midia' && !E.ab) document.body.classList.remove('cb-tapa');
+    segs(m); if (id === 'inicio' && window.Ini) Ini.tras(); else if (id === 'cartera' && window.Car) Car.tras(); else { E.re = window.Ini ? Ini.h.re : null; E.an = window.Ini ? Ini.h.an : null; } /* 3.184: la cuenta también se abre desde Buzón, Cobros al Estado y las demás */ var f = $('#cb-f .cb-fi'); if (f) arma(f); if (id === 'lote' && window.Cag) Cag.tras(); if (id === 'pfac') { var g = $('.gm'), o = g && $('.on', g); if (g && g.scrollWidth > g.clientWidth) g.scrollLeft = o ? o.offsetLeft - g.clientWidth / 2 : 9999; } if (id === 'midia' && !E.ab) document.body.classList.remove('cb-tapa');
   };
-  function suelta() { var s = $('#cb-so'), i = $('#cb-ar'); if (!s || !i) return; i.onchange = function () { if (i.files.length) leeS(i.files); }; ['dragenter', 'dragover'].forEach(function (e) { s.addEventListener(e, function (x) { x.preventDefault(); s.classList.add('en2'); }); }); s.addEventListener('dragleave', function () { s.classList.remove('en2'); }); s.addEventListener('drop', function (x) { x.preventDefault(); s.classList.remove('en2'); if (MK.soloVer) return; leeS(x.dataTransfer && x.dataTransfer.files); }); }
   window.abrirCuenta = function (k) { if (E.todo) return ORI.abrirCuenta(k); if (!cta(k)) { MK.aviso('Esa cuenta ya no debe nada o no existe.'); return; } if (enDia()) { E.ab = ''; } abre(k); };
   function todo(k) { E.todo = 1; ORI.abrirCuenta(k); E.todo = 0; }
   document.addEventListener('pointerdown', function (e) { if (enDia() && E.ab && !e.target.closest('#cb-f,.li,.lado,.hoja,.cb-to,#cb-demo,.sysbar,button,a')) cierra(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && E.ab && !$('.lado.si,.hoja.si')) cierra(); });
   var tr; addEventListener('resize', function () { clearTimeout(tr); tr = setTimeout(function () { POS = {}; segs(document); var L = $('.lt', zonaF() || document); if (L) mueve(L); }, 120); });
-  window.Cob2 = { h: { $: $, $$: $$, esc: esc, ic: ic, D: D, D0: D0, fl: fl, fds: fds, pl: pl, may: may, cta: cta, facs: facs, seg: seg, segs: segs, cuenta: cuenta, lista: lista, bloque: bloque, arma: arma, faltanCobros: faltanCobros, viejo: viejo, franja: franja, corte: corte, hoy: hoy, ult: ult, AC: AC, quieto: quieto, r2: r2, pon: pon, borr: borr, guarda: guarda, paso: paso, POS: POS, demo0: demo, meses: meses, claveDe: claveDe, saldoEn: saldoEn }, di: di, atras: atras, modo: modo, abre: abre, cierra: cierra, hace: hace, tab: function (t) { E.tab = t; E.ab = ''; MK.repintar(); }, zoom: function (z) { E.zoom = z; var f = zonaF(); $$('[data-seg=zoom] button', f).forEach(function (q, i) { q.setAttribute('aria-pressed', ['90', '180', 'todo'][i] === z); }); segs(f); mueve($('.lt', f), 1); }, salta: salta, paso: paso, prom: prom, canal: function (c) { E.msj.canal = c; refi(); }, sinMsj: function () { E.msj = null; refi(); }, enviado: function (k) { var t = $('#cb-tx'), m = E.msj || {}; anotaUI(k, { clave: k, tipo: 'enviado', canal: m.canal || 'whatsapp', mensaje: t ? t.value : '', notas: 'plantilla: ' + (m.plantilla || 'escrita a mano') + (t && t.value !== m.original ? ' · editada antes de enviar' : '') }); },
+  window.Cob2 = { h: { $: $, $$: $$, esc: esc, ic: ic, D: D, D0: D0, fl: fl, fds: fds, pl: pl, may: may, cta: cta, facs: facs, seg: seg, segs: segs, cuenta: cuenta, lista: lista, bloque: bloque, arma: arma, viejo: viejo, tarde: tarde, franja: franja, corte: corte, hoy: hoy, ult: ult, AC: AC, quieto: quieto, r2: r2, pon: pon, borr: borr, guarda: guarda, paso: paso, POS: POS, demo0: demo, meses: meses, nFac: nFac, claveDe: claveDe, saldoEn: saldoEn }, di: di, atras: atras, modo: modo, abre: abre, cierra: cierra, hace: hace, tab: function (t) { E.tab = t; E.ab = ''; MK.repintar(); }, zoom: function (z) { E.zoom = z; var f = zonaF(); $$('[data-seg=zoom] button', f).forEach(function (q, i) { q.setAttribute('aria-pressed', ['90', '180', 'todo'][i] === z); }); segs(f); mueve($('.lt', f), 1); }, salta: salta, paso: paso, prom: prom, canal: function (c) { E.msj.canal = c; refi(); }, sinMsj: function () { E.msj = null; refi(); }, enviado: function (k) { var t = $('#cb-tx'), m = E.msj || {}; anotaUI(k, { clave: k, tipo: 'enviado', canal: m.canal || 'whatsapp', mensaje: t ? t.value : '', notas: 'plantilla: ' + (m.plantilla || 'escrita a mano') + (t && t.value !== m.original ? ' · editada antes de enviar' : '') }); },
     abreMsj: function (k) { var t = $('#cb-tx'), m = E.msj || {}; CobF.abreMsj(cta(k), m.canal || 'whatsapp', t ? t.value : ''); }, refi: function () { refi(); }, todo: todo, avisar: avisar, avisa2: avisa2, anota: anota, paga: paga, contacto: contactoG,
-    pregunta: function () { IA.pest = 'chat'; MK.ir('asis'); }, lee: leeS, ver: ver, rev: rev, guarda: guardaL, quita: quita, otra: function () { E.carga = { fase: 'vacio', ver: 'des', rev: {} }; MK.repintar(); },
+    pregunta: function () { IA.pest = 'chat'; MK.ir('asis'); }, lee: function (f) { Cag.lee(f); },
     vfac: function (v) { E.vfac = v; MK.repintar(); }, mes: function (m) { E.mes = E.mes === m ? '' : m; E.abm = ''; var g = $('.gm'), x = g.scrollLeft, y = scrollY; MK.repintar(); $('.gm').scrollLeft = x; scrollTo(0, y); }, solo: function (s) { E.solo = s; var y = scrollY; MK.repintar(); scrollTo(0, y); }, abm: function (id) { E.abm = E.abm === id ? '' : id; if (E.abm) { var q0 = E.abm.split('|'), R0 = CobF.recibos(Number(q0[1]), q0[0], []); if (R0.length && R0[0][1]) { var y0 = scrollY; MK.repintar(); scrollTo(0, y0); return; } } $$('#cb-fac .ff').forEach(function (f) { var q = f.querySelector('.f1').getAttribute('onclick').indexOf("'" + E.abm + "'") > 0 && !!E.abm; f.classList.toggle('ab', q); $('.no', f).setAttribute('aria-expanded', q); }); },
     pasa: function (id, v) { if (E.conta[id] != null) delete E.conta[id]; else E.conta[id] = v; var y = scrollY; $('#cb-fac').classList.add('qu'); MK.repintar(); $('#cb-fac').classList.add('qu'); scrollTo(0, y); }, limpia: function () { E.conta = {}; MK.repintar(); }, manda: relacion, E: E };
 

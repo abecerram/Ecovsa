@@ -8,7 +8,7 @@
   function cd(f) { var d = new Date(f + 'T12:00:00'); return may(MK.DIAS[d.getDay()]) + ' ' + d.getDate(); }
   function todos() { return h.lista(); }
   function hechas() { return Object.keys(E.hechos).length; }
-  function chip() { var v = h.viejo(); return v ? '' : '<button class="o-sa" onclick="MK.ir(\'lote\')"><i></i>Sage al ' + fl(h.corte().p) + '</button>'; }
+  function chip() { var c = h.corte(), t = h.tarde(); return '<button class="o-sa' + (t ? ' ta' : c.p || c.f ? '' : ' va0') + '" onclick="MK.ir(\'lote\')"><i></i>' + (c.p ? (t ? 'Pagos hasta el ' : 'Sage al ') + fl(c.p) : c.f ? 'Facturas hasta el ' + fl(c.f) : 'Cargar facturas y pagos') + '</button>'; }
   function cab(t, s, x) { return '<header class="cb-h o-h"><div><h1>' + t + '</h1><p>' + s + '</p></div><div class="o-hd">' + (x || '') + chip() + '</div></header>'; }
   function control() { if (window.Ini) Ini.control(); }
   function op(o) { S.op = o; S.k = ''; S.ab = ''; S.via = ''; S.prom = 0; cierraG(1); if (MK.seccion !== 'midia') MK.ir('midia'); else { MK.repintar(); scrollTo(0, 0); } control(); }
@@ -42,11 +42,11 @@
     var c = x.c, V = vias(x), F = h.facs(c.clave).filter(function (f) { return f.saldo > 0.009; }).sort(function (a, z) { return a.fecha < z.fecha ? -1 : 1; }), v = S.via || (x.m.a === 'escribir' ? 'whatsapp' : x.m.a === 'carta' ? 'correo' : 'tel'); if (!V.some(function (y) { return y[0] === v; })) v = V.length ? V[0][0] : '';
     S.v = v; E.msj = v && v !== 'tel' ? { canal: v, carta: x.m.a === 'carta' } : null; E.ab = c.clave;
     return '<section class="q1"><div class="q0"><div><h2>' + esc(c.cliente) + '</h2><p class="mo">' + esc(x.h || x.m.t) + '</p></div></div>' + h.bloque(c.clave) +
-      '<div class="fcs">' + F.map(function (f) { return '<div class="' + (f.mora ? 'ro' : '') + '"><span>' + may(MK.mesNombre(f.periodo).split(' ')[0]) + '</span><b class="num">' + D(f.saldo) + '</b><small>' + (f.mora ? pl(f.mora, 'día', 'días') + ' vencida' : 'vence el ' + Number(f.vencimiento.slice(8)) + ' ' + MK.MESES[Number(f.vencimiento.slice(5, 7)) - 1]) + '</small></div>'; }).join('') + '</div></section>' +
+      '</section>' +
       '<section class="q2">' + (x.h ? '<div class="yh"><span>' + ic('check', 24) + '</span><b>Atendida</b><p>' + esc(x.h) + '</p><button class="cb-b" onclick="Cob3.va(1)">Seguir con la próxima</button></div>' :
         (V.length ? h.seg('via', V, v, 'Cob3.via') + (v === 'tel' ? guion(x) : mensaje(c)) : '<p class="gt">No hay teléfono ni correo de esta cuenta. Sin eso no se le puede cobrar.</p><button class="cb-b pri an" onclick="contacto(\'' + c.clave + '\')">' + ic('lapiz', 16) + 'Completar el contacto</button>') +
-        '<div class="qr"><b>' + (S.prom ? '¿Qué día paga?' : v === 'tel' || !v ? 'Al colgar, marca qué pasó' : 'O si ya te respondió') + '</b>' + (S.prom ? eligeDia(c.clave, 'dia') + '<button class="cb-lk" onclick="Cob3.pr(0)">Volver</button>' : '<div class="rs2">' + [['promete', 'calendario', 'Prometió pagar'], ['pago', 'billete', 'Ya pagó'], ['noContesta', 'telefono', 'No contestó'], c.reclamo ? ['resuelto', 'check', 'Reclamo resuelto'] : ['reclamo', 'alerta', 'Tiene un reclamo']].map(function (r) { return '<button onclick="Cob3.que(\'' + c.clave + '\',\'' + r[0] + '\')">' + ic(r[1], 19) + r[2] + '</button>'; }).join('') + '</div>') + '</div>' +
-        '<div class="pq"><button class="cb-lk" onclick="Cob3.va(1)">Dejar para luego</button><button class="cb-lk" onclick="Cob2.todo(\'' + c.clave + '\')">Más de esta cuenta</button></div>') + '</section>';
+        (h.tarde() ? '<p class="o-ta">Los pagos cargados llegan hasta el ' + fl(h.corte().p) + '. Si pagó después, todavía no se ve.</p>' : '') + '<div class="qr"><b>' + (S.prom ? '¿Qué día paga?' : v === 'tel' || !v ? 'Al colgar, marca qué pasó' : 'O si ya te respondió') + '</b>' + (S.prom ? eligeDia(c.clave, 'dia') + '<button class="cb-lk" onclick="Cob3.pr(0)">Volver</button>' : '<div class="rs2">' + [['promete', 'calendario', 'Prometió pagar'], ['pago', 'billete', 'Ya pagó'], ['noContesta', 'telefono', 'No contestó'], c.reclamo ? ['resuelto', 'check', 'Reclamo resuelto'] : ['reclamo', 'alerta', 'Tiene un reclamo']].map(function (r) { return '<button onclick="Cob3.que(\'' + c.clave + '\',\'' + r[0] + '\')">' + ic(r[1], 19) + r[2] + '</button>'; }).join('') + '</div>') + '</div>' +
+        '<div class="pq"><button class="cb-lk" onclick="Cob3.va(1)">Dejar para luego</button></div>') + '</section>' + (window.Fic ? Fic.html(c.clave) : '');
   }
   function mensaje(c) { return h.borr(c).replace(/<div class="cb-seg"[\s\S]*?<\/div>/, '').replace(/<button class="cb-lk"[\s\S]*?<\/button>/, ''); }
   function va(n, k) { var K = S.L.map(function (x) { return x.c.clave; }), i = K.indexOf(S.k), j = k ? K.indexOf(k) : (i + n + K.length) % K.length; if (j === i) return centra(1); S.dir = j > i || (n > 0 && !k) ? 'de' : 'iz'; S.k = K[j]; S.via = ''; S.prom = 0; E.d = hoy(); otra(); }
@@ -117,8 +117,10 @@
   function diaB(k, f) { if (f) finGlobo({ tipo: 'promete', fechaPrometida: f, montoPrometido: monto(cta(k)) }); }
 
   /* la tarjeta crece hasta ser la cuenta completa (B) */
-  function grande(k, t) { var x = todos().filter(function (y) { return y.c.clave === k; })[0], c = cta(k); if (!c) return; if (!x) x = { c: c, m: { g: 0, t: 'Está al día. Su último pago fue el ' + fl(c.ultimoPago) + '.', a: '' }, h: '' }; S.k = k; S.prom = 0; E.d = hoy(); S.al = 1; cierraG(1);
-    var o = document.createElement('div'); o.id = 'o-gr'; o.className = 'cb'; o.innerHTML = '<div class="hj3" role="dialog" aria-modal="true"><button class="cb-x" aria-label="Cerrar" onclick="Cob3.cierraG()">' + ic('x', 18) + '</button><div class="oz hj2">' + (c.saldo > 0.009 ? hojaA(x) : '<section class="q1 solo"><div class="q0"><div><h2>' + esc(c.cliente) + '</h2><p class="mo">' + esc(x.m.t) + '</p></div></div>' + h.bloque(k) + '</section>') + '</div></div>'; o.onpointerdown = function (e) { if (e.target === o) cierraG(); }; document.body.appendChild(o); var z = $('.oz', o); h.segs(o); h.arma(z); S.t = t;
+  function ese(k) { var c = cta(k); return todos().filter(function (y) { return y.c.clave === k; })[0] || { c: c, m: { g: 0, t: c.ultimoPago ? 'Está al día. Su último pago fue el ' + fl(c.ultimoPago) + '.' : 'No tiene facturas por cobrar.', a: '' }, h: '' }; }
+  function cuerpo(k) { var x = ese(k), c = x.c; return c.saldo > 0.009 ? hojaA(x) : '<section class="q1 solo"><div class="q0"><div><h2>' + esc(c.cliente) + '</h2><p class="mo">' + esc(x.m.t) + '</p></div></div>' + h.bloque(k) + '</section>' + (window.Fic ? Fic.html(k) : ''); }
+  function grande(k, t) { var c = cta(k); if (!c) return; if (window.Fic) { if (Fic.S.k === k) Fic.S.k = ''; Fic.S.fk = ''; } S.k = k; S.prom = 0; E.d = hoy(); S.al = 1; cierraG(1);
+    var o = document.createElement('div'); o.id = 'o-gr'; o.className = 'cb'; o.innerHTML = '<div class="hj3" role="dialog" aria-modal="true"><button class="cb-x" aria-label="Cerrar" onclick="Cob3.cierraG()">' + ic('x', 18) + '</button><div class="oz hj2">' + cuerpo(k) + '</div></div>'; o.onpointerdown = function (e) { if (e.target === o) cierraG(); }; document.body.appendChild(o); var z = $('.oz', o); h.segs(o); h.arma(z); S.t = t;
     if (h.quieto || !t) return; var b = $('.hj3', o), a = t.getBoundingClientRect(), r = b.getBoundingClientRect(); b.animate([{ transform: 'translate(' + (a.left + a.width / 2 - r.left - r.width / 2) + 'px,' + (a.top + a.height / 2 - r.top - r.height / 2) + 'px) scale(' + a.width / r.width + ',' + a.height / r.height + ')', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }); }
   function cierraG(ya) { var o = $('#o-gr'); if (!o) return; if (ya !== 1 && window.Ini) Ini.suelta(); if (ya === 1 || h.quieto) { o.remove(); return; } o.classList.add('va3'); setTimeout(function () { o.remove(); }, 200); }
 
@@ -167,7 +169,7 @@
   function zoomC(z) { var o = $('#oc'), hx = S.x / S.w; S.zo = z; $$('[data-seg=zc] button', o).forEach(function (b, i) { b.setAttribute('aria-pressed', ['42', '90', '180'][i] === z); }); h.segs(o); o.classList.add('su3'); S.x = null; tamC(); setTimeout(function () { o.classList.remove('su3'); }, 560); }
 
   /* ── enlace ── */
-  function vista() { return (h.viejo() ? h.franja() : '') + (S.op === 'a' ? vA() : S.op === 'b' ? vB() : vC()); }
+  function vista() { return (S.op === 'a' ? vA() : S.op === 'b' ? vB() : vC()); }
   function tras() {
     document.body.dataset.op = S.op;
     E.re = function () { if ($('#o-gr')) { var x = todos().filter(function (y) { return y.c.clave === S.k; })[0]; var z = $('#o-gr .oz'); if (x) { z.innerHTML = hojaA(x); h.segs(z); h.arma(z); } } else if (S.op === 'a') { var y = scrollY; S.dir = 'qu'; MK.repintar(); S.dir = ''; scrollTo(0, y); } else if (S.op === 'c' && S.ab) { var q = $('#oc .fc.ab .mas>div'); if (q) { q.innerHTML = detC(S.LC.filter(function (v) { return v.c.clave === S.ab; })[0]); h.segs(q); } } };
@@ -178,9 +180,11 @@
   document.addEventListener('keydown', function (e) { if (e.target.matches('input,textarea,select') || $('.lado.si,.hoja.si')) return; if (e.key === 'Escape') { cierraG(); var g = $('#o-gl'); if (g) { g.remove(); vuelve(S.g); } } if (S.op === 'a' && MK.seccion === 'midia' && !e.target.closest('.lt')) { if (e.key === 'ArrowRight') va(1); else if (e.key === 'ArrowLeft') va(-1); } });
   var tr; addEventListener('resize', function () { clearTimeout(tr); tr = setTimeout(function () { if (MK.seccion !== 'midia') return; if (S.op === 'c') { S.x = null; tamC(); } else if (S.op === 'a') centra(); }, 100); });
   /* en A y B, tras un pago la cuenta queda atendida y sigue la próxima */
-  var pag0 = Cob2.paga; Cob2.paga = function (d) { var r = pag0(d); if (S.mov) delete S.mov[d.clave]; if (S.op === 'a') { var L = (S.L || []).map(function (x) { return x.c.clave; }), i = L.indexOf(d.clave); S.k = L.slice(i + 1).concat(L.slice(0, i)).filter(function (q) { return !E.hechos[q]; })[0] || ''; S.dir = 'de'; } S.ab = ''; cierraG(1); return r; };
-  var con0 = Cob2.contacto; Cob2.contacto = function (k, d) { var r = con0(k, d); cierraG(1); return r; };
+  var pag0 = Cob2.paga; Cob2.paga = function (d) { var r = pag0(d); if (S.mov) delete S.mov[d.clave]; if (S.op === 'a') { var L = (S.L || []).map(function (x) { return x.c.clave; }), i = L.indexOf(d.clave); S.k = L.slice(i + 1).concat(L.slice(0, i)).filter(function (q) { return !E.hechos[q]; })[0] || ''; S.dir = 'de'; } S.ab = ''; suelta2(); return r; };
+  var con0 = Cob2.contacto; Cob2.contacto = function (k, d) { var r = con0(k, d); suelta2(); return r; };
+  /* 3.184: la ficha se queda abierta y se pone al día; solo se cierra cuando se va cobrando de una en una */
+  function suelta2() { if (!window.Fic || (window.Ini && Ini.cola())) cierraG(1); }
   $$('.cb-b'); MK.op.paginas.forEach(function (p) { if (p.id === 'midia') { p.n = 'Tablero'; p.i = 'tabla'; } });
   window.Cob3 = { vista: vista, tras: tras, control: control, op: op, va: function (n, k) { if ($('#o-gr')) return Ini.cola() ? Ini.sig() : cierraG(); va(n, k); }, via: function (v) { S.via = v; S.prom = 0; E.re(); }, que: function (k, t) { if ($('#o-gr') && t !== 'promete' && t !== 'pago') return E.an(k, { clave: k, tipo: t, canal: 'llamada' }); que(k, t); }, pr: pr, dia: function (k, f) { if (!f) return; if ($('#o-gr')) return E.an(k, { clave: k, tipo: 'promete', canal: 'llamada', fechaPrometida: f, montoPrometido: monto(cta(k)) }); dia(k, f); }, verla: function () { S.ver = 1; MK.repintar(); }, diaB: diaB, queB: function (t) { finGlobo({ tipo: t }); }, cierraG: cierraG, abC: abC, diaC: diaC, queC: queC, zoomC: zoomC, S: S };
-  Cob3.h = { cuando: cuando, esperado: esperado, semI: semI, pagos: pagos, colDe: colDe, CO: CO, grande: grande, todos: todos, mas: mas, hojaA: hojaA, monto: monto, chip: chip, cd: cd };
+  Cob3.h = { cuerpo: cuerpo, cuando: cuando, esperado: esperado, semI: semI, pagos: pagos, colDe: colDe, CO: CO, grande: grande, todos: todos, mas: mas, hojaA: hojaA, monto: monto, chip: chip, cd: cd };
 })();
