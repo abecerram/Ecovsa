@@ -172,7 +172,7 @@ table.perm{border-collapse:separate;border-spacing:0;width:100%;min-width:760px}
 @media(max-width:820px){.cc379-grid{grid-template-columns:minmax(0,1fr)}.cc379-k{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ulist.cc379-lista .u{grid-template-columns:40px minmax(0,1fr) auto}.ulist.cc379-lista .sk,.ulist.cc379-lista .ac{display:none}}
 </style>
 <style id="estilo-384">body.pg384-cerrada #sysbar,body.pg384-cerrada #mtabs,body.pg384-cerrada .shell{display:none}</style>
-<link rel="stylesheet" href="soc.css?v=2">
+<link rel="stylesheet" href="soc.css?v=3">
 <script src="soc-acceso.js?v=2"></script>
 <link rel="stylesheet" href="aurora-interna.css?v=5">
 <script src="aurora-interna.js?v=5" data-modulo="config"></script>
@@ -351,7 +351,7 @@ function claveTemp(i) {
     '<div class="pinbox"><span class="usr391 g">' + MK.esc(u.usuario || sug391(u.nombre)) + '</span><div><b style="font-size:13px">10 caracteres · vence en 48 horas · se muestra una sola vez</b><small>Entrégasela en persona o por mensaje directo, nunca en un grupo.</small></div></div>' +
     '<div class="card" style="margin-top:14px;padding:12px 14px"><b style="font-size:13px">Qué pasa</b><div class="pasa" style="margin-top:8px">' +
     '<div>' + MK.ic('candado') + '<span>Su contraseña de antes deja de servir y se le cierran las sesiones abiertas.</span></div>' +
-    '<div>' + MK.ic('check') + '<span>Su PIN sigue sirviendo hasta que cree la contraseña nueva; entonces deja de servir.</span></div>' +
+    '<div>' + MK.ic('check') + '<span>Al entrar con la temporal crea la suya, que solo esa persona conoce.</span></div>' +
     '<div>' + MK.ic('alta') + '<span>Si falla 10 veces seguidas, ese usuario espera 10 minutos. El equipo donde ya trabaja sigue entrando, y tú lo desbloqueas desde aquí.</span></div></div></div>' +
     '<div class="pie2"><button class="btn" onclick="MK.cerrarLado()">Cancelar</button><button class="btn pri" onclick="generarClave(' + i + ',this)">' + MK.ic('llave', 16) + 'Generar contraseña temporal</button></div>');
 }
@@ -505,11 +505,11 @@ function generarPin(i, btn) {
 function bajaUsuario(i) {
   var u = usu(i); if (!u) return;
   MK.lado('<h2>Dar de baja a ' + MK.esc(u.nombre) + '</h2><div class="sub">' + MK.esc(nomRol(u.rol)) + ' · ' + MK.esc(u.correo || 'sin correo') + '</div>' +
-    '<label class="lb">Motivo</label><select class="in" id="b-mot"><option>Ya no trabaja en ECOVSA</option><option>Cambió de puesto (se le crea otro usuario)</option><option>PIN comprometido</option><option>Otro</option></select>' +
+    '<label class="lb">Motivo</label><select class="in" id="b-mot"><option>Ya no trabaja en ECOVSA</option><option>Cambió de puesto (se le crea otro usuario)</option><option>Alguien más conoce su contraseña</option><option>Otro</option></select>' +
     '<label class="lb">Desde</label><input class="in" type="date" id="b-fec" value="' + MK.hoy + '">' +
     '<div id="b-rutas"></div>' +
     '<div class="card" style="margin-top:14px;padding:12px 14px"><b style="font-size:13px">Qué pasa</b><div class="pasa" style="margin-top:8px">' +
-    '<div>' + MK.ic('candado') + '<span>Su PIN deja de servir al instante. Si tiene la pantalla abierta, se le cierra en su siguiente paso.</span></div>' +
+    '<div>' + MK.ic('candado') + '<span>Deja de poder entrar al instante. Si tiene la pantalla abierta, se le cierra en su siguiente paso.</span></div>' +
     '<div>' + MK.ic('check') + '<span>No se borra nada: sus recolecciones, recibos, solicitudes y firmas siguen con su nombre.</span></div>' +
     '<div>' + MK.ic('alta') + '<span>Se puede reactivar después; conserva su historia.</span></div></div></div>' +
     '<div class="pie2"><button class="btn" onclick="MK.cerrarLado()">Cancelar</button><button class="btn bad" onclick="guardarBaja(' + i + ',this)">' + MK.ic('baja', 16) + 'Dar de baja</button></div>');
@@ -532,7 +532,7 @@ function guardarBaja(i, btn) {
 }
 function reactivar(i) {
   var u = usu(i);
-  MK.confirmar(u.nombre + ' vuelve a entrar con el mismo PIN que tenía. Si no lo recuerda, genérale uno nuevo después.', function () {
+  MK.confirmar(u.nombre + ' vuelve a entrar con la cuenta que tenía. Si no recuerda su contraseña, dale una temporal.', function () {
     MK.api('api_cfgReactivarUsuario', PIN, { i: i, nombre: u.nombre }).then(function (r) {
       if (!r || !r.ok) { MK.aviso((r && r.error) || 'No se pudo'); return; }
       MK.aviso('Reactivado'); recargar();
@@ -725,11 +725,11 @@ function guardarSeg(btn) {
   }, function (e) { MK.ocupado(btn, false); MK.aviso(e.message); });
 }
 function cerrarTodas() {
-  MK.confirmar('Todas las pantallas abiertas, en cualquier equipo, van a pedir el PIN otra vez (la tuya también).', function () {
+  MK.confirmar('Todas las pantallas abiertas, en cualquier equipo, van a pedir la contraseña otra vez (la tuya también).', function () {
     MK.api('api_cfgCerrarSesiones', PIN).then(function (r) {
       if (!r || !r.ok) { MK.aviso((r && r.error) || 'No se pudo'); return; }
       try { localStorage.removeItem('eco_ajustes'); } catch (e) {}
-      MK.aviso('Listo: cada quien vuelve a entrar con su PIN'); recargar();
+      MK.aviso('Listo: cada quien vuelve a entrar con su contraseña'); recargar();
     });
   }, { titulo: 'Cerrar la sesión de todos', boton: 'Cerrar todas', peligro: true });
 }
@@ -1309,7 +1309,7 @@ function ptlEntrega(ci) {
     MK.ocupado(b, true, 'Guardando…');
     MK.api('api_ptlEntrega', PIN, { clienteIds: sed, kit: kit, recibe: MK.val('pe-r'), cargo: MK.val('pe-c'), telefono: MK.val('pe-t'), firma: c2.toDataURL('image/jpeg', .7), nivel: c.macro ? 'corp' : 'micro' }).then(function (r) {
       MK.ocupado(b, false); if (!r || !r.ok) { MK.aviso((r && r.error) || 'No se pudo'); return; }
-      MK.lado('<h2>Entrega registrada · ' + MK.esc(r.folio) + '</h2><div class="sub">Abre la constancia y muéstrale el QR «Active su portal»: lo escanea y crea su PIN ahí mismo.</div>' +
+      MK.lado('<h2>Entrega registrada · ' + MK.esc(r.folio) + '</h2><div class="sub">Abre la constancia y muéstrale el QR «Active su portal»: lo escanea y activa su acceso ahí mismo.</div>' +
         '<div class="pie2" style="justify-content:flex-start;flex-wrap:wrap"><a class="btn pri" href="' + MK.esc(r.url) + '" target="_blank" rel="noopener">Abrir la constancia</a>' + (r.invitacion && r.invitacion.wa ? '<a class="btn" href="' + MK.esc(r.invitacion.wa) + '" target="_blank" rel="noopener">' + MK.ic('whatsapp', 16) + 'Mandar la invitación por WhatsApp</a>' : '') + '<button class="btn" onclick="MK.cerrarLado()">Listo</button></div>');
       ptlCargar();
     }, function () { MK.ocupado(b, false); MK.aviso('Sin conexión'); });
@@ -1485,7 +1485,7 @@ window.ad53Pintar=function(){
     '<label class="lb">¿Qué sedes administra?</label>'+lista.map(function(s){ var casa=s.clienteId===a.clienteId; return '<label class="ad53-s"><input type="checkbox"'+(SEL53[s.clienteId]?' checked':'')+(casa?' disabled':'')+' onchange="SEL53_(\''+s.clienteId+'\',this.checked)"><span><b>'+MK.esc(s.nombre)+'</b><small>'+(casa?'la suya':'N.º '+MK.esc(s.clienteId))+'</small></span></label>'; }).join('')+
     (fuera.length?'<label class="lb">Agregar otra sede</label><select class="in" onchange="if(this.value){ _ad53.lista.push({ clienteId:this.value, nombre:this.options[this.selectedIndex].text }); SEL53_(this.value,true); }"><option value="">Elija…</option>'+fuera.map(function(s){ return '<option value="'+MK.esc(s.clienteId)+'">'+MK.esc(s.nombre)+'</option>'; }).join('')+'</select>':'')+
     '<div class="ad53-x"><b>Lo que podrá hacer en esas sedes:</b> ver y pedir visitas, cambiar o cancelar pedidos, recibos y certificados, facturas, pagos y comprobantes. Su portal sigue siendo el de sede, con un selector por el nombre de cada sede.</div>'+
-    '<div class="small" style="line-height:1.6">'+MK.ic('check',14)+' Sigue con <b>su mismo PIN</b>.<br>'+MK.ic('check',14)+' Al guardar le arma el aviso por WhatsApp.<br>'+MK.ic('check',14)+' Queda en el historial del portal.</div>'+
+    '<div class="small" style="line-height:1.6">'+MK.ic('check',14)+' Sigue con <b>su misma contraseña</b>.<br>'+MK.ic('check',14)+' Al guardar le arma el aviso por WhatsApp.<br>'+MK.ic('check',14)+' Queda en el historial del portal.</div>'+
     '<div class="pie2">'+(ya?'<button class="btn" id="ad53-quitar">Quitarle el rol</button>':'<button class="btn" onclick="MK.cerrarLado()">Cancelar</button>')+'<button class="btn pri" id="ad53-ok">'+MK.ic('check',16)+(ya?'Guardar cambios':'Hacerla administradora')+'</button></div>');
   document.getElementById('ad53-ok').onclick=function(){ var ids=Object.keys(SEL53).filter(function(k){ return SEL53[k]&&k!==a.clienteId; }); if(!ids.length){ MK.aviso('Marque al menos otra sede.'); return; } ad53Guardar(this,ids); };
   var q=document.getElementById('ad53-quitar'); if(q) q.onclick=function(){ var b=this; MK.confirmar(a.nombre+' vuelve a ver solo '+x.s.nombre+'. Queda en el historial.',function(){ ad53Guardar(b,[]); },{ titulo:'¿Quitarle el rol?', boton:'Sí, quitarlo' }); };
@@ -1559,7 +1559,7 @@ function um376Ficha(nombre) {
     if (f.senalesActivas) h += '<div class="card" style="margin-bottom:12px"><h3>Señales de cómo le va</h3>' + f.senales.map(function (s) { return '<div class="usen"><span class="upt" style="background:' + UM376_TONO[s.nivel] + '"></span><div><b>' + MK.esc(s.tipo) + '</b><span>' + MK.esc(s.texto) + '</span></div></div>'; }).join('') +
       (f.comoActivo ? '<div class="usen"><span class="upt" style="background:var(--info)"></span><div><b>«¿Cómo te fue?»</b><span>' + (f.opinion ? MK.esc(f.opinion.valor) + ' (' + MK.esc(MK.cuando(f.opinion.fecha)) + ')' : 'Todavía no ha respondido.') + '</span></div></div>' : '') + '</div>';
     if (f.hoy.length) h += '<div class="card"><h3>Hoy</h3><div class="uln">' + f.hoy.map(function (x) { return '<div><b>Entró</b><small>' + MK.esc(x) + '</small></div>'; }).join('') + '</div></div>';
-    h += '<div class="nota">Esta ficha muestra nombres de pantallas, conteos y tiempos. No guarda lo que la persona escribe, su PIN ni su ubicación.</div>';
+    h += '<div class="nota">Esta ficha muestra nombres de pantallas, conteos y tiempos. No guarda lo que la persona escribe, su contraseña ni su ubicación.</div>';
     MK.lado(h, { ancho: true });
   }, function () { MK.lado('<div class="aviso am">Sin conexión</div>', { ancho: true }); });
 }
@@ -1789,6 +1789,7 @@ function cc379PortalUso() {
 <script src="portal3102-common.js?v=3102"></script>
 <script src="portal3102-admin.js?v=3102"></script>
 <script src="recibos-correo3106.js?v=3106"></script>
-<script src="soc.js?v=3"></script>
+<script src="soc.js?v=4"></script>
+<script src="soc-pantallas.js?v=1"></script>
 </body>
 </html>
