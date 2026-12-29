@@ -72,7 +72,7 @@
         if (pendiente === permiso) pendiente = null;
         if (r?.ok && r.permisos && sesion() === llave) {
           ui.usuario = r.usuario;
-          ui.permitidos = rutas.filter(m => m.id === 'lobby' || (m.id === 'agenda' && ['admin','gerente','supervisor','mercadeo','planta','cobros','operador','logistica','solidos'].includes(String(r.usuario?.rol || '').toLowerCase())) || ['ve', 'trabaja'].includes(r.permisos[m.id])).map(m => m.id);
+          ui.permitidos = rutas.filter(m => m.id === 'lobby' || (m.id === 'agenda' && ['admin','gerente','supervisor','mercadeo','planta','cobros','operador','logistica','solidos'].includes(String(r.usuario?.rol || '').toLowerCase())) || (m.id === 'config' && String(r.usuario?.rol || '').toLowerCase() === 'admin') || ['ve', 'trabaja'].includes(r.permisos[m.id])).map(m => m.id);
           ultimaSesion = llave;
           ultimaConsulta = Date.now();
           resolve(true);
@@ -760,7 +760,8 @@
       if (esHijo.has(r.id)) continue;
       const hijos = (hijosDe[r.id] || []).filter(h => lab.permitidos.includes(h.id));
       if (!hijos.length) {
-        filas.push({ item: crearFila(r, r.id === lab.pagina), nombre: normalizar(r.nombre) });
+        const m = r.id === 'config' ? { ...r, nombre: 'Configuración (SOC)' } : r;   // 3.188 · antes estaba en el menú de Logística
+        filas.push({ item: crearFila(m, r.id === lab.pagina), nombre: normalizar(m.nombre) });
         continue;
       }
       filas.push(crearGrupo(r, hijos, true));

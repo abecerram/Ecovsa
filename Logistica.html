@@ -1936,7 +1936,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 </style>
 <link rel="stylesheet" href="recibos-ficha.css?v=3115">
 <link rel="stylesheet" href="aurora-interna.css?v=5">
-<script src="aurora-interna.js?v=3181" data-modulo="campo"></script>
+<script src="aurora-interna.js?v=3188" data-modulo="campo"></script>
 
 <link id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
 <style>
@@ -2590,21 +2590,8 @@ Escribe parte del número — <b>0412</b> encuentra <b>ECV-2026-0412</b> — o e
 <div id="fl-cuerpo"></div>
 </section>
 
-<!-- api 3.5.3: Inventario y Requisiciones (antes en Administración y Solicitud de pago) -->
-<section id="pantalla-inv" class="pantalla">
-<div class="cr-tt"><div><h1>Inventario</h1><div class="sub" id="iv-sub">Insumos de logística y planta</div></div><span class="sp"></span>
-<button class="pl-btn" onclick="ivInsumo_()">＋ Insumo</button>
-<button class="pl-btn mt-pri" onclick="ivEntregar_()">Entregar</button>
-<button class="pl-btn" onclick="ivCargar_()">⟳</button></div>
-<div id="iv-cuerpo"><div class="c2-vacio">Abriendo…</div></div>
-</section>
-
-<section id="pantalla-req" class="pantalla">
-<div class="cr-tt"><div><h1>Requisiciones</h1><div class="sub">Lo que Logística necesita que se compre o se pague. Compras (Mercadeo) la tramita con su cotización y aquí ves en qué va.</div></div><span class="sp"></span>
-<button class="pl-btn mt-pri" onclick="rqNueva_()">＋ Nueva requisición</button>
-<button class="pl-btn" onclick="rqCargar_()">⟳</button></div>
-<div id="rq-cuerpo"><div class="c2-vacio">Abriendo…</div></div>
-</section>
+<!-- 3.188 · Inventario: existencias, pedidos (antes Requisiciones), entregas y movimientos. La pinta inventario.js -->
+<section id="pantalla-inv" class="pantalla"></section>
 
 <section id="pantalla-mto" class="pantalla">
 <div class="cr-tt"><div><h1>Mantenimiento</h1><div class="sub" id="mt-sub">Flota de logística</div></div><span class="sp"></span>
@@ -5127,13 +5114,13 @@ try{ INI_PER = localStorage.getItem("eco_ini_per") || "semana"; }catch(e){}
 
 var MENU_SUP = [
   ["Operación"],
-  ["hub","🏠","Inicio"], ["plan","🛠️","Planificar rutas"], ["asis","🧭","Eco · Logística"], ["mapadia","🗺️","Mapa del día"], ["agenda","🗓️","Calendario"], ["fumigacion","🪲","Fumigación"],
+  ["hub","🏠","Inicio"], ["plan","🛠️","Planificar rutas"], ["asis","🧭","Eco · Logística"], ["mapadia","🗺️","Mapa del día"], ["agenda","🗓️","Calendario"],
   ["cierre","📊","Cierre de rutas"], ["clientes","👥","Clientes","clientes"],
   ["recibos","🧾","Recibos"], ["dfin","🏭","Disposición final"],
   ["Por revisar"],
   ["solicitudes","🔔","Solicitudes","solicitudes"],
   ["Administración"],
-  ["flota","🚚","Flota","flota"], ["mto","🔧","Mantenimiento","mto"], ["inv","📦","Inventario","inv"], ["req","🧾","Requisiciones","req"], ["@inicio","📈","Indicadores"]
+  ["flota","🚚","Flota","flota"], ["mto","🔧","Mantenimiento","mto"], ["inv","📦","Inventario","inv"]
 ];
 
 function esEscritorio_(){ return window.matchMedia && window.matchMedia("(min-width:1000px)").matches; }
@@ -5157,8 +5144,6 @@ function pintarMenuSup_(){
     h += '<a class="' + (!ext && it[0] === (INI_TAB === "cli2" ? "clientes" : INI_TAB) ? "on" : "") + '" title="' + esc(it[2]) + '" onclick="irMenuSup_(\'' + it[0] + '\')">' +
          '<span class="ic">' + it[1] + '</span>' + esc(it[2]) + (em || (ext ? '<small>↗</small>' : '')) + '</a>';
   });
-  /* api 3.4: el apartado oculto, solo para el administrador */
-  if (USUARIO && USUARIO.rol === "admin") h += '<div class="g">Administrador</div><a title="Configuración del sistema" onclick="location.href=\'Configuracion.html\'"><span class="ic">⚙</span>Configuración</a>';
   h += '<div class="solo-cajon"><div class="g">Sesión</div>' +
        '<a onclick="volverInicio()"><span class="ic">⌂</span>Todos los módulos</a>' +
        '<a onclick="cerrarSesion()"><span class="ic">🚪</span>Salir</a></div>';
@@ -10047,9 +10032,8 @@ if(tab==="monitor") renderMonitor();
 
 if(tab==="porrevisar" && esSupervisor()) cargarPorRevisar(false);
 if(tab==="solicitudes" && esSupervisor()) cargarSolicitudes(false);
-/* api 3.5.3: Inventario y Requisiciones dentro de Logística */
-if(tab==="inv" && esSupervisor()) ivCargar_();
-if(tab==="req" && esSupervisor()) rqCargar_();
+/* 3.188 · Inventario, con los pedidos adentro */
+if(tab==="inv" && esSupervisor()) INV5.monta();
 /* api 3.6: Mapa del día */
 if(tab==="mapadia" && vistaLogistica_()) mdCargar_();
 
@@ -13032,35 +13016,11 @@ function mkSup_(){
 .rq-seg button{border:1.5px solid var(--ini-linea);background:#fff;border-radius:10px;padding:8px 11px;font:800 12.5px Archivo,sans-serif;color:var(--ini-navy);cursor:pointer}
 .rq-seg button.on{border-color:var(--ini-azul);background:#EEF4FB;color:var(--ini-azul)}
 .rq-seg button.on.urg{border-color:var(--tm-bad);background:var(--tm-bad-bg);color:var(--tm-bad)}
-.rq-pz{display:flex;gap:3px;align-items:center;margin-top:5px}.rq-pz i{height:5px;width:22px;border-radius:3px;background:var(--tm-linea2);display:block}
-.rq-pz i.ok{background:var(--tm-ok)}.rq-pz i.am{background:var(--tm-acento)}.rq-pz i.r{background:var(--tm-bad)}
-.rq-ti{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 7px;background:#E8F0FA;color:#1b4a86;margin-right:4px}
-.rq-ti.ins{background:#E7F3DD;color:#2F6B0A}.rq-ti.rep{background:#FFF1D6;color:#8A6300}
 .rq-f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.rq-ln{display:grid;grid-template-columns:minmax(0,1fr) 72px 96px 30px;gap:6px;align-items:center;margin-top:6px}
-.rq-ln .c2-in{margin:0}
-.rq-adj{display:block;border:1.5px dashed var(--ini-linea);border-radius:11px;padding:12px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ini-gris);margin-top:4px;cursor:pointer}
-.rq-adj input{display:none}
-.rq-cam{border-left:2px solid var(--ini-linea);margin:8px 0 0 8px;padding-left:14px}
-.rq-cam div{position:relative;padding:0 0 13px}
-.rq-cam div:before{content:"";position:absolute;left:-21px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--tm-ok);border:2px solid #fff;box-shadow:0 0 0 1px var(--tm-ok)}
-.rq-cam div.no:before{background:#fff;box-shadow:0 0 0 1.5px #B6C0CD}.rq-cam div.ya:before{background:var(--tm-acento);box-shadow:0 0 0 1px var(--tm-acento)}
-.rq-cam div.r:before{background:var(--tm-bad);box-shadow:0 0 0 1px var(--tm-bad)}
-.rq-cam b{display:block;font-size:13px;color:var(--ini-tinta)}.rq-cam small{display:block;font-size:12px;color:var(--ini-gris);line-height:1.45}
-.rq-nota{background:#F5F8FC;border:1px solid var(--ini-linea);border-radius:11px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:var(--ini-navy);margin-top:10px}
-.iv-cat{display:inline-block;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;background:var(--tm-linea2);color:var(--tm-gris)}
-.iv-cat.EPP{background:#E8F0FA;color:#1b4a86}.iv-cat.Bioseguridad{background:#F1EBFC;color:#6D3FC4}.iv-cat.Limpieza{background:#E7F3DD;color:#2F6B0A}.iv-cat.Repuestos{background:#FFF1D6;color:#8A6300}
-.iv-dest{display:inline-flex;gap:5px;align-items:center}.iv-dest i{font-style:normal;font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;background:#E8F0FA;color:#1b4a86}
-.iv-dest i.per{background:#FFF1D6;color:#8A6300}.iv-dest i.ent{background:#E7F3DD;color:#2F6B0A}
-.iv-ren{display:grid;grid-template-columns:22px minmax(0,1fr) 84px;gap:8px;align-items:start;padding:9px 0;border-top:1px solid var(--tm-linea2)}
-.iv-ren:first-of-type{border-top:0}.iv-ren b{font-size:13px}.iv-ren small{display:block;color:var(--ini-gris);font-size:11.5px}
-.iv-ren select,.iv-ren input{margin:4px 0 0!important}
-.iv-res{background:#F5F8FC;border:1px solid var(--ini-linea);border-radius:11px;padding:10px 12px;margin-top:10px;font-size:12.5px;font-weight:600;color:var(--ini-navy)}
 .fl-sv{padding:9px 0;border-top:1px solid var(--tm-linea2)}.fl-sv:first-child{border-top:0}
 .fl-sv .t{display:flex;justify-content:space-between;gap:8px}.fl-sv b{font-size:13px;color:var(--ini-tinta)}
 .fl-sv small{display:block;font-size:11.5px;color:var(--ini-gris);font-weight:600;margin-top:2px;line-height:1.45}
 .hz-quitar{display:block;width:100%;margin-top:12px;border:1.5px solid #F2C9C4;background:#FFF6F5;color:#B42318;border-radius:12px;padding:11px;font-family:inherit;font-weight:800;font-size:13.5px;cursor:pointer}
-@media(max-width:999px){.rq-ln{grid-template-columns:minmax(0,1fr) 60px 84px 28px}}
 </style>
 <script>
 /* ═══════════════════════════════════════════════════════════════════
@@ -13084,7 +13044,7 @@ function llamar353_(fn){ var args = [].slice.call(arguments, 1);
   var orig = prepararMenuSup_, hecho = false;
   prepararMenuSup_ = function(){ var r = orig.apply(this, arguments);
     try{ var h = (location.hash || "").slice(1);
-      if(!hecho && h && esSupervisor() && $("pantalla-" + h) && ["inv","req","flota","mto","plan","cierre","dfin","solicitudes","recibos","agenda"].indexOf(h) >= 0){ hecho = true; setTimeout(function(){ mostrarTab(h); }, 60); }
+      if(!hecho && h && esSupervisor() && (h === "req" || $("pantalla-" + h)) && ["inv","req","flota","mto","plan","cierre","dfin","solicitudes","recibos","agenda"].indexOf(h) >= 0){ hecho = true; setTimeout(function(){ mostrarTab(h); }, 60); }
     }catch(e){}
     return r; };
 })();
@@ -13145,266 +13105,8 @@ function c2Certificados_(){
   }, function(){ var b = $("c2-certs"); if(b) b.textContent = "No se pudieron traer."; });
 }
 
-/* ═══════════ INVENTARIO ═══════════ */
-var IV = null, IV_TAB = "ex", IV_VUELO = false;
-function ivCargar_(){
-  if(IV_VUELO) return; IV_VUELO = true;
-  var d = new Date(hoyISO() + "T12:00:00"); d.setDate(d.getDate() - 90);
-  llamar353_("api_inventario", PIN, d.toISOString().slice(0, 10), "").then(function(r){ IV_VUELO = false; IV = r; ivPintar_(); }, function(){ IV_VUELO = false; if(!IV) $("iv-cuerpo").innerHTML = '<div class="c2-vacio">No se pudo abrir el inventario. <button class="ini-lnk" onclick="ivCargar_()">Reintentar</button></div>'; });
-}
-function ivNivel_(i){ return i.estado === "POR DEBAJO" ? "r" : (i.estado === "EN EL MÍNIMO" ? "am" : ""); }
-function ivPintar_(){
-  if(!IV) return;
-  var mes = String(IV.hoy).slice(0, 7), M = IV.movimientos || [];
-  var ent = M.filter(function(m){ return m.tipo === "SALIDA" && m.fecha.slice(0, 7) === mes; });
-  var com = M.filter(function(m){ return m.tipo === "ENTRADA" && m.fecha.slice(0, 7) === mes && m.solicitudId; });
-  var reponer = IV.insumos.filter(function(i){ return i.activo && (i.estado === "POR DEBAJO" || i.estado === "EN EL MÍNIMO"); });
-  INI.menu = INI.menu || {}; INI.menu.inv = reponer.length + (IV.pendientes || []).length; pintarMenuSup_();
-  $("iv-sub").textContent = IV.insumos.length + " insumos · al " + f353_(IV.hoy);
-  var h = '<div class="mt-k4"><div><b>' + IV.insumos.filter(function(i){ return i.activo; }).length + '</b><span>insumos en el catálogo</span></div>' +
-    '<div><b>' + reponer.length + '</b><span>hay que reponer' + (IV.totales.bajos ? ' · <em style="color:var(--tm-bad)">' + IV.totales.bajos + ' por debajo</em>' : '') + '</span></div>' +
-    '<div><b>' + ent.length + '</b><span>entregas este mes</span></div>' +
-    '<div><b>' + bIni_(com.reduce(function(a, m){ return a + m.cantidad * m.costoUnitario; }, 0)).replace(".00", "") + '</b><span>comprado este mes</span></div></div>';
-  h += '<div class="cr-tabs">' + [["ex","Existencias"],["en","Entregas"],["co","Compras por entrar · " + (IV.pendientes || []).length],["cc","Costo por cliente"]].map(function(t){ return '<button class="' + (IV_TAB === t[0] ? "on" : "") + '" onclick="IV_TAB=\'' + t[0] + '\';ivPintar_()">' + t[1] + '</button>'; }).join("") + '</div>';
-  h += '<div class="mt-grid"><div class="mt-col"><div class="mt-card" style="padding:6px 8px">';
-  if(IV_TAB === "ex"){
-    h += IV.insumos.length ? '<table class="mt-tb"><tr><th>Insumo</th><th class="r">Hay</th><th class="r oc">Mínimo</th><th class="oc">Nivel</th><th>Estado</th><th></th></tr>' + IV.insumos.map(function(i){
-      var pct = i.minimo ? Math.max(4, Math.min(100, Math.round(i.stock / (i.minimo * 3) * 100))) : 60, n = ivNivel_(i);
-      return '<tr' + (i.activo ? '' : ' style="opacity:.5"') + '><td><b>' + esc(i.descripcion) + '</b><div class="mt-sub"><span class="iv-cat ' + esc(i.categoria) + '">' + esc(i.categoria) + '</span></div></td>' +
-        '<td class="r"><b>' + nIni_(i.stock) + '</b> <span class="mt-sub">' + esc(i.unidad) + '</span></td><td class="r oc"><span class="mt-sub">' + (i.minimo ? 'mín. ' + nIni_(i.minimo) : 'sin mínimo') + '</span></td>' +
-        '<td class="oc" style="width:120px"><div class="mt-bar"><i class="' + n + '" style="width:' + pct + '%"></i></div></td>' +
-        '<td>' + (n ? mtTag_(n, n === "r" ? "reponer" : "en el mínimo") : mtTag_(i.minimo ? "" : "g", i.minimo ? "bien" : "sin mínimo")) + '</td>' +
-        '<td class="r" style="white-space:nowrap"><button class="mt-b" onclick="ivEntregar_(\'' + esc(i.insumoId) + '\')">Entregar</button> <button class="mt-b gh" title="Editar" onclick="ivInsumo_(\'' + esc(i.insumoId) + '\')">✎</button></td></tr>';
-    }).join("") + '</table>' : '<div class="mt-vacio">Todavía no hay insumos. Agrégalos con «＋ Insumo» (con lo que hay hoy como saldo de apertura) o dales entrada desde una compra.</div>';
-  } else if(IV_TAB === "en"){
-    var mv = M.slice(0, 120);
-    h += mv.length ? '<table class="mt-tb"><tr><th>Fecha</th><th>Insumo</th><th class="r">Cant.</th><th>A quién / de dónde</th><th class="oc">Anotó</th></tr>' + mv.map(function(m){
-      var dest = m.tipo === "ENTRADA" ? '<span class="iv-dest"><i class="ent">entrada</i>' + esc(m.proveedor || m.obs || "") + (m.solicitudId ? ' <span class="mt-sub">' + esc(m.solicitudId) + '</span>' : '') + '</span>'
-        : '<span class="iv-dest"><i class="' + (m.destinoTipo === "persona" ? "per" : "") + '">' + esc(m.destinoTipo || "") + '</i>' + esc(m.destino) + '</span>';
-      return '<tr><td>' + esc(f353_(m.fecha)) + '</td><td><b>' + esc(m.insumo) + '</b></td><td class="r"><b>' + (m.tipo === "ENTRADA" ? "+" : "−") + nIni_(m.cantidad) + '</b></td><td>' + dest + '</td><td class="oc"><span class="mt-sub">' + esc(m.entregadoPor || "") + '</span></td></tr>';
-    }).join("") + '</table>' : '<div class="mt-vacio">Sin movimientos en los últimos 90 días.</div>';
-  } else if(IV_TAB === "co"){
-    var P = IV.pendientes || [];
-    h += P.length ? '<table class="mt-tb"><tr><th>Solicitud</th><th>Proveedor</th><th>Renglones</th><th>Estado</th><th></th></tr>' + P.map(function(p, k){
-      return '<tr><td><b>' + esc(p.solicitudId) + '</b><div class="mt-sub">' + esc(f353_(p.fecha)) + '</div></td><td>' + esc(p.proveedor) + '</td><td class="mt-sub">' + p.renglones.map(function(r){ return esc(r.concepto) + ' · ' + nIni_(r.cantidad) + ' ' + esc(String(r.unidad).toLowerCase()); }).join('<br>') + '</td>' +
-        '<td>' + mtTag_(p.estado === "PAGADA" ? "" : "am", p.estado === "PAGADA" ? "pagada" : String(p.estado).toLowerCase()) + '</td><td class="r"><button class="mt-b p" onclick="ivEntrada_(' + k + ')">Dar entrada</button></td></tr>';
-    }).join("") + '</table>' : '<div class="mt-vacio">No hay compras de insumos esperando entrar a la bodega.</div>';
-  } else {
-    var cost = {}; IV.insumos.forEach(function(i){ cost[i.insumoId] = i.costo || 0; });
-    var por = {};
-    M.filter(function(m){ return m.tipo === "SALIDA" && m.destinoTipo === "cliente"; }).forEach(function(m){
-      var k = m.destino; por[k] = por[k] || { cli: k, n: 0, costo: 0, items: {} }; por[k].n += m.cantidad; por[k].costo += m.cantidad * (cost[m.insumoId] || 0); por[k].items[m.insumo] = (por[k].items[m.insumo] || 0) + m.cantidad; });
-    var L = Object.keys(por).map(function(k){ return por[k]; }).sort(function(a, b){ return b.costo - a.costo; });
-    h += L.length ? '<div class="mt-sub" style="padding:6px 8px">Lo entregado a cada cliente en los últimos 90 días, al último costo de compra. Es parte del costo de servirle.</div><table class="mt-tb"><tr><th>Cliente</th><th>Qué se le entregó</th><th class="r">Costo</th></tr>' + L.map(function(x){
-      return '<tr><td><b>' + esc(x.cli) + '</b></td><td class="mt-sub">' + Object.keys(x.items).map(function(k){ return esc(k) + ' · ' + nIni_(x.items[k]); }).join('<br>') + '</td><td class="r"><b>' + (x.costo ? bIni_(x.costo) : '—') + '</b></td></tr>'; }).join("") + '</table>'
-      : '<div class="mt-vacio">No hay entregas a clientes en los últimos 90 días.</div>';
-  }
-  h += '</div></div><div class="mt-col mt-at"><div class="mt-card"><h3>Requiere tu atención</h3>';
-  var at = '';
-  reponer.forEach(function(i){
-    var pide = Math.max(i.minimo * 3 - i.stock, i.minimo);
-    at += '<div class="mt-it"><span class="d' + (i.estado === "POR DEBAJO" ? " r" : "") + '"></span><div><b>' + esc(i.descripcion) + '</b><small>Hay ' + nIni_(i.stock) + ' ' + esc(i.unidad) + ' · el mínimo es ' + nIni_(i.minimo) + '.</small><div class="mt-acc"><button class="mt-b p" onclick="rqNueva_({tipo:\'Insumo\',paraTipo:\'bodega\',para:\'Bodega de logística\',desc:\'' + esc(i.descripcion).replace(/'/g, "\\'") + '\',cant:' + pide + ',unidad:\'' + esc(i.unidad) + '\',origen:\'Inventario\'})">Pedir por requisición</button></div></div></div>';
-  });
-  (IV.pendientes || []).forEach(function(p, k){
-    at += '<div class="mt-it"><span class="d g"></span><div><b>Compra ' + esc(p.solicitudId) + ' por entrar</b><small>' + esc(p.proveedor) + ' · ' + p.renglones.length + (p.renglones.length === 1 ? ' renglón' : ' renglones') + ' · ' + (p.estado === "PAGADA" ? 'pagada' : String(p.estado).toLowerCase()) + '. Cuenta lo que llegó y dale entrada.</small><div class="mt-acc"><button class="mt-b p" onclick="ivEntrada_(' + k + ')">Dar entrada</button></div></div></div>';
-  });
-  h += (at || '<div class="mt-vacio">Nada por ahora: todo por encima del mínimo y sin compras pendientes de entrar.</div>') + '</div>' +
-    '<div class="mt-card"><h3>Cómo se lleva</h3><div class="mt-sub" style="line-height:1.55">Lo que hay no se escribe a mano: sale de las entradas (las compras y el saldo de apertura) menos las entregas. Lo que falta se pide por <b>requisición</b>; cuando Compras lo paga, aparece aquí para darle entrada.</div></div></div></div>';
-  $("iv-cuerpo").innerHTML = h;
-}
-function ivInsumo_(id){
-  var i = id && IV ? IV.insumos.find(function(x){ return x.insumoId === id; }) : null;
-  var cats = (IV && IV.categorias) || ["EPP","Limpieza","Bioseguridad","Repuestos","Otro"];
-  abrirHojaIni_('<div class="ini-pt">' + (i ? esc(i.descripcion) : 'Insumo nuevo') + '</div><div class="ini-ps">' + (i ? 'Lo que hay no se cambia aquí: sale de las entradas y las entregas.' : 'Lo que hay hoy entra como saldo de apertura, y de ahí en adelante se lleva solo.') + '</div>' +
-    '<label class="c2-f">Descripción</label><input class="c2-in" id="ii-de" value="' + esc(i ? i.descripcion : "") + '" placeholder="Ej: Recipiente rojo 55 gal">' +
-    '<div class="rq-f2"><div><label class="c2-f">Categoría</label><select class="c2-in" id="ii-ca">' + cats.map(function(c){ return '<option' + (i && i.categoria === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join("") + '</select></div>' +
-    '<div><label class="c2-f">Unidad</label><input class="c2-in" id="ii-un" value="' + esc(i ? i.unidad : "") + '" placeholder="unid., cajas, galones"></div></div>' +
-    '<div class="rq-f2"><div><label class="c2-f">Mínimo</label><input class="c2-in" type="number" min="0" id="ii-mi" value="' + (i ? i.minimo : "") + '"></div>' +
-    (i ? '<div><label class="c2-f">Hay</label><input class="c2-in" disabled value="' + nIni_(i.stock) + ' ' + esc(i.unidad) + '"></div>' : '<div><label class="c2-f">Hay hoy (apertura)</label><input class="c2-in" type="number" min="0" id="ii-st"></div>') + '</div>' +
-    (i ? '<label class="pl-rec" style="cursor:pointer;margin-top:10px"><input type="checkbox" class="c2-ck" id="ii-ac"' + (i.activo ? '' : ' checked') + '><div class="nm"><b>Ya no se usa</b><span>sale de la lista de reponer; su historial se queda</span></div></label>' : '') +
-    '<button class="ini-ok" id="ii-ok" style="margin-top:12px" onclick="ivGuardarInsumo_(\'' + esc(id || "") + '\')">Guardar</button>');
-}
-function ivGuardarInsumo_(id){
-  var d = { insumoId: id || "", descripcion: $("ii-de").value, categoria: $("ii-ca").value, unidad: $("ii-un").value, minimo: $("ii-mi").value };
-  if(id) d.activo = !$("ii-ac").checked; else d.stockInicial = $("ii-st").value;
-  var b = $("ii-ok"); b.disabled = true;
-  llamar353_("api_guardarInsumo", PIN, d).then(function(){ cerrarHojaIni_(); toast("Insumo guardado ✓"); ivCargar_(); }, function(){ b.disabled = false; });
-}
-var IV_EN = null;
-function ivEntregar_(id){
-  if(!IV){ ivCargar_(); return; }
-  var act = IV.insumos.filter(function(i){ return i.activo; });
-  if(!act.length){ toast("Primero agrega un insumo"); return; }
-  var i = act.find(function(x){ return x.insumoId === id; }) || act[0];
-  IV_EN = { id: i.insumoId, dest: "cliente" };
-  var clis = (typeof CLIENTES !== "undefined" ? CLIENTES : []).map(function(c){ return c.nombre; });
-  abrirHojaIni_('<div class="ini-pt">Entregar</div><div class="ini-ps">La entrega a un cliente queda como costo de servirle; a una persona, como constancia de lo que se le dio (EPP).</div>' +
-    '<label class="c2-f">Insumo</label><select class="c2-in" id="ie-in" onchange="IV_EN.id=this.value;ivQueda_()">' + act.map(function(x){ return '<option value="' + esc(x.insumoId) + '"' + (x.insumoId === i.insumoId ? ' selected' : '') + '>' + esc(x.descripcion) + ' · hay ' + nIni_(x.stock) + ' ' + esc(x.unidad) + '</option>'; }).join("") + '</select>' +
-    '<div class="rq-f2"><div><label class="c2-f">Cantidad</label><input class="c2-in" type="number" min="1" id="ie-ca" value="1" oninput="ivQueda_()"></div><div><label class="c2-f">Fecha</label><input class="c2-in" type="date" id="ie-fe" value="' + hoyISO() + '"></div></div>' +
-    '<label class="c2-f">A quién</label><div class="rq-seg" id="ie-de"><button class="on" onclick="rqSeg_(this);IV_EN.dest=\'cliente\';$(\'ie-dl\').setAttribute(\'list\',\'ie-cl\');$(\'ie-dl\').placeholder=\'Busca el cliente\'">A un cliente</button><button onclick="rqSeg_(this);IV_EN.dest=\'persona\';$(\'ie-dl\').removeAttribute(\'list\');$(\'ie-dl\').placeholder=\'Nombre de la persona\'">A una persona</button></div>' +
-    '<input class="c2-in" id="ie-dl" list="ie-cl" placeholder="Busca el cliente" style="margin-top:8px"><datalist id="ie-cl">' + clis.map(function(n){ return '<option value="' + esc(n) + '">'; }).join("") + '</datalist>' +
-    '<label class="c2-f">Observaciones</label><input class="c2-in" id="ie-ob">' +
-    '<div class="iv-res" id="ie-qu"></div>' +
-    '<button class="ini-ok" id="ie-ok" style="margin-top:12px" onclick="ivGuardarEntrega_(false)">Entregar</button>');
-  ivQueda_();
-}
-function ivQueda_(){
-  var i = IV.insumos.find(function(x){ return x.insumoId === IV_EN.id; }), n = Number($("ie-ca").value) || 0, q = i.stock - n;
-  $("ie-qu").innerHTML = 'Hay <b>' + nIni_(i.stock) + '</b> ' + esc(i.unidad) + ' · quedan <b style="color:' + (q < 0 ? 'var(--tm-bad)' : (i.minimo && q <= i.minimo ? '#8A6300' : 'inherit')) + '">' + nIni_(q) + '</b>' + (i.minimo && q <= i.minimo ? ' · queda en el mínimo o por debajo' : '');
-}
-function ivGuardarEntrega_(forzar){
-  var d = { insumoId: IV_EN.id, cantidad: $("ie-ca").value, fecha: $("ie-fe").value, destinoTipo: IV_EN.dest, destino: $("ie-dl").value, observaciones: $("ie-ob").value, negativoConfirmado: !!forzar };
-  var b = $("ie-ok"); b.disabled = true;
-  google.script.run.withSuccessHandler(function(r){
-    b.disabled = false;
-    if(r && r.sinStock){ $("ie-qu").innerHTML = '<b style="color:var(--tm-bad)">No alcanza:</b> hay ' + nIni_(r.sinStock.hay) + ' ' + esc(r.sinStock.unidad) + ' y se entregan ' + nIni_(r.sinStock.piden) + '. Si de verdad se entregó, anótalo igual y dale entrada a lo que falta.'; b.textContent = "Se entregó igual"; b.onclick = function(){ ivGuardarEntrega_(true); }; return; }
-    if(!r || !r.ok){ toast((r && r.error) || "No se pudo"); return; }
-    cerrarHojaIni_(); toast("Entrega anotada ✓"); ivCargar_();
-  }).withFailureHandler(function(){ b.disabled = false; toast("Sin señal"); }).api_registrarEntrega(PIN, d);
-}
-var IV_ENT = null;
-function ivEntrada_(k){
-  var p = (IV.pendientes || [])[k]; if(!p) return;
-  var norm = function(x){ return String(x || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9 ]/g, "").trim(); };
-  IV_ENT = p;
-  var ops = IV.insumos.map(function(i){ return '<option value="' + esc(i.insumoId) + '">' + esc(i.descripcion) + '</option>'; }).join("");
-  abrirHojaIni_('<div class="ini-pt">Dar entrada · ' + esc(p.solicitudId) + '</div><div class="ini-ps">' + esc(p.proveedor) + ' · ' + (p.estado === "PAGADA" ? 'pagada' : String(p.estado).toLowerCase()) + '. La cantidad, el proveedor y el costo vienen de la solicitud: aquí solo se confirma lo que llegó a la bodega.</div>' +
-    p.renglones.map(function(r, j){
-      var m = IV.insumos.find(function(i){ return norm(i.descripcion) === norm(r.concepto); });
-      return '<div class="iv-ren"><input type="checkbox" class="c2-ck iv-rk" data-j="' + j + '" checked><div><b>' + esc(r.concepto) + '</b><small>' + nIni_(r.cantidad) + ' ' + esc(String(r.unidad).toLowerCase()) + ' · ' + bIni_(r.costoUnitario) + ' c/u</small>' +
-        '<select class="c2-in iv-ri" data-j="' + j + '"><option value="">＋ Nuevo en el catálogo: ' + esc(r.concepto) + '</option>' + ops.replace('value="' + (m ? esc(m.insumoId) : '§') + '"', 'value="' + (m ? esc(m.insumoId) : '§') + '" selected') + '</select></div>' +
-        '<div><label class="c2-f" style="margin-top:0">Llegó</label><input class="c2-in iv-rc" data-j="' + j + '" type="number" min="0" value="' + r.cantidad + '"></div></div>';
-    }).join("") +
-    '<button class="ini-ok" id="ien-ok" style="margin-top:12px" onclick="ivGuardarEntrada_()">Confirmar entrada</button>');
-}
-function ivGuardarEntrada_(){
-  var p = IV_ENT, L = [];
-  [].forEach.call(document.querySelectorAll(".iv-rk"), function(ck){
-    if(!ck.checked) return; var j = Number(ck.getAttribute("data-j")), r = p.renglones[j];
-    L.push({ insumoId: document.querySelector('.iv-ri[data-j="' + j + '"]').value, concepto: r.concepto, unidad: r.unidad, costoUnitario: r.costoUnitario,
-             cantidad: Number(document.querySelector('.iv-rc[data-j="' + j + '"]').value) || 0 });
-  });
-  if(!L.length){ toast("Marca lo que llegó"); return; }
-  var b = $("ien-ok"); b.disabled = true;
-  llamar353_("api_registrarEntradaDeSolicitud", PIN, p.solicitudId, L).then(function(r){ cerrarHojaIni_(); toast("Entrada cargada · " + r.cargados + " renglón(es)" + (r.insumosNuevos ? " · " + r.insumosNuevos + " insumo(s) nuevo(s)" : "") + " ✓"); ivCargar_(); if(RQ) rqCargar_(); }, function(){ b.disabled = false; });
-}
-
-/* ═══════════ REQUISICIONES (Logística pide; Compras tramita) ═══════════ */
-var RQ = null, RQ_N = null;
-function rqCargar_(){
-  llamar353_("api_reqLista", PIN, "logistica").then(function(r){ RQ = r; INI.menu = INI.menu || {}; INI.menu.req = r.kpis.preguntas; pintarMenuSup_(); rqPintar_(); },
-    function(){ if(!RQ) $("rq-cuerpo").innerHTML = '<div class="c2-vacio">No se pudieron abrir las requisiciones. <button class="ini-lnk" onclick="rqCargar_()">Reintentar</button></div>'; });
-}
-var RQ_PASOS = ["Enviada", "Compras la tramita", "Aprobada", "Pagada", "Recibida"];
-function rqPz_(r){
-  if(r.fase === "noprocede" || r.fase === "rechazada") return '<div class="rq-pz"><i class="r"></i><i></i><i></i><i></i><i></i></div>';
-  return '<div class="rq-pz">' + RQ_PASOS.map(function(p, i){ return '<i class="' + (i < r.paso || r.fase === "recibida" ? "ok" : (i === r.paso ? (r.fase === "pregunta" ? "r" : "am") : "")) + '" title="' + p + '"></i>'; }).join("") + '</div>';
-}
-function rqEst_(r){
-  var E = { enviada: ["Enviada", "g"], pregunta: ["Te preguntan", "r"], respondida: ["Respondida", "g"], tramite: ["En trámite", "am"], aprobada: ["Aprobada", "am"],
-            pagada: ["Pagada · por recibir", ""], recibida: ["Recibida", ""], noprocede: ["No procede", "g"], rechazada: ["Rechazada", "r"] }[r.fase] || [r.fase, "g"];
-  return mtTag_(E[1], E[0]);
-}
-function rqTipoCls_(t){ return /insumo/i.test(t) ? "ins" : (/repuesto|reparaci/i.test(t) ? "rep" : ""); }
-function rqPintar_(){
-  if(!RQ) return;
-  var K = RQ.kpis, L = RQ.lista;
-  var h = '<div class="mt-k4"><div><b>' + K.abiertas + '</b><span>abiertas' + (K.urgentes ? ' · <em style="color:var(--tm-bad)">' + K.urgentes + ' urgente' + (K.urgentes > 1 ? 's' : '') + '</em>' : '') + '</span></div>' +
-    '<div><b>' + K.preguntas + '</b><span>te preguntan' + (K.preguntas ? ' <em style="color:var(--tm-bad)">responder</em>' : '') + '</span></div>' +
-    '<div><b>' + K.porRecibir + '</b><span>pagadas · falta recibirlas</span></div>' +
-    '<div><b>' + bIni_(K.tramitadoMes).replace(".00", "") + '</b><span>tramitado este mes</span></div></div>';
-  h += '<div class="mt-grid"><div class="mt-card" style="padding:6px 8px">' + (L.length ? '<table class="mt-tb"><tr><th>Requisición</th><th>Qué se necesita</th><th class="oc">Para</th><th class="oc">Urgencia</th><th>En qué va</th></tr>' + L.map(function(r){
-      return '<tr class="cl" onclick="rqDetalle_(\'' + esc(r.reqId) + '\')"><td><b>' + esc(r.reqId) + '</b><div class="mt-sub">' + esc(f353_(r.fecha)) + '</div></td>' +
-        '<td><span class="rq-ti ' + rqTipoCls_(r.tipo) + '">' + esc(r.tipo.split(" ")[0]) + '</span><b>' + esc(r.que) + '</b><div class="mt-sub">' + esc(r.texto) + '</div></td>' +
-        '<td class="oc"><b>' + esc(r.para) + '</b></td><td class="oc"><span class="mt-sub"' + (r.urgencia === "Urgente" ? ' style="color:var(--tm-bad);font-weight:800"' : '') + '>' + esc(r.urgencia) + '</span></td>' +
-        '<td>' + rqEst_(r) + rqPz_(r) + '</td></tr>'; }).join("") + '</table>' : '<div class="mt-vacio" style="padding:14px 8px">Todavía no hay requisiciones. Cuando haga falta un servicio, un repuesto o un insumo, pídelo con «＋ Nueva requisición».</div>') + '</div>';
-  var at = '';
-  L.filter(function(r){ return r.fase === "pregunta"; }).forEach(function(r){ at += '<div class="mt-it"><span class="d r"></span><div><b>Te preguntan en ' + esc(r.reqId) + '</b><small>' + esc(r.preguntaPor.split(" ")[0]) + ': «' + esc(r.pregunta) + '» · ' + esc(r.que) + '</small><div class="mt-acc"><button class="mt-b p" onclick="rqDetalle_(\'' + esc(r.reqId) + '\')">Responder</button></div></div></div>'; });
-  L.filter(function(r){ return r.fase === "pagada"; }).forEach(function(r){
-    var ins = /insumo|repuesto/i.test(r.tipo);
-    at += '<div class="mt-it"><span class="d"></span><div><b>' + (ins ? 'Llegó lo de ' : 'Se pagó ') + esc(r.reqId) + '</b><small>' + esc(r.que) + ' · ' + esc(r.solicitud ? r.solicitud.solicitudId : '') + '. ' + (ins ? 'Cuéntalo y dale entrada en Inventario.' : 'Cuando se haga, márcala como hecha.') + '</small><div class="mt-acc">' +
-      (ins ? '<button class="mt-b p" onclick="IV_TAB=\'co\';mostrarTab(\'inv\')">Dar entrada</button>' : '<button class="mt-b p" onclick="rqRecibida_(\'' + esc(r.reqId) + '\')">Ya se hizo</button>') + '</div></div></div>';
-  });
-  h += '<div class="mt-col mt-at"><div class="mt-card"><h3>Requiere tu atención</h3>' + (at || '<div class="mt-vacio">Nada pendiente de tu lado.</div>') + '</div>' +
-    '<div class="mt-card"><h3>Cómo camina</h3><div class="mt-sub" style="line-height:1.55">Tú dices qué hace falta y para qué. <b>Compras</b> consigue la cotización y la vuelve solicitud de pago; la aprueba la dirección financiera y se paga. Si es insumo, termina cuando le das entrada en la bodega; si es servicio, cuando lo marcas como hecho.</div></div></div></div>';
-  $("rq-cuerpo").innerHTML = h;
-}
-/* Nueva requisición. p (opcional) la trae armada desde Inventario, Flota o Mantenimiento. */
-function rqNueva_(p){
-  p = p || {};
-  var cam = (RQ && RQ.camiones) || (FL && FL.camiones.map(function(c){ return c.placa; })) || ["CU-7697","CU-7662","AX-2051"];
-  RQ_N = { renglones: [{ desc: p.desc || "", cant: p.cant || 1, unidad: p.unidad || (/insumo/i.test(p.tipo || "") ? "unid." : "servicio") }], archivoId: "", origen: p.origen || "", para: p.para || "", paraTipo: p.paraTipo || "camion" };
-  var tipos = ["Insumo", "Servicio o reparación", "Repuesto", "Otro"], tp = p.tipo || "Servicio o reparación";
-  var paras = [["camion","Un camión"],["bodega","La bodega"],["cliente","Un cliente"],["oficina","La oficina"],["otro","Otro"]];
-  abrirHojaIni_('<div class="ini-pt">Nueva requisición</div><div class="ini-ps">Di qué hace falta y para qué. No hace falta proveedor ni precio: eso lo consigue Compras con la cotización.' + (p.origen ? ' Viene de ' + esc(p.origen) + '.' : '') + '</div>' +
-    '<label class="c2-f">Qué es</label><div class="rq-seg" id="rn-ti">' + tipos.map(function(t){ return '<button class="' + (t === tp ? "on" : "") + '" onclick="rqSeg_(this)">' + t + '</button>'; }).join("") + '</div>' +
-    '<label class="c2-f">Para</label><div class="rq-f2"><select class="c2-in" id="rn-pt" onchange="RQ_N.paraTipo=this.value;rqPara_()">' + paras.map(function(x){ return '<option value="' + x[0] + '"' + (x[0] === RQ_N.paraTipo ? ' selected' : '') + '>' + x[1] + '</option>'; }).join("") + '</select><div id="rn-pb"></div></div>' +
-    '<label class="c2-f">Qué se necesita</label><div id="rn-ln"></div><button class="ini-lnk" style="margin-top:6px" onclick="rqLeer_();RQ_N.renglones.push({desc:\'\',cant:1,unidad:\'\'});rqRen_()">＋ Otro renglón</button>' +
-    '<label class="c2-f">Por qué</label><textarea class="c2-in" id="rn-pq" rows="2" placeholder="Lo que pasa y por qué hace falta"></textarea>' +
-    '<label class="c2-f">Urgencia</label><div class="rq-seg" id="rn-ur"><button class="on" onclick="rqSeg_(this)">Normal</button><button onclick="rqSeg_(this)">Esta semana</button><button class="urg" onclick="rqSeg_(this)">Urgente · detiene la operación</button></div>' +
-    '<label class="c2-f">Proveedor que conoces (opcional)</label><input class="c2-in" id="rn-pv" placeholder="Si ya sabes quién lo hace o lo vende">' +
-    '<label class="c2-f">Foto o cotización (opcional)</label><label class="rq-adj" id="rn-ad">📎 Toca para agregar una foto o una cotización que ya tengas<input type="file" accept="image/*,application/pdf" onchange="rqAdjunto_(this)"></label>' +
-    '<div class="rq-nota">Llega a <b>Compras (Mercadeo)</b> como requisición por tramitar. Cuando la vuelvan solicitud de pago, aquí verás el número, el proveedor y el monto.</div>' +
-    '<button class="ini-ok" id="rn-ok" style="margin-top:12px" onclick="rqGuardar_()">Enviar a Compras</button>');
-  rqPara_(); rqRen_();
-}
-function rqPara_(){
-  var b = $("rn-pb"); if(!b) return; var t = RQ_N.paraTipo;
-  var cam = (RQ && RQ.camiones) || (FL && FL.camiones.map(function(c){ return c.placa; })) || [];
-  if(t === "camion") b.innerHTML = '<select class="c2-in" id="rn-pa">' + cam.map(function(x){ return '<option' + (x === RQ_N.para ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join("") + '</select>';
-  else if(t === "cliente") b.innerHTML = '<input class="c2-in" id="rn-pa" list="rn-cl" placeholder="Busca el cliente" value="' + esc(RQ_N.para) + '"><datalist id="rn-cl">' + (typeof CLIENTES !== "undefined" ? CLIENTES : []).map(function(c){ return '<option value="' + esc(c.nombre) + '">'; }).join("") + '</datalist>';
-  else b.innerHTML = '<input class="c2-in" id="rn-pa" value="' + esc(RQ_N.para || (t === "bodega" ? "Bodega de logística" : (t === "oficina" ? "Oficina" : ""))) + '">';
-}
-function rqLeer_(){ [].forEach.call(document.querySelectorAll("#rn-ln .rq-ln"), function(f, i){ var q = f.querySelectorAll(".c2-in"); RQ_N.renglones[i] = { desc: q[0].value, cant: q[1].value, unidad: q[2].value }; }); }
-function rqRen_(){
-  $("rn-ln").innerHTML = RQ_N.renglones.map(function(r, i){
-    return '<div class="rq-ln"><input class="c2-in" value="' + esc(r.desc) + '" placeholder="Qué: servicio, repuesto o insumo"><input class="c2-in" type="number" min="0" value="' + esc(r.cant) + '" title="Cantidad"><input class="c2-in" value="' + esc(r.unidad) + '" placeholder="unid., servicio" title="Unidad">' +
-      (RQ_N.renglones.length > 1 ? '<button class="mt-b gh" onclick="rqLeer_();RQ_N.renglones.splice(' + i + ',1);rqRen_()">✕</button>' : '<span></span>') + '</div>'; }).join("");
-}
-function rqAdjunto_(inp){
-  var f = inp.files[0]; if(!f || !window.ARCH) return;
-  var z = $("rn-ad"); z.firstChild.textContent = "Preparando " + f.name + "…";
-  ARCH.preparar(f).then(function(pr){
-    return llamar353_("api_reqPedirSubida", PIN, pr.meta).then(function(r){
-      z.firstChild.textContent = "Subiendo " + pr.meta.nombre + "…";
-      return ARCH.subir(r.subida, pr, function(pc){ z.firstChild.textContent = "Subiendo " + pr.meta.nombre + " · " + pc + "%"; }).then(function(){ return llamar353_("api_reqAdjuntoListo", PIN, r.archivoId); });
-    });
-  }).then(function(r){ RQ_N.archivoId = r.archivo.archivoId; z.firstChild.textContent = "📎 " + r.archivo.nombre + " · listo"; },
-          function(e){ z.firstChild.textContent = "📎 No se pudo subir: " + ((e && (e.message || e.error)) || "intenta de nuevo"); });
-}
-function rqGuardar_(){
-  rqLeer_();
-  var d = { modulo: "logistica", tipo: rqSegVal_("rn-ti"), paraTipo: RQ_N.paraTipo, para: ($("rn-pa") || {}).value || "", renglones: RQ_N.renglones,
-            porque: $("rn-pq").value, urgencia: rqSegVal_("rn-ur"), proveedorSugerido: $("rn-pv").value, archivoId: RQ_N.archivoId, origen: RQ_N.origen };
-  var b = $("rn-ok"); b.disabled = true; b.textContent = "Enviando…";
-  llamar353_("api_reqGuardar", PIN, d).then(function(r){ cerrarHojaIni_(); toast("Requisición " + r.reqId + " enviada a Compras ✓"); if(INI_TAB === "req") rqCargar_(); else RQ = null; },
-    function(){ b.disabled = false; b.textContent = "Enviar a Compras"; });
-}
-function rqDetalle_(id){
-  var r = RQ && RQ.lista.find(function(x){ return x.reqId === id; }); if(!r) return;
-  var s = r.solicitud, paso = function(cls, t, sub){ return '<div class="' + cls + '"><b>' + t + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
-  var cam = paso("", "Enviada · " + esc(f353_(r.fecha)), esc(r.solicitadoPor) + ' · ' + esc(r.urgencia));
-  if(r.pregunta) cam += paso(r.fase === "pregunta" ? "ya" : "", "Compras pregunta" + (r.preguntaEn ? " · " + esc(f353_(r.preguntaEn)) : ""), esc(r.preguntaPor.split(" ")[0]) + ': «' + esc(r.pregunta) + '»');
-  if(r.respuesta) cam += paso("", "Respondiste", '«' + esc(r.respuesta) + '»');
-  if(r.fase === "noprocede") cam += paso("r", "No procede", esc(r.motivo));
-  else {
-    cam += paso(s ? "" : (r.fase === "pregunta" ? "no" : "ya"), s ? "Compras la tramitó · " + esc(s.solicitudId) : "Compras la tramita", s ? esc(s.proveedor) + (s.total ? ' · ' + bIni_(s.total) : '') : 'cuando consiga la cotización');
-    cam += paso(r.paso >= 2 ? "" : (r.fase === "tramite" ? "ya" : "no"), r.fase === "rechazada" ? "Rechazada" : "Aprobada", r.fase === "rechazada" && s ? esc(s.motivoRechazo || "") : "dirección financiera");
-    cam += paso(r.paso >= 3 ? "" : (r.fase === "aprobada" ? "ya" : "no"), "Pagada" + (s && s.fechaPago ? " · " + esc(f353_(s.fechaPago)) : ""), "");
-    cam += paso(r.fase === "recibida" ? "" : (r.fase === "pagada" ? "ya" : "no"), /insumo|repuesto/i.test(r.tipo) ? "Recibida en la bodega" : "Hecha", "");
-  }
-  abrirHojaIni_('<div class="ini-pt">' + esc(r.reqId) + ' · ' + esc(r.que) + '</div><div class="ini-ps">' + esc(r.tipo) + ' · para ' + esc(r.para) + (r.porque ? ' · ' + esc(r.porque) : '') + (r.proveedorSugerido ? ' · proveedor que conoces: ' + esc(r.proveedorSugerido) : '') + '</div>' +
-    '<div class="rq-cam">' + cam + '</div>' +
-    (r.archivoId ? '<button class="ini-ok sec" style="margin-top:6px" onclick="rqVerAdjunto_(\'' + esc(r.reqId) + '\')">📎 Ver la foto o cotización</button>' : '') +
-    (r.fase === "pregunta" ? '<label class="c2-f">Tu respuesta</label><textarea class="c2-in" id="rd-re" rows="2"></textarea><button class="ini-ok" id="rd-ok" style="margin-top:10px" onclick="rqResponder_(\'' + esc(r.reqId) + '\')">Responder</button>' : '') +
-    (s ? '<button class="ini-ok sec" style="margin-top:10px" onclick="VR.abrir(\'SolicitudVista.html?id=' + encodeURIComponent(s.solicitudId) + '\',\'Solicitud de pago ' + esc(s.solicitudId) + '\',\'' + esc(s.proveedor) + '\')">Ver la solicitud ' + esc(s.solicitudId) + '</button>' : '') +
-    (r.fase === "pagada" && !/insumo|repuesto/i.test(r.tipo) ? '<button class="ini-ok" style="margin-top:10px" onclick="rqRecibida_(\'' + esc(r.reqId) + '\')">Ya se hizo</button>' : '') +
-    (r.fase === "pagada" && /insumo|repuesto/i.test(r.tipo) ? '<button class="ini-ok" style="margin-top:10px" onclick="cerrarHojaIni_();IV_TAB=\'co\';mostrarTab(\'inv\')">Dar entrada en Inventario</button>' : ''));
-}
-function rqResponder_(id){ var t = $("rd-re").value, b = $("rd-ok"); b.disabled = true;
-  llamar353_("api_reqResponder", PIN, id, t).then(function(){ cerrarHojaIni_(); toast("Respuesta enviada a Compras ✓"); rqCargar_(); }, function(){ b.disabled = false; }); }
-function rqRecibida_(id){ llamar353_("api_reqRecibida", PIN, id).then(function(){ cerrarHojaIni_(); toast("Requisición cerrada ✓"); rqCargar_(); }); }
-function rqVerAdjunto_(id){ llamar353_("api_reqVerAdjunto", PIN, id).then(function(r){ if(window.VR && VR.pestana) VR.pestana(r.url); else window.open(r.url, "_blank"); }); }
+/* Pedir desde Flota y mantenimiento: abre el pedido del Inventario ya escrito (3.188) */
+function rqNueva_(p){ INV5.pedir(p); }
 </script>
 
 <!-- ═══ api 3.6 · el mapa, optimizar con horarios y viaje a planta ═══ -->
@@ -16384,7 +16086,7 @@ function cal38Cierre_(f, rutaId){
 }
 </script>
 <!-- api 3.17 · desechos sólidos dentro de Logística (pestaña Peligrosos | Sólidos y la ruta del conductor) -->
-<script src="LogSolidos.js?v=3170"></script>
+<script src="LogSolidos.js?v=3188"></script>
 <script src="fumigacion.js"></script>
 <!-- ═══════════════════════════════════════════════════════════════════
      api 3.31 · ASISTENTE DE RUTAS (Logística)
@@ -27232,244 +26934,6 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
   setInterval(function(){ if(Date.now() - ULT >= 90000) pedir_(); }, 15000);
 })();
 </script>
-<style id="estilo-385">
-/* 3.85 · inventario real (etapa 1). Solo clases con prefijo iv385- ; usa las variables del tema. */
-.iv385-ct{display:flex;align-items:center;gap:8px;margin-top:8px}
-.iv385-ct .c2-in{flex:1;min-width:0;text-align:center;font-size:18px;font-weight:900;height:44px}
-.iv385-ct button{width:44px;height:44px;font-size:22px;line-height:1;padding:0}
-.iv385-fila{padding:12px 0;border-bottom:1px solid var(--tm-linea,#e1e6ee)}
-.iv385-fila:last-child{border-bottom:0}
-.iv385-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.iv385-dif{margin-top:6px;font-weight:800;font-size:12.5px}
-.iv385-dif.m{color:var(--tm-bad,#d64045)}.iv385-dif.p{color:var(--tm-ok,#2f9e44)}
-.iv385-lista{max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
-.iv385-nota{font-size:12.5px;color:var(--tm-gris,#667489);margin-top:8px;line-height:1.5}
-.iv385-an{opacity:.55}.iv385-an td.iv385-q{text-decoration:line-through}
-.iv385-tag{display:inline-block;font-size:10px;font-weight:800;border-radius:6px;padding:2px 6px;background:#fdecea;color:#d64045;margin-left:4px}
-.iv385-tag.n{background:#e8effb;color:#3b6fd4}
-.iv385-ca{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));gap:6px;align-items:end;margin-bottom:8px}
-.iv385-ca .c2-in{padding:8px 8px;font-size:13px}.iv385-ca label{font-size:10.5px}
-@media (max-width:640px){.iv385-ca{grid-template-columns:1fr 1fr}.iv385-ca>div:first-child{grid-column:1/-1}}
-</style>
-<script id="js-385">
-/* 3.85 · inventario real (etapa 1). Todo con prefijo inv385 / iv385 ; envuelve las funciones de Inventario sin reemplazarlas. */
-(function(){
-  if(typeof ivPintar_ !== "function" || typeof abrirHojaIni_ !== "function") return;
-  var norm = function(x){ return String(x || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9 ]/g, "").replace(/\s+/g, " ").trim(); };
-  var num = function(v){ var n = Number(String(v).replace(",", ".")); return isFinite(n) ? n : NaN; };
-  var fmt = function(n){ return nIni_(Math.round(n * 100) / 100); };
-  function insumo(id){ return IV && IV.insumos.find(function(i){ return i.insumoId === id; }); }
-  function pintarListo(){ ivPintar_(); }
-
-  /* ── 1 · lo que se agrega a la pantalla de Inventario después de pintarla ── */
-  var ivPintarOrig = ivPintar_;
-  ivPintar_ = function(){
-    ivPintarOrig.apply(this, arguments);
-    try { inv385Despues_(); } catch(e){ if(window.console) console.warn("inv385", e); }
-  };
-  function inv385Despues_(){
-    if(!IV) return;
-    var puedeC = !!IV.puedeCorregir, puedeI = !!IV.puedeInventario;
-    var M = IV.movimientos || [];
-    /* cifras del mes: sin ajustes de conteo, sin anulaciones y sin lo anulado */
-    var mes = String(IV.hoy).slice(0, 7), kp = document.querySelectorAll("#iv-cuerpo .mt-k4 > div");
-    if(kp.length > 3){
-      var cuenta = M.filter(function(m){ return m.tipo === "SALIDA" && m.fecha.slice(0, 7) === mes && !m.anulaA && !m.anuladoPor && m.destinoTipo !== "ajuste"; }).length;
-      var compra = M.filter(function(m){ return m.tipo === "ENTRADA" && m.fecha.slice(0, 7) === mes && m.solicitudId && !m.anuladoPor; })
-        .reduce(function(a, m){ return a + m.cantidad * m.costoUnitario; }, 0);
-      kp[2].querySelector("b").textContent = cuenta; kp[3].querySelector("b").textContent = bIni_(compra).replace(".00", "");
-    }
-    /* encabezado: contar / carga inicial */
-    var rf = document.querySelector('#pantalla-inv button[onclick="ivCargar_()"]');
-    if(rf && !document.getElementById("iv385-bt")){
-      var h = '<span id="iv385-bt">';
-      if(puedeC) h += '<button class="pl-btn" onclick="inv385Contar_()">Contar</button> ';
-      if(puedeI && IV.insumos.length < 3) h += '<button class="pl-btn" onclick="inv385Carga_()">Carga inicial</button> ';
-      rf.insertAdjacentHTML("beforebegin", h + '</span>');
-    }
-    /* pestaña Existencias */
-    if(IV_TAB === "ex"){
-      var tb = document.querySelector("#iv-cuerpo .mt-tb");
-      if(tb && puedeC) [].forEach.call(tb.rows, function(r, i){
-        if(!i) return; var b = r.querySelector("button.mt-b"); var nom = r.cells[0].querySelector("b"); if(!b || !nom) return;
-        var ins = IV.insumos.find(function(x){ return x.descripcion === nom.textContent.trim(); }); if(!ins) return;
-        b.insertAdjacentHTML("afterend", ' <button class="mt-b" onclick="inv385Contar_(\'' + esc(ins.insumoId) + '\')">Contar</button>');
-      });
-      if(!tb && puedeI && !IV.insumos.length){
-        var v = document.querySelector("#iv-cuerpo .mt-vacio"); if(v) v.insertAdjacentHTML("beforeend", '<div style="margin-top:10px"><button class="mt-b p" onclick="inv385Carga_()">Hacer la carga inicial</button></div>');
-      }
-      /* «Pedir por requisición»: hasta el punto de pedido del insumo, si lo tiene */
-      [].forEach.call(document.querySelectorAll("#iv-cuerpo .mt-at .mt-it"), function(it){
-        var nom = it.querySelector("b"), b = it.querySelector(".mt-acc button"); if(!nom || !b) return;
-        var ins = IV.insumos.find(function(x){ return x.descripcion === nom.textContent.trim(); });
-        if(!ins || !(ins.pedirHasta > 0)) return;
-        var pide = Math.max(Math.round((ins.pedirHasta - ins.stock) * 100) / 100, 1);
-        b.setAttribute("onclick", String(b.getAttribute("onclick")).replace(/cant:[0-9.]+/, "cant:" + pide));
-        var sm = it.querySelector("small"); if(sm && sm.textContent.indexOf("pide hasta") < 0) sm.insertAdjacentHTML("beforeend", " Se pide hasta " + fmt(ins.pedirHasta) + ".");
-      });
-    }
-    /* pestaña Entregas: anular con motivo, anuladas tachadas */
-    if(IV_TAB === "en"){
-      var te = document.querySelector("#iv-cuerpo .mt-tb"); if(!te) return;
-      var L = M.slice(0, 120);
-      [].forEach.call(te.rows, function(r, i){
-        if(!i){ if(puedeC) r.insertAdjacentHTML("beforeend", "<th></th>"); return; }
-        var m = L[i - 1]; if(!m) return;
-        if(m.anulaA){ r.cells[3].innerHTML = '<span class="iv-dest"><i class="ent" style="background:#fdecea;color:#d64045">anulación</i>de ' + esc(m.anulaA) + ' · ' + esc(m.motivo || "") + '</span>'; }
-        else if(m.destinoTipo === "ajuste"){ r.cells[3].innerHTML = '<span class="iv-dest"><i class="ent" style="background:#e8effb;color:#3b6fd4">conteo</i>' + esc(m.motivo || m.obs || "") + '</span>'; }
-        if(m.anuladoPor){ r.classList.add("iv385-an"); r.cells[2].classList.add("iv385-q"); r.cells[3].insertAdjacentHTML("beforeend", '<span class="iv385-tag">ANULADO · ' + esc(m.anuladoPor) + '</span>'); }
-        if(puedeC) r.insertAdjacentHTML("beforeend", '<td class="r">' + (m.anulaA || m.anuladoPor ? '' : '<button class="mt-b gh" onclick="inv385Anular_(\'' + esc(m.movId) + '\')">Anular</button>') + '</td>');
-      });
-    }
-  }
-
-  /* ── 2 · el insumo: hasta cuánto pedir y vida útil ── */
-  var ivInsumoOrig = ivInsumo_;
-  ivInsumo_ = function(id){
-    ivInsumoOrig.apply(this, arguments);
-    try {
-      var i = id && IV ? insumo(id) : null, mi = document.getElementById("ii-mi"), ok = document.getElementById("ii-ok");
-      if(!mi || !ok) return;
-      var fila = mi.closest(".rq-f2");
-      fila.insertAdjacentHTML("afterend", '<div class="rq-f2"><div><label class="c2-f">Pedir hasta</label><input class="c2-in" type="number" min="0" id="ii-ph" value="' + (i && i.pedirHasta ? i.pedirHasta : "") + '" placeholder="al pedir, se pide hasta aquí"></div>' +
-        '<div><label class="c2-f">Vida útil (días)</label><input class="c2-in" type="number" min="0" id="ii-vu" value="' + (i && i.vidaUtilDias ? i.vidaUtilDias : "") + '" placeholder="EPP: cada cuánto se repone"></div></div>' +
-        (i && i.cambiadoPor ? '<div class="iv385-nota">Último cambio: ' + esc(i.cambiadoPor) + (i.cambiadoEn ? " · " + esc(f353_(i.cambiadoEn)) : "") + '</div>' : ''));
-      ok.setAttribute("onclick", "inv385GuardarInsumo_('" + esc(id || "") + "')");
-    } catch(e){}
-  };
-  window.inv385GuardarInsumo_ = function(id){
-    var d = { insumoId: id || "", descripcion: $("ii-de").value, categoria: $("ii-ca").value, unidad: $("ii-un").value, minimo: $("ii-mi").value,
-              pedirHasta: $("ii-ph") ? $("ii-ph").value : undefined, vidaUtilDias: $("ii-vu") ? $("ii-vu").value : undefined };
-    if(id) d.activo = !$("ii-ac").checked; else d.stockInicial = $("ii-st").value;
-    var b = $("ii-ok"); b.disabled = true;
-    llamar353_("api_guardarInsumo", PIN, d).then(function(){ cerrarHojaIni_(); toast("Insumo guardado ✓"); ivCargar_(); }, function(){ b.disabled = false; });
-  };
-
-  /* ── 3 · entregar: lo que no alcanza pide el motivo escrito ── */
-  var ivEntregarOrig = ivEntregar_;
-  ivEntregar_ = function(){
-    ivEntregarOrig.apply(this, arguments);
-    var b = document.getElementById("ie-ok"); if(b) b.setAttribute("onclick", "inv385Entrega_(false)");
-  };
-  window.inv385Entrega_ = function(forzar){
-    var d = { insumoId: IV_EN.id, cantidad: $("ie-ca").value, fecha: $("ie-fe").value, destinoTipo: IV_EN.dest, destino: $("ie-dl").value, observaciones: $("ie-ob").value, negativoConfirmado: !!forzar };
-    var b = $("ie-ok");
-    if(forzar && String(d.observaciones).trim().length < 3){ toast("Escribe el motivo en Observaciones"); $("ie-ob").focus(); return; }
-    b.disabled = true;
-    google.script.run.withSuccessHandler(function(r){
-      b.disabled = false;
-      if(r && r.sinStock){ $("ie-qu").innerHTML = '<b style="color:var(--tm-bad)">No alcanza:</b> hay ' + nIni_(r.sinStock.hay) + ' ' + esc(r.sinStock.unidad) + ' y se entregan ' + nIni_(r.sinStock.piden) + '. Si de verdad se entregó, <b>escribe el motivo en Observaciones</b> (por ejemplo «llegó compra sin registrar») y anótalo igual.'; b.textContent = "Se entregó igual"; b.onclick = function(){ inv385Entrega_(true); }; $("ie-ob").focus(); return; }
-      if(!r || !r.ok){ toast((r && r.error) || "No se pudo"); return; }
-      cerrarHojaIni_(); toast("Entrega anotada ✓"); ivCargar_();
-    }).withFailureHandler(function(){ b.disabled = false; toast("Sin señal"); }).api_registrarEntrega(PIN, d);
-  };
-
-  /* ── 4 · anular un movimiento, con motivo ── */
-  window.inv385Anular_ = function(movId){
-    var m = (IV.movimientos || []).find(function(x){ return x.movId === movId; }); if(!m) return;
-    abrirHojaIni_('<div class="ini-pt">Anular el movimiento</div><div class="ini-ps">No se borra: queda el movimiento contrario con tu nombre, la fecha y el motivo. El saldo vuelve a lo que era.</div>' +
-      '<div class="mt-card" style="padding:10px 12px"><b>' + esc(m.insumo) + '</b> · ' + (m.tipo === "ENTRADA" ? "+" : "−") + nIni_(m.cantidad) + '<div class="mt-sub">' + esc(f353_(m.fecha)) + ' · ' + esc(m.tipo === "ENTRADA" ? (m.proveedor || m.obs || "entrada") : (m.destinoTipo + " " + m.destino)) + ' · ' + esc(m.movId) + '</div></div>' +
-      '<label class="c2-f">Motivo (obligatorio)</label><input class="c2-in" id="ia-mo" placeholder="Ej: se anotó el cliente equivocado" maxlength="200">' +
-      '<button class="ini-ok" id="ia-ok" style="margin-top:12px" onclick="inv385AnularYa_(\'' + esc(movId) + '\')">Anular el movimiento</button>');
-    setTimeout(function(){ var e = $("ia-mo"); if(e) e.focus(); }, 200);
-  };
-  window.inv385AnularYa_ = function(movId){
-    var mo = $("ia-mo").value.trim(); if(mo.length < 3){ toast("Escribe el motivo"); return; }
-    var b = $("ia-ok"); b.disabled = true;
-    llamar353_("api_invCorregir", PIN, "anular", { movId: movId, motivo: mo }).then(function(){ cerrarHojaIni_(); toast("Anulado ✓"); ivCargar_(); }, function(){ b.disabled = false; });
-  };
-
-  /* ── 5 · contar el inventario (pensado para el celular) ── */
-  var CT = null;
-  window.inv385Contar_ = function(solo){
-    if(!IV){ ivCargar_(); return; }
-    var L = IV.insumos.filter(function(i){ return i.activo; });
-    if(solo) L = L.filter(function(i){ return i.insumoId === solo; });
-    if(!L.length){ toast("No hay insumos que contar"); return; }
-    CT = { L: L, v: {} };
-    abrirHojaIni_('<div class="ini-pt">Contar el inventario</div><div class="ini-ps">Cuenta lo que hay en la bodega y escribe el número. Lo que no toques queda igual. Cada diferencia se anota como ajuste con tu nombre, la fecha y el motivo.</div>' +
-      '<div class="iv385-lista" id="ic-li">' + L.map(function(i, k){
-        return '<div class="iv385-fila"><div class="iv385-top"><b>' + esc(i.descripcion) + '</b><span class="mt-sub">en el sistema: ' + nIni_(i.stock) + ' ' + esc(i.unidad) + '</span></div>' +
-          '<div class="iv385-ct"><button class="mt-b" onclick="inv385Paso_(' + k + ',-1)">−</button><input class="c2-in" type="text" inputmode="decimal" id="ic-' + k + '" placeholder="' + nIni_(i.stock) + '" oninput="inv385Dif_(' + k + ')"><button class="mt-b" onclick="inv385Paso_(' + k + ',1)">+</button></div><div class="iv385-dif" id="ic-d' + k + '"></div></div>';
-      }).join("") + '</div>' +
-      '<label class="c2-f">Motivo de las diferencias</label><input class="c2-in" id="ic-mo" placeholder="Ej: conteo físico de fin de mes" maxlength="200" value="Conteo físico">' +
-      '<button class="ini-ok" id="ic-ok" style="margin-top:12px" onclick="inv385ContarYa_()">Guardar el conteo</button>');
-    inv385Resumen_();
-  };
-  window.inv385Paso_ = function(k, d){
-    var e = $("ic-" + k), i = CT.L[k], v = String(e.value).trim() === "" ? i.stock : num(e.value);
-    if(!isFinite(v)) v = i.stock; e.value = Math.max(0, Math.round((v + d) * 100) / 100); inv385Dif_(k);
-  };
-  window.inv385Dif_ = function(k){
-    var e = $("ic-" + k), i = CT.L[k], t = String(e.value).trim(), d = $("ic-d" + k);
-    if(t === ""){ d.textContent = ""; d.className = "iv385-dif"; delete CT.v[k]; inv385Resumen_(); return; }
-    var v = num(t); if(!isFinite(v) || v < 0){ d.className = "iv385-dif m"; d.textContent = "Escribe un número"; delete CT.v[k]; inv385Resumen_(); return; }
-    CT.v[k] = v; var df = Math.round((v - i.stock) * 100) / 100;
-    d.className = "iv385-dif " + (df < 0 ? "m" : (df > 0 ? "p" : "")); d.textContent = df === 0 ? "Igual que el sistema" : "Diferencia " + (df > 0 ? "+" : "") + nIni_(df) + " " + i.unidad;
-    inv385Resumen_();
-  };
-  function inv385Difs_(){ return Object.keys(CT.v).filter(function(k){ return Math.round((CT.v[k] - CT.L[k].stock) * 100) !== 0; }); }
-  function inv385Resumen_(){ var b = $("ic-ok"); if(!b) return; var n = inv385Difs_().length; b.textContent = n ? "Guardar el conteo · " + n + (n === 1 ? " diferencia" : " diferencias") : "Guardar el conteo"; }
-  window.inv385ContarYa_ = function(){
-    var dif = inv385Difs_(); if(!dif.length){ toast("No cambiaste ningún número"); return; }
-    var mo = $("ic-mo").value.trim(); if(mo.length < 3){ toast("Escribe el motivo de las diferencias"); $("ic-mo").focus(); return; }
-    var b = $("ic-ok"); b.disabled = true; b.textContent = "Guardando…";
-    llamar353_("api_invCorregir", PIN, "contar", { motivo: mo, lineas: Object.keys(CT.v).map(function(k){ return { insumoId: CT.L[k].insumoId, contado: CT.v[k] }; }) })
-      .then(function(r){ cerrarHojaIni_(); toast("Conteo guardado · " + r.ajustes + (r.ajustes === 1 ? " ajuste" : " ajustes") + " ✓"); ivCargar_(); }, function(){ b.disabled = false; inv385Resumen_(); });
-  };
-
-  /* ── 6 · carga inicial: el saldo de apertura de lo que hay hoy en la bodega ── */
-  var BASE = [["Guantes de nitrilo", "EPP"], ["Mascarilla", "EPP"], ["Bata desechable", "EPP"], ["Botas de seguridad", "EPP"], ["Lentes de seguridad", "EPP"]];
-  var CG = null;
-  window.inv385Carga_ = function(){
-    if(!IV){ ivCargar_(); return; }
-    var ya = {}; IV.insumos.forEach(function(i){ ya[norm(i.descripcion)] = true; });
-    CG = { filas: BASE.filter(function(b){ return !ya[norm(b[0])]; }).map(function(b){ return { d: b[0], c: b[1] }; }) };
-    if(!CG.filas.length) CG.filas.push({ d: "", c: "EPP" });
-    inv385CargaPintar_();
-  };
-  function inv385CargaLeer_(){ CG.filas.forEach(function(f, k){ var g = function(s){ var e = $("cg-" + s + k); return e ? e.value : ""; }; f.d = g("d"); f.c = g("c") || f.c; f.u = g("u"); f.h = g("h"); f.m = g("m"); f.p = g("p"); f.v = g("v"); }); }
-  function inv385CargaPintar_(){
-    var cats = (IV && IV.categorias) || ["EPP", "Limpieza", "Bioseguridad", "Repuestos", "Otro"];
-    abrirHojaIni_('<div class="ini-pt">Carga inicial del inventario</div><div class="ini-ps">Anota lo que hay hoy en la bodega. Entra como saldo de apertura (una entrada con tu nombre) y de ahí en adelante el inventario se lleva solo. Puedes cambiar los nombres, la lista y agregar más.</div>' +
-      '<div class="iv385-lista">' + CG.filas.map(function(f, k){
-        return '<div class="iv385-fila"><div class="iv385-ca"><div><label class="c2-f">Insumo</label><input class="c2-in" id="cg-d' + k + '" value="' + esc(f.d || "") + '" placeholder="Nombre del insumo"></div>' +
-          '<div><label class="c2-f">Categoría</label><select class="c2-in" id="cg-c' + k + '">' + cats.map(function(c){ return '<option' + (f.c === c ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select></div>' +
-          '<div><label class="c2-f">Unidad</label><input class="c2-in" id="cg-u' + k + '" value="' + esc(f.u || "") + '" placeholder="caja, par…"></div>' +
-          '<div><label class="c2-f">Hay hoy</label><input class="c2-in" type="number" min="0" id="cg-h' + k + '" value="' + esc(f.h || "") + '"></div>' +
-          '<div><label class="c2-f">Mínimo</label><input class="c2-in" type="number" min="0" id="cg-m' + k + '" value="' + esc(f.m || "") + '"></div>' +
-          '<div><label class="c2-f">Pedir hasta</label><input class="c2-in" type="number" min="0" id="cg-p' + k + '" value="' + esc(f.p || "") + '"></div>' +
-          '<div><label class="c2-f">Vida útil (días)</label><input class="c2-in" type="number" min="0" id="cg-v' + k + '" value="' + esc(f.v || "") + '"></div></div></div>';
-      }).join("") + '</div><button class="ini-lnk" onclick="inv385CargaMas_()">＋ Otro insumo</button>' +
-      '<div class="iv385-nota">Solo se guardan los renglones con nombre y unidad. Lo que ya existe en el catálogo no se vuelve a crear.</div>' +
-      '<button class="ini-ok" id="cg-ok" style="margin-top:12px" onclick="inv385CargaYa_()">Guardar la carga inicial</button>');
-  }
-  window.inv385CargaMas_ = function(){ inv385CargaLeer_(); CG.filas.push({ d: "", c: "EPP" }); inv385CargaPintar_(); var l = document.querySelector(".iv385-lista"); if(l) l.scrollTop = l.scrollHeight; };
-  window.inv385CargaYa_ = function(){
-    inv385CargaLeer_();
-    var ya = {}; IV.insumos.forEach(function(i){ ya[norm(i.descripcion)] = true; });
-    var L = CG.filas.filter(function(f){ return String(f.d).trim() && !ya[norm(f.d)]; });
-    if(!L.length){ toast("Escribe al menos un insumo"); return; }
-    var sinU = L.filter(function(f){ return !String(f.u || "").trim(); });
-    if(sinU.length){ toast("Falta la unidad de «" + sinU[0].d + "»"); return; }
-    var b = $("cg-ok"); b.disabled = true; var hecho = 0;
-    (function sig(){
-      if(hecho >= L.length){ cerrarHojaIni_(); toast("Carga inicial guardada · " + hecho + " insumos ✓"); IV = null; ivCargar_(); return; }
-      var f = L[hecho]; b.textContent = "Guardando " + (hecho + 1) + " de " + L.length + "…";
-      llamar353_("api_guardarInsumo", PIN, { descripcion: f.d.trim(), categoria: f.c, unidad: f.u.trim(), minimo: f.m, pedirHasta: f.p, vidaUtilDias: f.v, stockInicial: f.h }).then(function(){ hecho++; sig(); },
-        function(){ b.disabled = false; b.textContent = "Guardar la carga inicial"; if(hecho){ toast("Se guardaron " + hecho + "; revisa el resto"); IV = null; ivCargar_(); } });
-    })();
-  };
-
-  /* ── 7 · Inicio: tocar «insumos bajo el mínimo» abre Inventario ── */
-  var tocarOrig = tocarAtencionIni_;
-  tocarAtencionIni_ = function(i){
-    var a = INI && INI.atencion && INI.atencion[i];
-    if(a && a.tipo === "inventario"){ mostrarTab("inv"); return; }
-    return tocarOrig.apply(this, arguments);
-  };
-})();
-</script>
 <!-- ═══ api 3.86a · CIERRE Y ANÁLISIS DE RUTAS (bloque ca386) ═══
      Una página con una franja de 7 cifras en vez de pestañas: Resumen · Lo recogido · Por cliente · Tiempos ·
      GPS de la ruta (Estudiar la ruta completa) · Comparar conductores · Carga de trabajo. Cierre, Estudiar y
@@ -28623,7 +28087,7 @@ window.addEventListener('resize',p399Alto_);
 
 <!-- 3.143 · Diseño único de Logística: menú por grupos, mismo encabezado y mismos botones. Maqueta aprobada por Álvaro el 24 dic. -->
 <link id="estilo-3143" rel="stylesheet" href="logistica-diseno.css?v=3143">
-<script id="js-3143" src="logistica-diseno.js?v=3170"></script>
+<script id="js-3143" src="logistica-diseno.js?v=3188"></script>
 
 <!-- 3.144 y 3.145 · Avisos a clientes, pantalla propia; desde la 3.145, centro de despacho en tres columnas. Maqueta aprobada por Álvaro el 25 dic. -->
 <link id="estilo-3145" rel="stylesheet" href="avisos-clientes.css?v=3150">
@@ -28642,7 +28106,7 @@ window.addEventListener('resize',p399Alto_);
 
 <!-- 3.159 · Inicio de Logística, el Tablero. Va al final: reemplaza el Inicio de la computadora y «Mi día» del teléfono. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3159" rel="stylesheet" href="tablero-inicio.css?v=3163">
-<script id="js-3159" src="tablero-inicio.js?v=3183"></script>
+<script id="js-3159" src="tablero-inicio.js?v=3188"></script>
 
 <!-- 3.161 · Entregas a planta, la línea (antes Disposición final). Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3161" rel="stylesheet" href="entregas-planta.css?v=3170">
@@ -28661,6 +28125,11 @@ window.addEventListener('resize',p399Alto_);
 <!-- 3.166 · Flota y mantenimiento: la ficha de cada camión, con su foto o en 3D, y la hoja del mecánico que se llena sola. Maqueta aprobada por Álvaro el 26 dic. -->
 <link id="estilo-3166" rel="stylesheet" href="flota-ficha.css?v=3166">
 <script id="js-3166" src="flota-ficha.js?v=3166"></script>
+
+<!-- 3.188 · Inventario: lo que hay, los pedidos, las entregas con su constancia F-SST-01 y los movimientos. Maqueta aprobada por Álvaro el 28 dic. -->
+<link id="estilo-3188" rel="stylesheet" href="inventario.css?v=3188">
+<script id="js-3188e" src="epp-acta.js?v=3188"></script>
+<script id="js-3188" src="inventario.js?v=3188"></script>
 
 <!-- 3.168 · Constancia de visita: cuando no hay desecho o no se pudo recolectar. Va al final porque se monta sobre la parada del conductor. Maqueta aprobada por Álvaro el 27 dic. -->
 <link id="estilo-3168" rel="stylesheet" href="visita-conductor.css?v=3168">

@@ -36,6 +36,9 @@
   .rb-tira .rb-tabs button{flex:1;justify-content:center;padding:9px 6px;font-size:13.5px}
   .rb-tira .rb-tabs button .mki{display:inline-block;width:15px;height:15px}
   body.rb-sol .rb-tira{box-shadow:inset 0 -3px 0 #8fd46a}
+  @media (min-width:641px){.rb-tira .rb-tabs{width:min(560px,100%);margin:0 auto}}
+  /* 3.188 · Fumigación arriba: sus vistas van en el menú de la izquierda */
+  body.rb-fum #pantalla-fumigacion .fu-tabs{display:none}body.rb-fum #menu-sup [data-ag2-agenda],body.rb-fum .pg-movil button:has(.ag2-icono-agenda){display:none!important}
   /* api 3.18 · inicio propio del conductor de sólidos */
   body.cond-sol #pantalla-hub > .grid-mosaicos:not(.dso-mos) > .mosaico-item{display:none!important}
   .dso-mos{margin-top:10px}
@@ -380,44 +383,54 @@
   var MENU_SOL = [['Operación'], ['s-hub', '🏠', 'Inicio'], ['s-plan', '🛠️', 'Planificar rutas'], ['s-mapa', '🗺️', 'Mapa de rutas'], ['s-agenda', '🗓️', 'Calendario'],
     ['s-salidas', '📋', 'Salidas y hojas de ruta', 'dsoSal'], ['s-recibos', '🧾', 'Recibos y reportes'], ['s-cierre', '📊', 'Cierre de rutas'], ['s-cli', '👥', 'Clientes de sólidos', 'dsoCli'], ['s-rell', '🏭', 'Disposición final · pesos', 'dsoRel'],
     ['Administración'], ['s-flota', '🚚', 'Flota de sólidos'], ['s-equipos', '👤', 'Equipos de trabajo'], ['s-cajas', '📦', 'Cajas roll-off', 'dsoCaj']];
+  /* 3.188 · Fumigación, con su propio menú: es la pantalla de siempre (fumigacion.js), sin sus pestañas */
+  function menuFum() { return [['Fumigación'], ['f-prog', ic('calendario'), 'Programa'], ['f-cli', ic('personas'), 'Clientes'], ['f-hechas', ic('check'), 'Hechas'], ['f-cal', ic('reloj'), 'Calendario de fumigación']]; }
   var PANTALLAS = {};
 
-  /* ── pestaña Peligrosos | Sólidos ── */
+  /* ── pestaña Peligrosos | Sólidos | Fumigación ── */
   function pintarPestana() {
     var m = document.querySelector('.mk-marca'); if (!m) return;
     var t = document.querySelector('.rb-tabs'), tira = $i('rb-tira');
     if (!sup()) { if (t) t.remove(); if (tira) tira.remove(); return; }
     if (!t) { t = document.createElement('div'); t.className = 'rb-tabs mk-no'; }
     /* api 3.18 · en celular va en su propia franja debajo de la barra; en la computadora, en la barra */
-    var cel = window.matchMedia && matchMedia('(max-width: 640px)').matches, hd = document.querySelector('header');
+    /* 3.188 · con tres pestañas, en la tableta también va en su franja */
+    var cel = window.matchMedia && matchMedia('(max-width: 1180px)').matches, tel = cel && matchMedia('(max-width: 640px)').matches, hd = document.querySelector('header');
     if (cel && hd) {
       if (!tira) { tira = document.createElement('div'); tira.id = 'rb-tira'; tira.className = 'rb-tira mk-no'; hd.parentNode.insertBefore(tira, hd.nextSibling); }
       if (t.parentNode !== tira) tira.appendChild(t);
       var eco = $i('eco-masc');
-      if (eco && eco.parentNode !== tira) tira.appendChild(eco);
+      if (eco && tel && eco.parentNode !== tira) tira.appendChild(eco); else if (eco && !tel && eco.parentNode === tira) document.body.appendChild(eco);
     } else { if (t.parentNode !== m) m.appendChild(t);
       if (tira) {
         var botonEco = tira.querySelector('#eco-masc');
         if (botonEco) document.body.appendChild(botonEco);
         tira.remove();
       } }
-    var s = D.modo === 'sol';
-    t.innerHTML = '<button type="button" class="' + (s ? '' : 'on') + '" data-r="pel">' + ic('alerta') + 'Peligrosos</button><button type="button" class="s ' + (s ? 'on' : '') + '" data-r="sol">' + ic('basura') + 'Sólidos</button>';
+    var s = D.modo === 'sol', f = D.modo === 'fum';
+    t.innerHTML = '<button type="button" class="' + (s || f ? '' : 'on') + '" data-r="pel">' + ic('alerta') + 'Peligrosos</button><button type="button" class="s ' + (s ? 'on' : '') + '" data-r="sol">' + ic('basura') + 'Sólidos</button><button type="button" class="' + (f ? 'on' : '') + '" data-r="fum">' + ic('fumigacion') + 'Fumigación</button>';
     t.onclick = function (ev) { ev.stopPropagation(); var b = ev.target.closest('button'); if (b) cambiarModo(b.getAttribute('data-r')); };
-    document.body.classList.toggle('rb-sol', s);
+    document.body.classList.toggle('rb-sol', s); document.body.classList.toggle('rb-fum', f);
   }
   var RB_T = null; window.addEventListener('resize', function () { clearTimeout(RB_T); RB_T = setTimeout(function () { if (sup()) pintarPestana(); }, 150); });
   function cambiarModo(r, sinIr) {
-    if (r !== 'sol') r = 'pel';
+    if (r !== 'sol' && r !== 'fum') r = 'pel';
     if (!MENU_PEL) MENU_PEL = window.MENU_SUP.slice();
     if (D.modo === r && !sinIr && r === 'sol') { mostrar('s-hub'); return; }
     D.modo = r;
     try { localStorage.setItem('eco_rubro', r); } catch (er) {}
-    window.MENU_SUP = r === 'sol' ? MENU_SOL.slice() : MENU_PEL.slice();
+    window.MENU_SUP = r === 'sol' ? MENU_SOL.slice() : r === 'fum' ? menuFum() : MENU_PEL.slice();
     pintarPestana();
     if (sinIr) return;
-    if (r === 'sol') mostrar('s-hub'); else ORIG.mostrarTab('hub');
+    if (r === 'sol') mostrar('s-hub'); else if (r === 'fum') fumiga('prog'); else ORIG.mostrarTab('hub');
   }
+  /* 3.188 · abre Fumigación en una de sus vistas y marca la opción en el menú */
+  function fumiga(v) {
+    if (D.modo !== 'fum') cambiarModo('fum', true);
+    if (v && window.FU) FU.vista = v;
+    ORIG.mostrarTab('fumigacion'); marcaFum();
+  }
+  function marcaFum() { window.INI_TAB = 'f-' + ((window.FU && FU.vista) || 'prog'); if (typeof pintarMenuSup_ === 'function') pintarMenuSup_(); }
   function contadores(k) {
     if (!window.INI) return;
     window.INI.menu = window.INI.menu || {};
@@ -454,13 +467,14 @@
   var ORIG = { mostrarTab: window.mostrarTab, prepararMenuSup_: window.prepararMenuSup_, pintarTablero: window.pintarTablero };
   window.mostrarTab = function (t) {
     if (/^s-/.test(String(t))) return mostrar(t);
-    if (D.modo === 'sol' && sup()) cambiarModo('pel', true);
+    if (sup() && (t === 'fumigacion' || /^f-/.test(String(t)))) return fumiga(String(t).slice(0, 2) === 'f-' ? t.slice(2) : '');
+    if (D.modo !== 'pel' && sup()) cambiarModo('pel', true);
     return ORIG.mostrarTab.apply(this, arguments);
   };
   if (typeof ORIG.prepararMenuSup_ === 'function') window.prepararMenuSup_ = function () {
     var r = ORIG.prepararMenuSup_.apply(this, arguments);
     var guardado = ''; try { guardado = localStorage.getItem('eco_rubro') || ''; } catch (er) {}
-    if (sup() && guardado === 'sol' && D.modo !== 'sol' && !D._arrancado) { D._arrancado = true; setTimeout(function () { cambiarModo('sol'); }, 0); }
+    if (sup() && (guardado === 'sol' || guardado === 'fum') && D.modo !== guardado && !D._arrancado) { D._arrancado = true; setTimeout(function () { cambiarModo(guardado); }, 0); }
     pintarPestana();
     return r;
   };
@@ -2331,10 +2345,13 @@
   };
   D.misRutas = function () { return MR.r; };
 
+  /* lo que Fumigación abre por dentro también se marca en el menú */
+  if (window.FU && FU.ir) FU.ir = (function (o) { return function () { var r = o.apply(this, arguments); if (D.modo === 'fum') marcaFum(); return r; }; })(FU.ir);
+
   /* ── arranque ── */
   function arrancar() {
     if (!window.USUARIO || !USUARIO.nombre || !PIN) return;
-    if (sup()) { pintarPestana(); var g = ''; try { g = localStorage.getItem('eco_rubro') || ''; } catch (er) {} if (g === 'sol' && D.modo !== 'sol' && !D._arrancado) { D._arrancado = true; cambiarModo('sol'); } }
+    if (sup()) { pintarPestana(); var g = ''; try { g = localStorage.getItem('eco_rubro') || ''; } catch (er) {} if ((g === 'sol' || g === 'fum') && D.modo !== g && !D._arrancado) { D._arrancado = true; cambiarModo(g); } }
     else conTarjeta(true);
   }
   D.conTarjeta = conTarjeta;
