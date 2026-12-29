@@ -52,7 +52,7 @@
     { id: 'oportunidad', n: 'Ficha de oportunidad', i: 'documento', f: 'MerOportunidad.html', oculto: true },
     { id: 'cuenta', n: 'Cuenta con sedes', i: 'edificio', f: 'MerCuenta.html', oculto: true },
     /* «Nueva oportunidad» salió del menú (Oportunidades, parte 1): se crea con «Captura», la tecla N, el buscador o el botón de Oportunidades */
-    { id: 'agenda', n: 'Agenda y actividades', i: 'calendario', f: 'MerAgenda.html', b: 'agenda' },
+    { id: 'agenda', n: 'Agenda del equipo', i: 'calendario', f: 'MerAgenda.html', b: 'agenda' },
     { g: 'CLIENTES' },
     { id: 'clientes', n: 'Clientes', i: 'edificio', f: 'MerClientes.html' },
     { id: 'cliente', n: 'Ficha del cliente', i: 'persona', f: 'MerCliente.html', oculto: true },

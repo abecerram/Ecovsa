@@ -1,5 +1,5 @@
 /* ECOVSA · El Buzón «uno por uno» (3.167). Cada cosa se abre completa con su prueba al lado, se decide y sale la siguiente.
-   Es el mismo en todos los módulos y también la pestaña Buzón de «Agenda y actividades».
+   Es el mismo en todos los módulos y también la pestaña Buzón de «Agenda del equipo».
    Los avisos salen de buzon-avisos.js, las conversaciones de buzon-mensajes.js y el sobre de agenda-barra3119b.js. */
 (() => {
   'use strict';
@@ -481,7 +481,7 @@
     if (!LOG()) return; if (!puesto) { puesto = true; const W = window, vieja = W.renderSolicitudes, cuenta = W.bq38Contar_; W.renderSolicitudes = function () { return enLogistica() ? undefined : vieja.apply(this, arguments); }; W.bq38Contar_ = function () { if (!S.listo) return cuenta.apply(this, arguments); contarMenu(); }; }
     const m = /^#buzon=(.+)$/.exec(location.hash); if (m) { history.replaceState(null, '', location.pathname + location.search); const id = decodeURIComponent(m[1]); let n = 0; const t = setInterval(() => { if ((window.SQ && window.BQ && window.BQ.inc) || ++n > 40) { clearInterval(t); herramientas(id); } }, 250); } else if (window.INI_TAB === 'solicitudes') window.renderSolicitudes();
   }
-  function contarMenu() { const I = window.INI; if (!I || !I.menu || !window.SQ || !(window.BQ && window.BQ.inc)) return; const n = todoPend().length; if (I.menu.bandeja !== n) { I.menu.bandeja = n; if (typeof window.pintarMenuSup_ === 'function') window.pintarMenuSup_(); } }
+  function contarMenu() { const I = window.INI; if (!I || !I.menu || !window.SQ || !(window.BQ && window.BQ.inc)) return; const P = todoPend(), ya = new Set(P.map(p => p.id)), n = P.length + (window.EcovsaAgendaEquipo ? window.EcovsaAgendaEquipo.pendientes(host.base()).filter(id => !ya.has('ag:' + id)).length : 0); /* 3.191: lo que espera en la Agenda y no está ya en el Buzón, una sola vez */ if (I.menu.bandeja !== n) { I.menu.bandeja = n; if (typeof window.pintarMenuSup_ === 'function') window.pintarMenuSup_(); } }
   addEventListener('pagehide', () => [...cierres.keys()].forEach(cierraYa));
   setInterval(() => { if (!S.listo || document.hidden) return; refrescar(); const n = S.L; todos(); if (n !== S.L) novedad(); if (LOG()) contarMenu(); }, 5000);
 

@@ -8,7 +8,7 @@ window.MapaDia = (function () {
   var CAM = IC('<path d="M2.500 6.500h11v9.500h-11z"/><path d="M13.500 9.500h4.500l3.500 3.500v3h-8z"/><circle cx="6.500" cy="17.500" r="1.700"/><circle cx="17" cy="17.500" r="1.700"/>');
   var CAMA = IC('<path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4z"/><circle cx="12" cy="13" r="3.500"/>');
   /* r: ruta elegida · p: parada elegida · t: hora que se mira (null = ahora) · f: filtro de estado · dia: día elegido en la tira de clientes */
-  var E = { r: '', p: -1, t: null, play: 0, sigue: false, gps: false, solo: false, ab: false, f: '', dia: '', q: '', cli: 0, tab: 'lista', ub: null, X: [], pines: {}, enc: '', pic: 74, pide: 0, meter: false, lugar: false, vzNo: '', de: '' };
+  var E = { r: '', p: -1, t: null, play: 0, sigue: false, gps: true, solo: false, ab: false, f: '', dia: '', q: '', cli: 0, tab: 'lista', ub: null, X: [], pines: {}, enc: '', pic: 74, pide: 0, meter: false, lugar: false, vzNo: '', de: '' };
   var map = null, capa = null, capaU = null;
 
   /* ── lo básico ── */
@@ -69,7 +69,7 @@ window.MapaDia = (function () {
   function mapa() {
     if (!window.L) return; if (map && map.getContainer() === $('md-mapa')) { map.invalidateSize({ pan: false }); return; }
     if (MD_MAP) { try { MD_MAP.remove(); } catch (e) { /* ya no estaba */ } }
-    map = MD_MAP = m36Mapa_('md-mapa', { zoomAnimation: true, fadeAnimation: true, markerZoomAnimation: true }); map.setView(MD.base ? [MD.base.lat, MD.base.lng] : [8.99, -79.52], 11); map.createPane('mx-casa').style.zIndex = 395; map.createPane('mx-vz').style.zIndex = 690; VZ = null; capa = null;
+    map = MD_MAP = m36Mapa_('md-mapa', { zoomAnimation: true, fadeAnimation: true, markerZoomAnimation: true }); map.setView(MD.base ? [MD.base.lat, MD.base.lng] : [8.99, -79.52], 11); map.createPane('mx-casa').style.zIndex = 395; map.createPane('mx-ra').style.zIndex = 412; map.createPane('mx-vz').style.zIndex = 690; VZ = null; capa = null;
     map.on('dragstart', function () { E.sigue = false; botones(); }); map.on('click', function (e) { if (E.ub && !E.ub.x) return ponUb([e.latlng.lat, e.latlng.lng]); clearTimeout(E.fo); E.fo = setTimeout(fondo, 230); }); map.on('dblclick zoomstart movestart', function () { clearTimeout(E.fo); });
   }
   /* tocar el fondo del mapa cierra la ficha abierta y deja el mapa donde está; se espera un instante por si es doble toque para acercar */
@@ -115,9 +115,9 @@ window.MapaDia = (function () {
       if (P.length < 2) { faltan--; return; }
       if (b && m36TrazoOk_(x.r.trazo, P)) listo([].concat.apply([], x.r.trazo.legs.map(function (l) { return m36Dec_(l); }))); else if (window.G47) { G47.linea(c0, P, [], { listo: listo }); k++; }
     });
-    if (k) U.avance(map); if (B.length > 1) { E.toco = false; encuadra(E.r && X(E.r) ? puntos(X(E.r)) : B, !!cambio && E.enc !== ''); } E.enc = MD.fecha; aplica(); panel(); lineas(); chips();
+    E.X.forEach(function (x) { if (E.gps && rastro(x)) B = B.concat.apply(B, x.ra.S); }); if (k) U.avance(map); if (B.length > 1) { E.toco = false; encuadra(E.r && X(E.r) ? puntos(X(E.r)) : B, !!cambio && E.enc !== ''); } E.enc = MD.fecha; aplica(); panel(); lineas(); chips();
   }
-  function puntos(x) { return (MD.base ? [[MD.base.lat, MD.base.lng]] : []).concat(x.S.map(function (q) { return q.ll; }).filter(Boolean), x.g ? x.g.filter(function (_, i) { return i % 6 === 0; }) : [], sinCli(x.r) && x.cam ? (x.cam.traza || []).map(function (p) { return [p[1], p[2]]; }) : []); }
+  function puntos(x) { return (MD.base ? [[MD.base.lat, MD.base.lng]] : []).concat(x.S.map(function (q) { return q.ll; }).filter(Boolean), x.g ? x.g.filter(function (_, i) { return i % 6 === 0; }) : [], E.gps && rastro(x) ? [].concat.apply([], x.ra.S) : []); }
   /* cómo se ve cada ruta a la hora que se mira */
   function aplicaX(x) {
     var t = E.t, v = E.hov || E.r, on = !v || v === x.r.rutaId, solo = !!v && on, s = x.g ? (t === null ? (pasado() && tiempos(x) ? x.L[x.L.length - 1] : sHecho(x)) : sA(x, t)) : 0, d = solo ? 0 : x.car * 3.4, tr = d ? 'translate(' + d + 'px,' + d + 'px)' : 'none';
@@ -138,7 +138,55 @@ window.MapaDia = (function () {
       if (!x.mk || !capa.hasLayer(x.mk)) { x.mk = L.marker(ll, { zIndexOffset: 5000, icon: L.divIcon({ className: 'mx-cm', iconSize: [0, 0], html: '<div class="mx-cam" style="--c:' + x.c + '">' + CAM + '<span>' + esc(pila(x.r.conductor)) + '</span><i></i></div>' }) }).addTo(capa).on('click', function () { API.ruta(x.r.rutaId, 1); }); }
       x.mk.setLatLng(ll); var e = x.mk._icon; if (e) { e.classList.toggle('apaga', !on); e.classList.toggle('vuela', t === null); e.firstChild.dataset.e = est; }
     }
-    var ve = (E.gps || sinCli(x.r)) && t === null && on && E.r === x.r.rutaId && c && (c.traza || []).length > 1; if (ve && !x.tz) x.tz = L.polyline(c.traza.map(function (p) { return [p[1], p[2]]; }).concat([[c.lat, c.lng]]), { color: '#0f2140', weight: 3, opacity: .85, dashArray: '1 7', lineCap: 'round', interactive: false }).addTo(capa); else if (!ve && x.tz) { x.tz.remove(); x.tz = null; }
+    pintaRastro(x, on);
+  }
+  /* ── el rastro: por dónde ha pasado el camión de verdad, siempre a la vista (Álvaro, 29 dic 2026) ──
+     Solo une posiciones medidas. Si entre una y otra pasó un rato sin buena señal, ahí la línea se corta y se dice: no se inventa la calle. */
+  var RAS = {}, R_HUECO = 180, R_LEJOS = 400, R_VEL = 45;
+  function metros(a, b) { return Math.hypot((a[1] - b[1]) * 111320, (a[2] - b[2]) * 111320 * Math.cos(a[1] * Math.PI / 180)); }
+  function limpia(T) {
+    var S = [], H_ = [], cur = null, ult = null, duda = null, i, L = [], corta = function (p) { H_.push([ult[0], p[0]]); cur = [p]; S.push(cur); ult = p; };
+    /* una posición suelta que salta y vuelve al mismo sitio en menos de tres minutos es un error de la antena */
+    T.forEach(function (p) { p = [Number(p[0]), Number(p[1]), Number(p[2])]; if (L.length && p[0] <= L[L.length - 1][0]) return; L.push(p); });
+    L = L.filter(function (p, k) { var a = L[k - 1], b = L[k + 1]; if (!a || !b || b[0] - a[0] > R_HUECO) return true; var m = Math.min(metros(a, p), metros(p, b)); return m < 150 || metros(a, b) > m * .35; });
+    for (i = 0; i < L.length; i++) {
+      var p = L[i]; if (!ult) { cur = [p]; S.push(cur); ult = p; continue; } var d = metros(ult, p), dt = Math.max(1, p[0] - ult[0]);
+      if (d / dt > R_VEL) { if (duda && metros(duda, p) / Math.max(1, p[0] - duda[0]) <= R_VEL) { corta(duda); duda = null; i--; } else duda = p; continue; }
+      duda = null; if (d < 12) { ult = [p[0], ult[1], ult[2]]; continue; } if (dt > R_HUECO && d > R_LEJOS) { corta(p); continue; } cur.push(p); ult = p;
+    }
+    return { S: S.filter(function (z) { return z.length > 1; }).map(function (z) { return z.map(function (q) { return [q[1], q[2]]; }); }), H: H_, de: L.length ? L[0][0] : null, a: ult ? ult[0] : null, u: ult };
+  }
+  /* hoy viene con el mapa; el de un día pasado se pide al tocar la ruta */
+  function rastro(x) {
+    var k = PIN + '|' + x.r.rutaId, c = x.cam, T = hoy() ? c && c.traza : RAS[k] && RAS[k].T; if (!T || !T.length) return null; var f = T.length + '|' + T[T.length - 1][0] + '|' + (c ? c.lat + ',' + c.lng : ''); if (x.ra && x.ra.f === f) return x.ra;
+    var r = limpia(T); r.f = f; r.v = 0;
+    if (hoy() && c && !c.cerrada && c.hace !== null && c.hace !== undefined) { var en = Math.round((E.hora || Date.now()) / 1000) - c.hace; if (r.u && en - r.a > R_HUECO) r.mal = r.a; }
+    r.S.forEach(function (z) { r.v += z.length; }); return x.ra = r;
+  }
+  function pideRastro(x) {
+    var k = PIN + '|' + x.r.rutaId, ses = PIN; if (!pasado() || RAS[k] || !E.gps || !vistaLogistica_()) return; var r = RAS[k] = { va: 1 }, fin = function (T, mal) { if (ses !== PIN) return; r.va = 0; r.T = T; if (mal) { r.mal = 1; setTimeout(function () { if (RAS[k] === r) delete RAS[k]; }, 20000); } if (!MD || cli() || E.r !== x.r.rutaId) return; aplica(); if (E.p < 0) panel(); };
+    google.script.run.withSuccessHandler(function (v) { fin((v && v.ok && v.traza) || [], !v || !v.ok); }).withFailureHandler(function () { fin([], 1); }).api_rutaEstudio(ses, x.r.rutaId);
+  }
+  function hm(s) { var d = new Date(s * 1000 - 18000000); return H(d.getUTCHours() * 60 + d.getUTCMinutes()); }
+  function corte(S, m) { var o = [], i, j; for (i = 0; i < S.length && m > 0; i++) { var l = [S[i][0]]; for (j = 1; j < S[i].length && m > 0; j++) { var a = S[i][j - 1], b = S[i][j], d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = d ? Math.min(1, m / d) : 1; l.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); m -= d; } o.push(l); } return o; }
+  function largo(S) { return S.reduce(function (t, z) { for (var j = 1; j < z.length; j++) t += Math.hypot(z[j][0] - z[j - 1][0], z[j][1] - z[j - 1][1]); return t; }, 0); }
+  function pintaRastro(x, on) {
+    if (E.r === x.r.rutaId) pideRastro(x); var r = E.gps && E.t === null && on ? rastro(x) : null, z = x.tz; if (z && !capa.hasLayer(z.a)) z = x.tz = null;
+    if (!r || !r.S.length) { if (z) { cancelAnimationFrame(z.q); z.a.remove(); z.b.remove(); x.tz = null; } return; }
+    var tot = largo(r.S), pon = function (S) { z.a.setLatLngs(S); z.b.setLatLngs(S); };
+    if (!z) { var o = { pane: 'mx-ra', interactive: false, lineCap: 'round', lineJoin: 'round', smoothFactor: 1 }; z = x.tz = { a: L.polyline([], Object.assign({ color: '#fff', weight: 8, opacity: .95 }, o)).addTo(capa), b: L.polyline([], Object.assign({ color: '#0f2a57', weight: 4, opacity: 1, className: 'mx-ras' }, o)).addTo(capa), m: 0 }; }
+    if (z.f === r.f) return; z.f = r.f; cancelAnimationFrame(z.q); var de = z.m > tot ? 0 : z.m, D = de ? 900 : 1300, t0 = performance.now(); if (sinMov() || document.visibilityState !== 'visible') { z.m = tot; return pon(r.S); }
+    /* al abrir se dibuja de principio a fin; con cada posición nueva crece solo lo que avanzó */
+    pon(corte(r.S, de)); z.q = requestAnimationFrame(function paso(t) { var u = Math.min(1, Math.max(0, (t - t0) / D)), m = de + (tot - de) * (1 - Math.pow(1 - u, 3)); z.m = m; if (u < 1) { pon(corte(r.S, m)); z.q = requestAnimationFrame(paso); } else { z.m = tot; pon(r.S); } });
+  }
+  /* lo que dice la línea, con palabras: desde cuándo hay rastro y dónde faltó */
+  function dicho(x) {
+    if (!E.gps || E.t !== null) return ''; var k = RAS[PIN + '|' + x.r.rutaId], r = rastro(x), g = function (t, c) { return '<p class="mx-ra ' + (c || '') + '">' + t + '</p>'; };
+    if (pasado() && k && k.va) return g('<i class="pn-gi"></i><span>Buscando por dónde pasó</span>'); if (pasado() && k && k.mal) return g('<span>No se pudo traer el rastro. Toca «Por dónde pasó» para probar otra vez.</span>');
+    if (!r) return pasado() && k ? g('<span>Esta ruta no tiene rastro guardado.</span>') : ''; var N = r.H.map(function (h) { return 'de ' + hm(h[0]) + ' a ' + hm(h[1]); }), t = '';
+    if (N.length) t = 'Sin buena señal ' + (N.length > 2 ? n(N.length, 'vez', 'veces') + ', la más larga ' + N[r.H.reduce(function (a, h, i) { return h[1] - h[0] > r.H[a][1] - r.H[a][0] ? i : a; }, 0)] : N.join(' y ')) + ': ahí la línea se corta.';
+    if (r.mal) t += (t ? ' ' : '') + 'Desde las ' + hm(r.mal) + ' la señal no alcanza para dibujar.';
+    return (r.S.length ? g('<i></i><span>Por dónde pasó, desde las ' + hm(r.de) + '</span>') : '') + (t ? g('<span>' + t + '</span>', r.mal ? 'av' : '') : '');
   }
   function resalta(id) { if (E.hov === id) return; E.hov = id; aplica(); [].forEach.call(document.querySelectorAll('#mx-pc .mx-r,#mx-ti .ca'), function (e) { e.classList.toggle('hov', !!id && e.dataset.r === id); }); }
 
@@ -186,8 +234,8 @@ window.MapaDia = (function () {
   function atras(txt, f) { return bot('mx-bk', f, I.izq + txt); }
   function detalle(x) {
     var r = x.r, tot = r.paradas.length, id = att(r.rutaId), s = sigue(x), nv = van(x), vi = hoy() && window.INI && INI.vivo ? INI.vivo.filter(function (v) { return v.rutaId === r.rutaId; })[0] : null, tel = vi && vi.telefono ? String(vi.telefono).replace(/[^\d+]/g, '') : '';
-    return '<div class="mx-ph de" style="--c:' + x.c + '">' + atras('Todas las rutas', acc("ruta('')")) + '<h2>' + esc(r.conductor) + '</h2><small>' + esc(r.jor && r.jor.vehiculo || r.vehiculo) + ' · ' + (sinCli(r) ? sinCli(r) + (acta(r) ? ' · ' + acta(r) : '') : MD.fecha > MD.hoy && !nv ? n(tot, 'parada', 'paradas') : nv + ' de ' + n(tot, 'parada hecha', 'paradas hechas')) + (r.kg ? ' · ' + kg(r.kg) : '') + (km(r) && !hoy() ? ' · ' + km(r) : '') + '</small>' + senal(x) + '</div><div class="mx-pb"><dl class="mx-d3"><div><dt>' + (r.jor && r.jor.salida || hoy() && x.cam && x.cam.inicio || pasado() ? 'Salió' : 'Sale') + '</dt><dd>' + (pasado() && !(r.jor && r.jor.salida) ? 'Sin dato' : H(x.sal)) + '</dd></div><div><dt>' + (pasado() || r.jor && r.jor.llegada ? 'Regresó' : r.sinCrear ? 'Regreso' : 'Regresaría') + '</dt><dd>' + (r.jor && r.jor.llegada || !pasado() && !(r.sinCrear && r.jor && r.jor.abierta) ? H(x.reg) : pasado() ? 'Sin dato' : 'En curso') + '</dd></div><div><dt>' + (sinCli(r) ? 'Kilómetros' : 'Ritmo') + '</dt><dd>' + (sinCli(r) ? km(r) || (r.jor && r.jor.abierta && hoy() ? 'En curso' : r.jor ? 'Sin dato' : 'Sin salir') : ritmo(x) || 'Según plan') + '</dd></div></dl>' +
-      '<div class="mx-ac">' + (x.cam && !x.cam.cerrada ? bot('pn-b chico', acc('seguir()'), I.foco + 'Seguir', ' id="mx-sig" aria-pressed="' + E.sigue + '" title="El mapa acompaña al camión"') : '') + (!sinCli(r) && x.cam && (x.cam.traza || []).length > 1 ? bot('pn-b chico', acc('gps()'), I.pin + 'Por dónde pasó', ' aria-pressed="' + E.gps + '"') : '') + (tel ? '<a class="pn-b chico" href="tel:' + att(tel) + '">' + I.tel + 'Llamar</a>' : '') + '</div>' +
+    return '<div class="mx-ph de" style="--c:' + x.c + '">' + atras('Todas las rutas', acc("ruta('')")) + '<h2>' + esc(r.conductor) + '</h2><small>' + esc(r.jor && r.jor.vehiculo || r.vehiculo) + ' · ' + (sinCli(r) ? sinCli(r) + (acta(r) ? ' · ' + acta(r) : '') : MD.fecha > MD.hoy && !nv ? n(tot, 'parada', 'paradas') : nv + ' de ' + n(tot, 'parada hecha', 'paradas hechas')) + (r.kg ? ' · ' + kg(r.kg) : '') + (km(r) && !hoy() ? ' · ' + km(r) : '') + '</small>' + senal(x) + dicho(x) + '</div><div class="mx-pb"><dl class="mx-d3"><div><dt>' + (r.jor && r.jor.salida || hoy() && x.cam && x.cam.inicio || pasado() ? 'Salió' : 'Sale') + '</dt><dd>' + (pasado() && !(r.jor && r.jor.salida) ? 'Sin dato' : H(x.sal)) + '</dd></div><div><dt>' + (pasado() || r.jor && r.jor.llegada ? 'Regresó' : r.sinCrear ? 'Regreso' : 'Regresaría') + '</dt><dd>' + (r.jor && r.jor.llegada || !pasado() && !(r.sinCrear && r.jor && r.jor.abierta) ? H(x.reg) : pasado() ? 'Sin dato' : 'En curso') + '</dd></div><div><dt>' + (sinCli(r) ? 'Kilómetros' : 'Ritmo') + '</dt><dd>' + (sinCli(r) ? km(r) || (r.jor && r.jor.abierta && hoy() ? 'En curso' : r.jor ? 'Sin dato' : 'Sin salir') : ritmo(x) || 'Según plan') + '</dd></div></dl>' +
+      '<div class="mx-ac">' + (x.cam && !x.cam.cerrada ? bot('pn-b chico', acc('seguir()'), I.foco + 'Seguir', ' id="mx-sig" aria-pressed="' + E.sigue + '" title="El mapa acompaña al camión"') : '') + ((pasado() && vistaLogistica_()) || (x.cam && (x.cam.traza || []).length > 1) ? bot('pn-b chico', acc('gps()'), I.pin + 'Por dónde pasó', ' aria-pressed="' + E.gps + '"') : '') + (tel ? '<a class="pn-b chico" href="tel:' + att(tel) + '">' + I.tel + 'Llamar</a>' : '') + '</div>' +
       '<ol class="mx-l">' + x.S.map(function (q) { if (!q.p) return '<li class="pl"><span class="nu">' + I.planta + '</span><span class="tx"><b>' + esc(q.d.nombre) + '</b><small>' + (acta(r) || 'Entrega en planta · recibe ' + U.rangoT(q.d.desde, q.d.hasta)) + '</small></span></li>'; var p = q.p, a = atrasada(q), dif = q.hecha && q.plan !== null ? q.t - q.plan : 0, ya = hechaA(q, E.t);
         return '<li class="' + (ya ? 'he' : a ? 'ta' : s === q ? 'si' : '') + '"><button type="button" data-i="' + q.i + '" onclick="' + acc("parada('" + id + "'," + q.i + ')') + '" onmouseenter="' + acc("mira('" + id + "'," + q.i + ')') + '" onmouseleave="' + acc("mira('',-1)") + '"><span class="nu">' + (ya ? I.ok : q.n + 1) + '</span><span class="tx"><b>' + esc(p.nombre) + '</b><small>' + (ya && q.hecha ? kg(p.kg) + (Math.abs(dif) >= 15 ? ' · ' + dur(dif) + (dif > 0 ? ' tarde' : ' antes') : '') : a ? '<em class="warn">Tocaba a las ' + H(q.plan) + '</em>' : q.ll ? (q.plan !== null && q.t - q.plan >= 10 && hoy() ? 'Plan ' + H(q.plan) : zona(p.zona)) : '<em class="bad">Sin ubicación</em>') + '</small></span><span class="ho">' + (q.hecha ? '' : '≈ ') + H(q.t) + '</span></button></li>'; }).join('') + '</ol>' +
       (esSupervisor() ? '<div class="mx-pi">' + bot('pn-b', acc("estudiar('" + id + "')"), 'Estudiar la ruta') + (r.sinCrear ? '' : bot('pn-b', acc('planificar()'), 'Cambiarla en Planificar')) + '</div>' : '') + '</div>';
@@ -349,10 +397,10 @@ window.MapaDia = (function () {
     dia: function (d) { var x = new Date(MD_F + 'T12:00:00'); x.setDate(x.getDate() + d); API.fecha(plIso_(x), d); },
     fecha: function (f) { para(); f = f || hoyISO(); if (f === MD_F && MD && MD.fecha === f) return; E.r = ''; E.p = -1; E.sigue = false; E.toco = false; poner(document.querySelector('#mx-nav .pn-fe span'), fechaLargaIni_(f)); mdCargar_(f); },
     refresca: function (yo) { mdCargar_(MD_F, !yo); }, hov: resalta,
-    ruta: function (id, sinSoltar, quieto) { para(); if (id && id === E.r && E.p < 0 && !sinSoltar) id = ''; E.r = id; E.p = -1; E.hov = ''; E.sigue = false; E.gps = false; MD_RSEL = id ? MD.rutas.findIndex(function (r) { return r.rutaId === id; }) : null; aplica(); panel(); chips(); reloj(); var B = []; if (id) B = puntos(X(id)); else E.X.forEach(function (x) { B = B.concat(puntos(x)); }); E.toco = true; if (!quieto) encuadra(B, true); },
+    ruta: function (id, sinSoltar, quieto) { para(); if (id && id === E.r && E.p < 0 && !sinSoltar) id = ''; E.r = id; E.p = -1; E.hov = ''; E.sigue = false; MD_RSEL = id ? MD.rutas.findIndex(function (r) { return r.rutaId === id; }) : null; aplica(); panel(); chips(); reloj(); var B = []; if (id) B = puntos(X(id)); else E.X.forEach(function (x) { B = B.concat(puntos(x)); }); E.toco = true; if (!quieto) encuadra(B, true); },
     parada: function (id, i) { var z = X(id), w = z && z.S[i]; if (!w || !w.p) return; para(); if (E.p < 0) E.de = E.r; else if (E.r !== id) E.de = ''; E.r = id; E.p = i; E.lugar = false; E.vzNo = ''; E.hov = ''; E.sigue = false; aplica(); panel(); chips(); reloj(); if (cel()) { E.ab = X(id).S[i].hecha; hoja(); } var q = X(id).S[i]; if (q.ll) centra(q.ll, 14, !q.hecha); },
     mira: function (id, i) { E.X.forEach(function (x) { x.S.forEach(function (q) { var m = x.pines[q.i]; if (m && m._icon) m._icon.classList.toggle('late', x.r.rutaId === id && q.i === i); }); }); [].forEach.call(document.querySelectorAll('#mx-pc .mx-l button'), function (b) { b.classList.toggle('hov', !!id && id === E.r && Number(b.dataset.i) === i); }); [].forEach.call(document.querySelectorAll('#mx-ti .ca b'), function (b) { b.classList.toggle('mi', !!id && b.dataset.r === id && Number(b.dataset.i) === i); }); },
-    seguir: function () { E.sigue = !E.sigue; botones(); var x = X(E.r); if (E.sigue) { if (E.t !== null) mueve(null); if (x && x.mk) centra(x.mk.getLatLng(), 14); } }, gps: function () { E.gps = !E.gps; if (E.t !== null) mueve(null); aplica(); panel(); },
+    seguir: function () { E.sigue = !E.sigue; botones(); var x = X(E.r); if (E.sigue) { if (E.t !== null) mueve(null); if (x && x.mk) centra(x.mk.getLatLng(), 14); } }, gps: function () { var k = RAS[PIN + '|' + E.r]; if (k && k.mal) { delete RAS[PIN + '|' + E.r]; E.gps = true; } else E.gps = !E.gps; if (E.t !== null) mueve(null); aplica(); panel(); },
     ahora: function () { para(); mueve(null); },
     /* de la salida al regreso, siempre el día entero: lo hecho según los recibos y lo que falta estimado. Se queda un momento en el final y vuelve a ahora */
     recorre: function () {
@@ -385,7 +433,7 @@ window.MapaDia = (function () {
     }).withFailureHandler(function () { mal('Sin conexión.'); }).api_mapaDia(PIN, MD_F);
   };
   mdPintar_ = function () { pinta(); };
-  MD37.pintar = function () { if (!MD || cli() || !$('mx')) return; E.X.forEach(function (x) { x.cam = hoy() ? (MD.camiones || []).filter(function (c) { return c.rutaId === x.r.rutaId; })[0] || null : null; if (x.tz) { x.tz.remove(); x.tz = null; } }); E.hora = Date.now(); if (E.t === null) aplica(); if (E.p < 0) panel(); vivo(); };
+  MD37.pintar = function () { if (!MD || cli() || !$('mx')) return; E.X.forEach(function (x) { x.cam = hoy() ? (MD.camiones || []).filter(function (c) { return c.rutaId === x.r.rutaId; })[0] || null : null; }); E.hora = Date.now(); if (E.t === null) aplica(); if (E.p < 0) panel(); vivo(); };
   var viva = function () { return MD && $('mx') && $('pantalla-mapadia').classList.contains('activa') && document.visibilityState === 'visible'; };
   setInterval(function () { if (viva() && hoy() && !cli() && E.t === null && !E.cargando) mdCargar_(MD_F, true); }, 120000);
   setInterval(function () { if (!viva()) return; vivo(); if (hoy() && !cli() && E.t === null && !E.play && W && !$('mx-t').classList.contains('ag')) { var m = ahoraMin_(); if (m !== E.min) { E.min = m; E.X = E.X.map(function (x) { var y = modelo(x.r, x.k); ['g', 'L', 'pines', 'casa', 'pen', 'hec', 'flu', 'mk', 'tz', 'car'].forEach(function (k) { y[k] = x[k]; }); y.S.forEach(function (q, i) { q.s = x.S[i].s; }); return y; }); aplica(); if (E.p < 0) panel(); lineas(); } } }, 15000);
