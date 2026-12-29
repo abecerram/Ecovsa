@@ -17,20 +17,18 @@ window.LogisticaDiseno = (function () {
     aviso: svg('<path d="M4 10v4h3l8 4.5v-13L7 10H4ZM18.5 9.5a4 4 0 0 1 0 5M8 14.5V19h2.5"/>'),
     entrega: svg('<path d="M3 21V10l6 3v-3l6 3V5h6v16H3ZM7 17h2M12 17h2M17 17h1M17 9h1"/>'),
     cierre: svg('<path d="M5 21V4M5 5h12.5l-2.2 4 2.2 4H5"/>'),
-    taller: svg('<path d="M14.6 6.2a4.2 4.2 0 0 0-5.5 5.4L3.7 17a2.3 2.3 0 0 0 3.3 3.3l5.4-5.4a4.2 4.2 0 0 0 5.4-5.5l-2.6 2.6-2.8-.4-.4-2.8 2.6-2.6Z"/>'),
-    compra: svg('<path d="M3 4h2.2l2 11h10.3L20 7.5H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>')
+    taller: svg('<path d="M14.6 6.2a4.2 4.2 0 0 0-5.5 5.4L3.7 17a2.3 2.3 0 0 0 3.3 3.3l5.4-5.4a4.2 4.2 0 0 0 5.4-5.5l-2.6 2.6-2.8-.4-.4-2.8 2.6-2.6Z"/>')
   };
 
   /* ── menú ── */
   var GRUPOS = [
     ['Día a día', ['hub', 'solicitudes', 'plan', 'avisos', 'mapadia', 'agenda']],
-    ['Servicio', ['clientes', 'recibos', 'dfin', 'fumigacion', 'cierre']],
-    ['Flota y bodega', ['flota', 'mto', 'inv', 'req']],
-    ['Consultar', ['@inicio']]
+    ['Servicio', ['clientes', 'recibos', 'dfin', 'cierre']],
+    ['Flota y bodega', ['flota', 'mto', 'inv']]
   ];
   var CAMBIOS = {
-    plan: { icono: ICONO.ruta }, avisos: { icono: ICONO.aviso }, agenda: { nombre: 'Calendario de Logística' },
-    dfin: { icono: ICONO.entrega, nombre: 'Entregas a planta' }, cierre: { icono: ICONO.cierre }, mto: { icono: ICONO.taller }, req: { icono: ICONO.compra }
+    plan: { icono: ICONO.ruta }, avisos: { icono: ICONO.aviso }, agenda: { nombre: 'Calendario' },
+    dfin: { icono: ICONO.entrega, nombre: 'Entregas a planta' }, cierre: { icono: ICONO.cierre }, mto: { icono: ICONO.taller }
   };
   function ordenar(opciones) {
     var porId = {}, menu = [];
