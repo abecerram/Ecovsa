@@ -62,8 +62,8 @@
   var pi = MK.op.pintar; MK.op.pintar = function (id) {
     if (id !== 'esc') { pi(id); menu(); return; } if (!MK.base) return; document.body.classList.remove('cb-tapa', 'c-con'); var m = $('#main'); m.innerHTML = ajustes(); h.segs(m);
   };
-  /* la dirección vieja #estado abre su pestaña */
-  if (location.hash === '#estado') { var al = MK.op.alCargar, ya = 0; MK.op.alCargar = function () { al.apply(this, arguments); if (ya) return; ya = 1; Car.S.tab = 'est'; MK.seccion = 'cartera'; }; }
+  /* las direcciones viejas #estado, #planes y #pagos abren su pestaña */
+  var h0 = location.hash.slice(1); if (/^(estado|planes|pagos)$/.test(h0)) { var al = MK.op.alCargar; MK.op.alCargar = function () { al.apply(this, arguments); if (!h0) return; if (h0 === 'pagos') { Fac.S.fil = 'lpag'; MK.seccion = 'facturas'; } else { Car.S.tab = h0 === 'planes' ? 'pla' : 'est'; MK.seccion = 'cartera'; } h0 = ''; }; }
 
   window.Ord = { S: S, estado: estado, abiertas: function () { return abiertas().length; }, aj: function (t) { S.aj = t; MK.repintar(); }, pagadas: function () { S.pag = !S.pag; var y = scrollY; MK.repintar(); scrollTo(0, y); } };
   if (MK.base) { MK.pintarMenu(); MK.repintar(); }

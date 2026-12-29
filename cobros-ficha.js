@@ -119,7 +119,7 @@
   }
 
   window.Fic = {
-    S: S, html: html, pinta: pinta, re: re, tab: function (t) { S.t = t; S.ab = ''; S.n = 12; pinta(); }, sub: function (f) { S.f = f; S.ab = ''; S.n = 12; pinta(); }, mas: function () { S.n += 30; pinta(); },
+    manda: manda, S: S, html: html, pinta: pinta, re: re, tab: function (t) { S.t = t; S.ab = ''; S.n = 12; pinta(); }, sub: function (f) { S.f = f; S.ab = ''; S.n = 12; pinta(); }, mas: function () { S.n += 30; pinta(); },
     fila: function (id) { S.ab = S.ab === id ? '' : id; pinta(); var e = S.ab && $('.fi-r.ab'); if (e) { e.scrollIntoView({ block: 'nearest', behavior: h.quieto ? 'auto' : 'smooth' }); $('.fi-t', e).focus({ preventScroll: true }); } },
     paga: function (n) { var f = (b().facturas || []).filter(function (x) { return x.factura === n; })[0]; registrarPago(f.clave); if (window.RP && RP.k === f.clave) { RP.F = RP.F.slice().sort(function (a, z) { return (z.factura === n) - (a.factura === n); }); RP.monto = f.saldo; repartir(); pintarPago(); } },
     fecha: function () { Cob3.pr(1); var o = $('#o-gr .hj3'), t = $('#o-gr .qr'); if (o && t) o.scrollTo({ top: innerWidth < 1100 ? t.offsetTop - 70 : 0, behavior: h.quieto ? 'auto' : 'smooth' }); },
@@ -128,10 +128,11 @@
     ver: function (k, t) { S.k = ''; S.pide = t || 'fac'; S.fk = ''; Ini.cuenta(k); }
   };
   /* al volver a pedir los datos, primero sale lo que esperaba por «Deshacer»: si no, lo recién anotado desaparecía unos segundos */
-  window.recargar = function () {
-    if (!CobF.pendientes()) return MK.recargar(); CobF.vacia(); var t0 = Date.now();
-    return new Promise(function (si) { (function va() { if (CobF.pendientes() && Date.now() - t0 < 12000) return setTimeout(va, 100); si(MK.recargar()); })(); });
-  };
+  function manda() {
+    if (!CobF.pendientes()) return Promise.resolve(); CobF.vacia(); var t0 = Date.now();
+    return new Promise(function (si) { (function va() { if (CobF.pendientes() && Date.now() - t0 < 12000) return setTimeout(va, 100); si(); })(); });
+  }
+  window.recargar = function () { return CobF.pendientes() ? manda().then(function () { return MK.recargar(); }) : MK.recargar(); };
   /* Escape cierra primero lo que está encima de la ficha */
   addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !$('#o-gr') || $('.lado.si,.hoja.si')) return; if ($('#fp-gl')) { Fac.cierra(); e.stopImmediatePropagation(); } else if ($('#pz-gl')) { Pla.cierra(); e.stopImmediatePropagation(); } }, true);
   window.abrirCuenta = function (k) { if (!cta(k)) { MK.aviso('Esa cuenta ya no debe nada o no existe.'); return; } MK.cerrarLado(); Fic.ver(k); };

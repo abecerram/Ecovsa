@@ -5,6 +5,8 @@
 (function () {
   'use strict';
   var h = Cob2.h, $ = h.$, $$ = h.$$, esc = h.esc, ic = h.ic, D = h.D, fl = h.fl, pl = h.pl, C = { fase: 'vacio' }, S = { pg: 0, lt: 0, dv: '' };
+  /* lo que se acaba de anotar se guarda antes de tocar la base entera */
+  function primero(f) { return window.Fic ? Fic.manda().then(f) : f(); }
   function b() { return MK.base || {}; }
   function n0(v) { return Number(v || 0).toLocaleString('en-US'); }
   function fc(i) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(i || ''); return m ? +m[3] + ' ' + 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ')[m[2] - 1] + ' ' + m[1] : ''; }
@@ -118,7 +120,7 @@
   function donde(x) { var a = x.tipo === 'P' ? 'pagos' : x.tipo === 'NC' ? 'notas' : 'facturas'; return (x.fila ? 'Fila ' + x.fila + ' del archivo de ' + a : 'Una fila de ' + a) + (x.datos && x.datos.cliente ? ' (' + x.datos.cliente + ')' : ''); }
   function guarda(btn) {
     if (btn) MK.ocupado(btn, true, 'Guardando…');
-    MK.llamar('api_cobCargarLote', C.d).then(function (r) { C = { fase: 'vacio', hecho: r }; Cob2.E.hechos = {}; Cob2.E.ab = ''; MK.recargar().then(function () { MK.repintar(); scrollTo(0, 0); }); }, function () { if (btn) MK.ocupado(btn, false); });
+    primero(function () { return MK.llamar('api_cobCargarLote', C.d); }).then(function (r) { C = { fase: 'vacio', hecho: r }; Cob2.E.hechos = {}; Cob2.E.ab = ''; MK.recargar().then(function () { MK.repintar(); scrollTo(0, 0); }); }, function () { if (btn) MK.ocupado(btn, false); });
   }
 
   /* ── lo que quedó aparte: se ve cuando se quiera ── */
@@ -134,7 +136,7 @@
   function resuelve(btn, l, i, que) {
     var z = btn.closest('.e2-af'), d = {}, mal = ''; $$('input', z).forEach(function (t) { var v = t.value.trim(); if (que === 'cargar' && !v && !mal) mal = t; d[t.dataset.k] = t.dataset.k === 'monto' ? Number(v.replace(/[^\d.]/g, '')) || 0 : v; });
     if (mal) { mal.focus(); MK.aviso('Escribe lo que falta para cargarla.'); return; }
-    MK.ocupado(btn, true); MK.llamar('api_cobAparte', l, i, que, d).then(function (r) { z.classList.add('va'); setTimeout(function () { C.hecho = null; MK.recargar(); Cob2.di(que === 'cargar' ? 'Quedó cargada' + (r.aFavor > 0.009 ? '. Sobraron ' + D(r.aFavor) + ' y quedan a favor del cliente' : '') : 'Descartada'); }, h.quieto ? 0 : 260); }, function () { MK.ocupado(btn, false); });
+    MK.ocupado(btn, true); primero(function () { return MK.llamar('api_cobAparte', l, i, que, d); }).then(function (r) { z.classList.add('va'); setTimeout(function () { C.hecho = null; MK.recargar(); Cob2.di(que === 'cargar' ? 'Quedó cargada' + (r.aFavor > 0.009 ? '. Sobraron ' + D(r.aFavor) + ' y quedan a favor del cliente' : '') : 'Descartada'); }, h.quieto ? 0 : 260); }, function () { MK.ocupado(btn, false); });
   }
 
   /* ── últimas cargas ── */
@@ -148,7 +150,7 @@
   function quita(L) {
     var l = (b().lotes || []).filter(function (x) { return x.loteId === L; })[0] || {};
     MK.hoja('<div class="cb cb-ho"><h2>Anular esta carga</h2><p>Salen las facturas y los pagos que entraron con ella' + (l.archivo ? ' (' + esc(l.archivo) + ')' : '') + ', y todo queda como antes. Se guarda copia.</p><label class="lb" for="cb-qm">Por qué se anula</label><input class="in" id="cb-qm"><div class="bs fin"><button class="cb-b" onclick="MK.cerrarHoja()">Cancelar</button><button class="cb-b pri" id="cb-qs">Sí, anularla</button></div></div>');
-    $('#cb-qs').onclick = function () { var m = MK.val('cb-qm'), t = this; if (!m) { MK.aviso('Escribe por qué se anula.'); return; } MK.ocupado(t, true); MK.llamar('api_cobAnularLote', L, m).then(function () { MK.cerrarHoja(); C = { fase: 'vacio' }; MK.recargar(); Cob2.di('Carga anulada'); }, function () { MK.ocupado(t, false); }); };
+    $('#cb-qs').onclick = function () { var m = MK.val('cb-qm'), t = this; if (!m) { MK.aviso('Escribe por qué se anula.'); return; } MK.ocupado(t, true); primero(function () { return MK.llamar('api_cobAnularLote', L, m); }).then(function () { MK.cerrarHoja(); C = { fase: 'vacio' }; MK.recargar(); Cob2.di('Carga anulada'); }, function () { MK.ocupado(t, false); }); };
   }
   function pega() {
     var f = Cob2.E.fmt || 'auto';
@@ -171,12 +173,12 @@
   function hora(t) { var m = /^(\d\d):(\d\d)$/.exec(t); if (!m) return t; var x = +m[1]; return (x % 12 || 12) + ':' + m[2] + (x < 12 ? ' a. m.' : ' p. m.'); }
   function vacia(btn) {
     MK.ocupado(btn, true, 'Guardando la copia…');
-    MK.llamar('api_cobVaciar', MK.val('e2-em')).then(function (r) { C = { fase: 'vacio' }; Cob2.E.hechos = {}; Cob2.E.ab = ''; MK.recargar().then(function () { Cob2.di('Copia guardada con ' + pl(r.facturas, 'factura', 'facturas') + ' y ' + pl(r.pagos, 'pago', 'pagos') + '. Cobros quedó en cero'); }); }, function () { MK.ocupado(btn, false); });
+    primero(function () { return MK.llamar('api_cobVaciar', MK.val('e2-em')); }).then(function (r) { C = { fase: 'vacio' }; Cob2.E.hechos = {}; Cob2.E.ab = ''; MK.recargar().then(function () { Cob2.di('Copia guardada con ' + pl(r.facturas, 'factura', 'facturas') + ' y ' + pl(r.pagos, 'pago', 'pagos') + '. Cobros quedó en cero'); }); }, function () { MK.ocupado(btn, false); });
   }
   function dev(id) {
     var k = (b().copias || []).filter(function (x) { return x.copiaId === id; })[0]; if (!k) return;
     MK.hoja('<div class="cb cb-ho"><h2>Devolver esta copia</h2><p>Vuelven ' + pl(k.facturas, 'factura', 'facturas') + ' y ' + pl(k.pagos, 'pago', 'pagos') + ' como estaban el ' + fl(k.fecha.slice(0, 10), 1) + '. Lo que hay ahora se guarda en otra copia.</p><div class="bs fin"><button class="cb-b" onclick="MK.cerrarHoja()">Cancelar</button><button class="cb-b pri" id="e2-dv">Sí, devolverla</button></div></div>');
-    $('#e2-dv').onclick = function () { var t = this; MK.ocupado(t, true, 'Devolviendo…'); MK.llamar('api_cobDevolver', id).then(function (r) { MK.cerrarHoja(); Cob2.E.hechos = {}; MK.recargar().then(function () { Cob2.di('Volvieron ' + pl(r.facturas, 'factura', 'facturas') + ' y ' + pl(r.pagos, 'pago', 'pagos')); }); }, function () { MK.ocupado(t, false); }); };
+    $('#e2-dv').onclick = function () { var t = this; MK.ocupado(t, true, 'Devolviendo…'); primero(function () { return MK.llamar('api_cobDevolver', id); }).then(function (r) { MK.cerrarHoja(); Cob2.E.hechos = {}; MK.recargar().then(function () { Cob2.di('Volvieron ' + pl(r.facturas, 'factura', 'facturas') + ' y ' + pl(r.pagos, 'pago', 'pagos')); }); }, function () { MK.ocupado(t, false); }); };
   }
 
   /* ═══ EL NÚMERO REPETIDO SE VE LIMPIO ═══
