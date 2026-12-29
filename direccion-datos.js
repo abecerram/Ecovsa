@@ -37,7 +37,7 @@ window.DATOS = (function () {
   var D = { AREAS: AREAS, IND: IND, MESES: [], AVANCE: 1, listo: false, error: '', pide: false, PEND: [], hoy: '' };
   D.llena = function (r) {
     D.MESES = r.meses; D.AVANCE = r.avance; D.hoy = r.hoy; D.PEND = r.pendientes || []; D.fallas = r.fallas || [];
-    IND.forEach(function (x) { ['s', 'num', 'den', 'ref', 'refN', 'nRef', 'ok', 'ojo', 'd', 'det', 'dn', 'din', 'mayor', 'pct', 'viejo', 'falta'].forEach(function (k) { delete x[k]; }); Object.assign(x, r.ind[x.id] || {}); x.hay = !!r.ind[x.id]; if (r.falta && r.falta[x.id]) x.falta = r.falta[x.id]; x.d = x.d || []; });
+    IND.forEach(function (x) { ['s', 'num', 'den', 'ref', 'refN', 'nRef', 'ok', 'ojo', 'd', 'det', 'dn', 'din', 'mayor', 'pct', 'viejo', 'falta', 'cerr'].forEach(function (k) { delete x[k]; }); Object.assign(x, r.ind[x.id] || {}); x.hay = !!r.ind[x.id]; if (r.falta && r.falta[x.id]) x.falta = r.falta[x.id]; x.cerr = (r.reservado || []).indexOf(x.id) >= 0; x.d = x.d || []; });
     D.listo = true; D.error = '';
   };
   D.trae = function () { if (D.pide) return; D.pide = true; MK.api('api_dirIndicadores', MK.pinUso()).then(function (r) { D.pide = false; if (!r || !r.ok) D.error = (r && r.error) || 'No se pudo leer.'; else D.llena(r); MK.repintar(); if (window.cuentaModulo) cuentaModulo(); }, function () { D.pide = false; D.error = 'Sin conexión con el servidor.'; MK.repintar(); }); };
