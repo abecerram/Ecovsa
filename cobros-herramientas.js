@@ -28,15 +28,6 @@
     return '<div class="n-cu2"><dl class="hr-re">' + F.map(function (x) { return '<div><dt>' + x[0] + '<small>' + x[2] + '</small></dt><dd class="num">' + x[1] + '</dd></div>'; }).join('') + '</dl><h3 class="n-h3">Qué forma de contacto trae el pago<span>90 días</span></h3>' + (C.length ? C.map(function (c) { var q = c.gestiones ? Math.round(c.conPago / c.gestiones * 100) : 0; return '<div class="hr-ca"><b>' + esc(may(c.canal)) + '</b><i><s style="width:' + Math.max(1.5, q) + '%"></s></i><b class="num">' + q + ' %</b><small>' + pl(c.gestiones, 'gestión', 'gestiones') + ', ' + c.conPago + ' con pago en los 15 días siguientes</small></div>'; }).join('') : '<p class="va">Sin gestiones en los últimos 90 días.</p>') + '</div>';
   }
 
-  /* ── Cargar Sage: pegar lo copiado, el formato de las fechas y los lotes ── */
-  function pega() {
-    var f = Cob2.E.fmt || 'auto'; return '<div class="hr-pe escribe"><button class="cb-lk" aria-expanded="' + !!S.pg + '" onclick="Her.abreP()">Pegar lo copiado de Excel</button><label>Fechas del archivo<select onchange="Cob2.E.fmt=this.value">' + [['auto', 'Detectar solas'], ['dmy', 'Día, mes, año'], ['mdy', 'Mes, día, año']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === f ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>' +
-      (S.pg ? '<div class="hr-px escribe"><textarea id="hr-tx" aria-label="Lo copiado de Excel" placeholder="Pega aquí, con la fila de títulos. Reconoce Tipo, Fecha, Factura, Cliente, RUC, Monto y Referencia."></textarea><button class="cb-b pri" onclick="Her.leeP()">Leer lo pegado</button></div>' : '');
-  }
-  function lotes() {
-    var L = b().lotes || []; if (!L.length) return ''; return '<section class="li hr-lo"><h2>Lotes cargados</h2>' + L.slice(0, S.lt ? 999 : 6).map(function (l) { var a = l.estado === 'ANULADO'; return '<div class="hr-f' + (a ? ' no' : '') + '"><span><b>' + esc(l.loteId) + '</b><small>' + esc([l.fecha && fl(String(l.fecha).slice(0, 10), 1), l.quien, l.archivo].filter(Boolean).join(', ')) + (a ? '. Anulado' + (l.motivo ? ': ' + esc(l.motivo) : '') : '') + '</small></span><span class="hr-n"><b>' + pl(l.facturas || 0, 'factura', 'facturas') + '</b><small class="num">' + D(l.totalFacturas || 0) + '</small></span><span class="hr-n"><b>' + pl(l.pagos || 0, 'cobro', 'cobros') + '</b><small class="num">' + D(l.totalPagos || 0) + '</small></span><span class="hr-b">' + (a ? '' : '<button class="cb-lk escribe" onclick="anularLote(\'' + esc(l.loteId) + '\')">Anular</button>') + '</span></div>'; }).join('') + (L.length > 6 && !S.lt ? '<button class="cb-lk hr-m" onclick="Her.todosL()">Ver los ' + L.length + '</button>' : '') + '</section>';
-  }
-
   /* ── las direcciones de antes abren su sitio, no solo la pantalla ── */
   var ir = MK.ir;
   function lleva(id) {
@@ -52,7 +43,7 @@
   /* ── quien solo mira no ve botones que el servidor le va a negar ── */
   var pi = MK.op.pintar; MK.op.pintar = function (id) { pi(id); var m = $('#main .cb-h'); if (MK.soloVer && m && !$('#main .hr-ve')) m.insertAdjacentHTML('afterend', '<p class="hr-ve">Tu usuario solo mira Cobros: puedes ver todo, pero no registrar.</p>'); };
 
-  window.Her = { S: S, promos: promos, pes: pes, quita: quita, historial: historial, resultados: resultados, pega: pega, lotes: lotes, v: function (v) { S.v = v; S.n = 40; Ini.pinta(); }, mas: function () { S.n += 80; Ini.pinta(); },
+  window.Her = { S: S, promos: promos, pes: pes, quita: quita, historial: historial, resultados: resultados, v: function (v) { S.v = v; S.n = 40; Ini.pinta(); }, mas: function () { S.n += 80; Ini.pinta(); },
     abreP: function () { S.pg = !S.pg; MK.repintar(); var t = $('#hr-tx'); if (t) t.focus(); }, leeP: function () { var t = $('#hr-tx').value; if (!t.trim()) { MK.aviso('Pega primero lo que copiaste de Excel.'); return; } S.pg = 0; Cob2.lee([new File([t], 'pegado ' + h.hoy() + '.txt', { type: 'text/plain' })]); }, todosL: function () { S.lt = 1; MK.repintar(); } };
   if (MK.base) { if (h0) { var q0 = h0; h0 = ''; MK.ir(q0, true); } else MK.repintar(); }
 })();

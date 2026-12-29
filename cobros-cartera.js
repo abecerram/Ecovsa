@@ -33,7 +33,7 @@
   /* ── partes de la pantalla ── */
   function cab(sub) {
     var t = MK.base.totales, inc = MK.base.incobrables || { declaradas: [] };
-    return '<header class="cb-h o-h"><div><h1>Cartera</h1><p>' + (sub || D(t.saldo) + ' en ' + pl(t.cuentasDeben, 'cuenta', 'cuentas')) + '</p></div><div class="o-hd">' + K.chip() + h.seg('ctab', [['cta', 'Cuentas'], ['tab', 'Tablero'], ['res', 'Resumen'], ['inc', 'Incobrables', inc.declaradas.length]].concat(window.Pla ? Pla.tabs() : []), S.tab, 'Car.tab') + '</div></header>';
+    return '<header class="cb-h o-h"><div><h1>Cartera</h1><p>' + (sub || D(t.saldo) + ' en ' + pl(t.cuentasDeben, 'cuenta', 'cuentas')) + '</p></div><div class="o-hd">' + K.chip() + h.seg('ctab', [['cta', 'Cuentas'], ['est', 'Al Estado', window.Ord ? Ord.abiertas() : 0]].concat(window.Pla ? Pla.tabs() : [], [['inc', 'Incobrables', inc.declaradas.length], ['tab', 'Tablero'], ['res', 'Resumen']]), S.tab, 'Car.tab') + '</div></header>';
   }
   function nums() {
     var b = MK.base, t = b.totales, dc = (b.cartera || {}).diasEnCobrar || {}, m = b.metricas, df = dc.dias - dc.antes, V = ventas(), my = V[0] && t.vencido ? Math.round(V[0].c.vencido / t.vencido * 100) : 0;
@@ -134,7 +134,7 @@
   }
 
   /* ── enlace ── */
-  function vista() { return (/^(cta|res|inc)$/.test(S.tab) && window.E77 ? E77.aviso() : '') + (S.tab === 'pla' ? Pla.vC() : S.tab === 'tab' ? Tab.vista() : S.tab === 'res' ? vRes() : S.tab === 'inc' ? '<div class="cb c-pg">' + cab() + '</div><div class="c-inc">' + vIncobrables() + '</div>' : (h.viejo() ? h.franja() : '') + vA()); }
+  function vista() { return (S.tab === 'est' && window.Ord ? Ord.estado() : S.tab === 'pla' ? Pla.vC() : S.tab === 'tab' ? Tab.vista() : S.tab === 'res' ? vRes() : S.tab === 'inc' ? '<div class="cb c-pg">' + cab() + '</div><div class="c-inc">' + vIncobrables() + '</div>' : (h.viejo() ? h.franja() : '') + vA()); }
   function tras() { E.re = I.re; E.an = I.an; cierraM(); if (S.tab !== 'cta') document.body.classList.remove('c-con'); if (S.tab === 'pla') return Pla.trasC(); if (S.tab === 'tab') return Tab.tras(); if (S.tab !== 'cta') return; trasA(); var C = Ini.cola(); if (C && !$('#o-gr') && !$('.hoja.si') && !$('.lado.si')) setTimeout(function () { if (Ini.cola() && !$('#o-gr')) I.sig(); }, 250); }
   function pasaV(f) { if (document.startViewTransition && !h.quieto) try { document.startViewTransition(f); return; } catch (e) {} f(); }
   function control() { var d = $('#cb-demo'); if (d) d.remove(); if (window.Mar) return; }

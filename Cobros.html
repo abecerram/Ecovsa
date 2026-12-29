@@ -1135,9 +1135,9 @@ function guardarPago(btn) {
    RUC, razón social, nombre comercial o nombre aprendido, y separa:
    nuevas (se cargan) · ya estaban (se ignoran) · dudosas (alguien decide)
    · sin cuenta (van a Conciliar pagos). Nada se guarda hasta confirmar. */
-var SIN = { tipo: ['tipo', 'type', 'documento'], fecha: ['fecha', 'date', 'fecha de pago', 'fecha factura', 'fecha de emision'], factura: ['factura', 'invoice', 'invoice no', 'n factura', 'nro factura', 'no factura', 'numero', 'numero de factura'],
-  cliente: ['cliente', 'customer', 'razon social', 'nombre', 'nombre del cliente'], ruc: ['ruc', 'cedula', 'ruc/cedula', 'ruc / cedula'], monto: ['monto', 'total', 'amount', 'importe', 'valor', 'total factura'],
-  ref: ['referencia', 'reference', 'ref', 'recibo', 'n recibo'], metodo: ['metodo', 'forma de pago', 'medio'] };
+var SIN = { tipo: ['tipo', 'type', 'documento'], fecha: ['fecha', 'date', 'fecha de pago', 'fecha pago', 'payment date', 'invoice date', 'fecha del pago', 'fecha factura', 'fecha de emision'], factura: ['factura', 'invoice', 'invoice no', 'n factura', 'nro factura', 'no factura', 'numero', 'numero de factura', 'factura no', 'factura n', 'factura numero', 'num factura', 'invoice number', 'no', 'documento no', 'aplicado a', 'factura pagada'],
+  cliente: ['cliente', 'customer', 'razon social', 'nombre', 'nombre del cliente', 'customer name', 'name', 'cliente / razon social', 'nombre o razon social'], ruc: ['ruc', 'cedula', 'ruc cliente', 'ruc/cedula', 'ruc / cedula'], monto: ['monto', 'total', 'amount', 'importe', 'valor', 'total factura', 'amount paid', 'monto pagado', 'total pagado', 'valor pagado', 'pagado', 'pago', 'abono', 'monto del pago', 'monto total', 'monto factura'],
+  ref: ['referencia', 'reference', 'ref', 'recibo', 'n recibo', 'receipt', 'no recibo', 'numero de recibo', 'transaccion', 'cheque', 'comprobante'], metodo: ['metodo', 'forma de pago', 'medio'] };
 function qa(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, ''); }
 function kRuc(s) { return String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, ''); }
 function kNom(s) { return qa(String(s || '').toUpperCase()).replace(/\b(S\.?\s?A\.?|INC\.?|CORP\.?)\s*$/, '').replace(/[^0-9A-Z]/g, ''); }
@@ -1225,13 +1225,15 @@ function leerLote(yaTengo) {
   if (idx.monto < 0 || (idx.factura < 0 && idx.cliente < 0)) { MK.aviso('No encontré las columnas de monto y factura o cliente en la primera fila.'); return; }
   var NOM = { tipo: 'tipo', fecha: 'fecha', factura: 'n.º de factura', cliente: 'cliente', ruc: 'RUC', monto: 'monto', ref: 'referencia', metodo: 'método' };
   var cols = Object.keys(SIN).filter(function (k) { return idx[k] >= 0; }).map(function (k) { return '<span>' + MK.esc(cab0[idx[k]].trim()) + ' <i>→ ' + NOM[k] + '</i></span>'; }).join('');
+  /* 3.182: sin columna «tipo», los títulos o el nombre del archivo dicen si son pagos */
+  var sonPagos = cab.some(function (c) { return /\b(pago|pagado|abono|cobro|cobrado|recibo|receipt|paid|payment|metodo|cheque)\b/.test(c); }) || (/pago|abono|cobro|recibo/i.test(archivo) && !/factura/i.test(archivo));
   var vistas = {};
   var F = B().facturas || [], P = B().pagos || [];
   var porNum = {}; F.forEach(function (f) { porNum[f.factura] = f; });
   var filas = lineas.slice(1).map(function (l, i) {
     var c = partir(l), g = function (k) { return idx[k] >= 0 ? String(c[idx[k]] == null ? '' : c[idx[k]]).trim() : ''; };
     var r = { n: i + 2, tipo: /pag|abono|cobro|recibo/i.test(g('tipo')) ? 'P' : 'F', fecha: fechaL(g('fecha'), fmt), factura: g('factura'), cliente: g('cliente'), ruc: g('ruc'), monto: numL(g('monto')), ref: g('ref'), metodo: g('metodo') };
-    if (idx.tipo < 0 && r.ref) r.tipo = 'P';
+    if (idx.tipo < 0) r.tipo = r.ref || sonPagos ? 'P' : 'F';
     var cuE = cuentaDeLote(r.cliente, r.ruc); r.cuenta = cuE && cuE[0]; r.por = cuE && cuE[1];
     var firma = r.tipo + '|' + r.factura + '|' + r.fecha + '|' + r.monto;
     if (vistas[firma]) { r.g = 'y'; r.why = 'Repetida dentro del mismo lote'; return r; }
@@ -1304,7 +1306,10 @@ function leerSage(rows, archivo, origen) {
   var I = { f: ix('date'), cta: ix('accountid'), ref: ix('transactionref'), des: ix('linedescription'), deb: ix('debit'), cre: ix('credit') };
   var L = rows.slice(1).map(function (r, i) {
     return { n: i + 2, fecha: sageFecha(r[I.f], origen), cta: String(r[I.cta] == null ? '' : r[I.cta]).trim(), ref: String(r[I.ref] || '').trim(), des: String(r[I.des] || '').trim(), deb: sageMonto(r[I.deb]), cre: sageMonto(r[I.cre]) };
-  }).filter(function (x) { return x.cta && x.fecha && (x.deb || x.cre); });
+  });
+  /* 3.182: una fila de factura sin fecha o sin monto no se pierde callada: queda aparte */
+  var sinLeer = L.filter(function (x) { return x.cta === SAGE_FAC && (!x.fecha || !(x.deb || x.cre)); }).map(function (x) { return { n: x.n, tipo: 'P', fecha: x.fecha, factura: x.des.replace(/^\s*invoice\s*[:#]?\s*/i, '').trim(), cliente: '', ruc: '', monto: x.cre, ref: x.ref, metodo: '', nota: '' }; });
+  L = L.filter(function (x) { return x.cta && x.fecha && (x.deb || x.cre); });
   if (!L.length) { MK.aviso('El diario no trae filas con cuenta, fecha y monto.'); return; }
   var tD = L.reduce(function (s, x) { return s + x.deb; }, 0), tC = L.reduce(function (s, x) { return s + x.cre; }, 0);
   tD = Math.round(tD * 100) / 100; tC = Math.round(tC * 100) / 100;
@@ -1334,7 +1339,7 @@ function leerSage(rows, archivo, origen) {
       var num = String(x.des).replace(/^\s*invoice\s*[:#]?\s*/i, '').trim();
       var cl = (ori.length === fac.length ? ori[k].des : cli) || '';
       if (metodo !== 'retención' && metodo !== 'otro') conPago[num] = 1;
-      var r = { n: x.n, tipo: 'P', fecha: g.fecha, factura: num, cliente: cl, ruc: '', monto: x.cre, ref: g.ref, metodo: metodo, nota: nota, sage: metodo === 'retención' ? 'ret' : metodo === 'otro' ? 'ant' : '' };
+      var r = { n: x.n, tipo: 'P', fecha: g.fecha, factura: num, cliente: cl, ruc: '', monto: x.cre, ref: g.ref, metodo: metodo, nota: nota, sage: metodo === 'retención' ? 'ret' : metodo === 'otro' ? 'ant' : '', malo: Math.abs(sd) > 0.009 ? 'el cobro ' + g.ref + ' no cuadra en Sage (diferencia ' + D(Math.abs(sd)) + ')' : '' };
       var cuE = cuentaDeLote(r.cliente, ''); r.cuenta = cuE && cuE[0]; r.por = cuE && cuE[1];
       var firma = r.factura + '|' + r.fecha + '|' + r.monto;
       if (vistas[firma]) { r.g = 'y'; r.why = 'Repetido dentro del mismo archivo'; filas.push(r); return; }
@@ -1367,7 +1372,7 @@ function leerSage(rows, archivo, origen) {
   filas.filter(function (r) { return r.sage === 'ret' && !conPago[r.factura]; }).forEach(function (r) { raros.push('La ' + r.factura + (r.cliente ? ' de ' + r.cliente : '') + ' tiene la retención aplicada, pero su pago no está en este archivo.'); });
   dif.forEach(function (x) { raros.push('En el ' + x.ref + ' contabilidad dejó ' + D(x.cre) + ' como diferencia (' + x.des.toLowerCase() + '): el cliente pagó de más. No se carga como pago.'); });
   var cuadra = Math.abs(tD - tC) < 0.01;
-  LOTE = { txt: '', archivo: archivo, filas: filas, sage: { filas: L.length, cobros: G.length, deb: tD, cre: tC, cuadra: cuadra, raros: raros },
+  LOTE = { txt: '', archivo: archivo, filas: filas, sage: { filas: L.length, cobros: G.length, deb: tD, cre: tC, cuadra: cuadra, raros: raros, sinLeer: sinLeer },
            cols: '<span>Diario de cobros de Sage <i>→ ' + L.length + ' filas · ' + G.length + ' cobros</i></span>', leido: 'Diario de cobros de Sage · ' + filas.length + ' pagos a facturas', f: 'todos' };
   MK.repintar();
 }
@@ -2259,13 +2264,13 @@ function iaNombre() { return (IA.aj && IA.aj.nombre) || 'tu asistente'; }
 function cargarIA() {
   var run = window.google && google.script && google.script.run; if (!run || IA.cargando) return;
   IA.cargando = true;
-  run.withSuccessHandler(function (r) { IA.cargando = false; if (r && r.ok) { IA.aj = r; MK.pintarMenu(); if (MK.seccion === 'asis') MK.repintar(); } })
+  run.withSuccessHandler(function (r) { IA.cargando = false; if (r && r.ok) { IA.aj = r; MK.pintarMenu(); if (/^(asis|esc)$/.test(MK.seccion)) MK.repintar(); } })
     .withFailureHandler(function () { IA.cargando = false; }).api_iaAjustes(MK.pinUso());
 }
 function vAsis() {
   if (!IA.aj) { cargarIA(); return MK.cabeza('Asistente IA', '') + '<div class="cargando">Cargando…</div>'; }
   var A = IA.aj, tabs = [['tablero', 'Tablero'], ['chat', 'Pregúntale a ' + iaNombre()]];
-  if (A.esAdmin) tabs.push(['ajustes', 'Ajustes']);
+  if (A.esAdmin && !window.Ord) tabs.push(['ajustes', 'Ajustes']);   // 3.182: están en Ajustes de Cobros › Asistente
   if (!A.esAdmin && IA.pest === 'ajustes') IA.pest = 'tablero';
   var h = MK.cabeza((A.nombre ? A.nombre + ' · ' : '') + 'Asistente IA', 'Te ayuda a ordenar el día y a redactar los mensajes. Nunca envía nada: tú revisas y envías.', MK.chips(tabs, IA.pest, 'iaPest'));
   if (!A.conectada) h += '<div class="aviso am">' + MK.ic('alerta', 16) + ' La asistente todavía no está conectada. ' + (A.esAdmin ? '<a href="Configuracion.html#ia">Conéctala en Configuración › Conexión de IA</a>.' : 'El administrador la conecta en Configuración.') + '</div>';
@@ -2378,7 +2383,7 @@ function iaGuardarAjustes(btn) {
 
 </script>
 <!-- 3.169 · las pantallas nuevas de Cobros (maqueta «Cartera de Cobros con Planes de pago», aprobada el 27 dic 2026). Van al final: se montan sobre la pantalla de siempre. -->
-<link rel="stylesheet" href="cobros-nucleo.css?v=31820"><link rel="stylesheet" href="cobros-dia.css?v=31820"><link rel="stylesheet" href="cobros-inicio.css?v=31820"><link rel="stylesheet" href="cobros-cartera.css?v=31820"><link rel="stylesheet" href="cobros-tablero.css?v=31820"><link rel="stylesheet" href="cobros-asis.css?v=31820"><link rel="stylesheet" href="cobros-facturas.css?v=31820"><link rel="stylesheet" href="cobros-planes.css?v=31820"><link rel="stylesheet" href="cobros-herramientas.css?v=31820">
-<script src="cobros-fuente.js?v=31820"></script><script src="cobros-nucleo.js?v=31820"></script><script src="cobros-dia.js?v=31820"></script><script src="cobros-inicio.js?v=31820"></script><script src="cobros-cartera.js?v=31820"></script><script src="cobros-tablero.js?v=31820"></script><script src="cobros-asis.js?v=31820"></script><script src="cobros-facturas.js?v=31820"></script><script src="cobros-planes.js?v=31820"></script><script src="cobros-herramientas.js?v=31820"></script>
+<link rel="stylesheet" href="cobros-nucleo.css?v=31820"><link rel="stylesheet" href="cobros-dia.css?v=31820"><link rel="stylesheet" href="cobros-inicio.css?v=31820"><link rel="stylesheet" href="cobros-cartera.css?v=31820"><link rel="stylesheet" href="cobros-tablero.css?v=31820"><link rel="stylesheet" href="cobros-asis.css?v=31820"><link rel="stylesheet" href="cobros-facturas.css?v=31820"><link rel="stylesheet" href="cobros-planes.css?v=31820"><link rel="stylesheet" href="cobros-herramientas.css?v=31820"><link rel="stylesheet" href="cobros-carga.css?v=31820"><link rel="stylesheet" href="cobros-ficha.css?v=31820">
+<script src="cobros-fuente.js?v=31820"></script><script src="cobros-nucleo.js?v=31820"></script><script src="cobros-dia.js?v=31820"></script><script src="cobros-inicio.js?v=31820"></script><script src="cobros-cartera.js?v=31820"></script><script src="cobros-tablero.js?v=31820"></script><script src="cobros-asis.js?v=31820"></script><script src="cobros-facturas.js?v=31820"></script><script src="cobros-planes.js?v=31820"></script><script src="cobros-herramientas.js?v=31820"></script><script src="cobros-carga.js?v=31820"></script><script src="cobros-orden.js?v=31820"></script><script src="cobros-ficha.js?v=31820"></script>
 </body>
 </html>
