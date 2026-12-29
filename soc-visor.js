@@ -33,7 +33,7 @@ function vzCasa() { return /(^|\.)ecovsaapp\.com$/.test(location.hostname) ? 'ht
 
 /* ── armar la pantalla para el marco ── */
 function vzPide(m, k, u, f) { return m[k] ? Promise.resolve(m[k]) : fetch(u, { cache: 'no-store', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('No se pudo leer la pantalla (' + r.status + ')'); return f ? r.json() : r.text(); }).then(function (t) { return (m[k] = t); }); }
-function vzEjemplos(x) { if (!x[8]) return vzPide(VZ.dat, x[0], 'visor/' + x[0] + '.json?v=2', true);
+function vzEjemplos(x) { if (!x[8]) return vzPide(VZ.dat, x[0], 'visor/' + x[0] + '.json?v=3', true);
   if (window.VP380_EJ) return Promise.resolve(window.VP380_EJ);
   return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'vp380-ejemplos.js'; s.onload = function () { ok(window.VP380_EJ); }; s.onerror = function () { no(new Error('No se pudieron leer los ejemplos')); }; document.head.appendChild(s); }); }
 function vzArma(x, html, ej) { var c = x[7].charAt(0) === '@', aqui = new URL('.', location.href).href, base = c ? vzCasa() : aqui, q = x[7].replace(/^@c\//, '').split('?'), qs = q[1] || (x[8] ? 'token=' + encodeURIComponent(ej.token) + '&k=' + ej.k : '');
