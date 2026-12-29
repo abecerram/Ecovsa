@@ -26,7 +26,7 @@
     ['lobby', 'Mi día', 'index.html'], ['agenda', 'Agenda del equipo', 'Agenda.html'], ['inicio', 'Dirección', 'Inicio.html'],
     ['campo', 'Logística', 'Logistica.html'], ['planta', 'Planta', 'Planta.html'],
     ['alta', 'Mercadeo', 'Mercadeo.html'], ['cobros', 'Cobros', 'Cobros.html'],
-    ['finanzas', 'Finanzas', 'Finanzas.html'], ['administracion', 'Administración', 'Administracion.html'],
+    ['finanzas', 'Finanzas', 'Inicio.html#fin'], ['administracion', 'Administración', 'Administracion.html'],
     ['fumigacion', 'Fumigación', 'Fumigacion.html'], ['solicitud', 'Solicitud de pago', 'SolicitudPago.html'],
     ['certificados', 'Certificados', 'Certificado.html'], ['config', 'SOC', 'Configuracion.html'],
     ['calidad', 'Calidad', 'Calidad.html'], ['seguridad', 'Seguridad', 'Seguridad.html']
@@ -700,10 +700,7 @@
     const opciones = nodo('div', 'pb-opciones');
     /* Módulos que viven dentro de otro: se despliegan bajo él en vez de salir sueltos.
        Finanzas y Solicitud de pago ya son páginas de Dirección; los archivos viejos solo redirigen. */
-    const hijosDe = { inicio: [
-      { id: 'finanzas', nombre: 'Finanzas', archivo: 'Inicio.html#ftab' },
-      { id: 'solicitud', nombre: 'Solicitud de pago', archivo: 'Inicio.html#fsol' }
-    ] };
+    const hijosDe = {};   /* api 3.189: Finanzas es un módulo propio; Solicitud de pago es una de sus pantallas */
     /* Gestión no tiene página propia: solo reúne Calidad, Seguridad y Ambiente (Ambiente aún sin pantalla). */
     const gestion = { id: 'gestion', nombre: 'Gestión', icono: 'calidad', hijos: [
       { id: 'calidad', nombre: 'Calidad', archivo: 'Calidad.html' },

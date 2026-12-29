@@ -349,6 +349,8 @@
     return PAGINAS.map(function (p) {
       if (p.g) return '<div class="grp">' + p.g + '</div>';
       if (p.oculto && p.id !== pag) return '';
+      if (p.id === 'compras' && p.id !== pag && MK.usuario && /^(admin|gerente|mercadeo)$/.test(MK.usuario.rol || '')) return '';   // api 3.189: está en Finanzas
+      if (p.g === 'ADMINISTRATIVO' && MK.usuario && /^(admin|gerente|mercadeo)$/.test(MK.usuario.rol || '')) return '';
       if (p.oculto) return '<a class="on" aria-current="page" style="cursor:default" title="Estás aquí">' + MK.ic(p.i, 17) + MK.esc(p.n) + '</a>';   // api 3.15: marcada y sin enlace (antes abría la pantalla sin decir cuál)
       if (p.accion === 'captura' && MK.usuario && MK.usuario.rol === 'gerente') return '';
       var href = p.f ? ' href="' + p.f + '"' : (p.accion === 'novedades' ? ' onclick="MK.novedades();return false"' : ' onclick="MK.captura();return false"');
