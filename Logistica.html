@@ -16793,10 +16793,30 @@ UB37.destino = function(){
   if(NV37.abierta() && NV37.cid > 0) return String(NV37.cid);
   var s = RUTA && (RUTA.paradas || []).length ? siguientePendiente(0) : -1; return s >= 0 ? String(RUTA.paradas[s].clienteId) : "";
 };
+/* 3.193 · al cerrar la jornada la app entrega primero lo que guardó sin internet y después se apaga. Antes se apagaba de
+   una vez y ese tramo se quedaba en la tablet (29 dic: sin internet de 10:42 a 11:16 y la jornada cerrada 23 s después).
+   Lo que se tome con la jornada ya cerrada el servidor no lo guarda. */
+UB37.apagarApp = function(){
+  if(!UB37.app()) return;
+  /* solo si venía compartiendo o si la jornada de hoy ya se cerró: al abrir la app, antes de entrar, no se toca nada */
+  var cerro = false; try{ cerro = !!(PIN && window.JORNADA && JORNADA.cerrada && JORNADA.fecha === hoyISO()); }catch(x){}
+  if(!UB37._porEntregar && !cerro) return;
+  var e = UB37.appEstado();
+  if(!UB37._porEntregar && !e.activo && !(e.cola > 0 && UB37.cred)) return;
+  if(e.cola > 0 && UB37.cred && UB37.cred.fecha === hoyISO()){
+    var url = window.PUENTE && PUENTE.destino ? PUENTE.destino("api_ubiEnviar") : "https://wgufdfagvyelsypypkyr.supabase.co/functions/v1/api";
+    UB37._porEntregar = true;
+    try{ EcovsaApp.iniciar(JSON.stringify({ cred: UB37.cred, url: url, cadaSeg: UB37.cadaSeg, cadaM: UB37.cadaM, destino: "" }));
+         EcovsaApp.aviso("Entregando el recorrido", "Se apaga sola al terminar", ""); }catch(x){}
+    return;
+  }
+  UB37._porEntregar = false; UB37._aviso = "";
+  try{ EcovsaApp.detener(); }catch(x){}
+};
 UB37.revisar = function(){
   if(!UB37.toca()){
-    if(UB37.activo){ UB37.finRuta(); UB37.activo = false; if(UB37.app()) try{ EcovsaApp.detener(); }catch(e){} }
-    UB37.chip(); return;
+    if(UB37.activo){ UB37.finRuta(); UB37.activo = false; UB37._porEntregar = true; }
+    UB37.apagarApp(); UB37.chip(); return;
   }
   var id = UB37.rutaPts(), suya = !!(id && UB37.cred && UB37.cred.ruta === id);
   if(UB37.activo){
