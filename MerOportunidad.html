@@ -2536,7 +2536,7 @@ var SUC51 = (function () {
     var del = L.some(function (s) { return s.fuente === 'cliente' || loc[s.id]; });
     if (!del && !A.length) return su.lugaresMercadeo > 1 && !L.length ? MO49.card('Ubicación de las sucursales', '<p class="small muted">En la captura se anotó que son ' + su.lugaresMercadeo + ' lugares. El formulario del cliente le pedirá los datos y el punto de cada uno.</p>') : '';
     var h = A.map(function (a) { return '<div class="pista" style="margin-bottom:6px">' + IC('alerta', 14) + '<span>' + E(a.txt) + '</span></div>'; }).join('');
-    h += '<table class="vt s49t"><tr><th>Sucursal</th><th>Punto en el mapa</th><th>Lo que pidió</th><th></th></tr>' + L.map(function (s, i) {
+    h += '<div style="overflow-x:auto"><table class="vt s49t"><tr><th>Sucursal</th><th>Punto en el mapa</th><th>Lo que pidió</th><th></th></tr>' + L.map(function (s, i) {
       var l = loc[s.id], pt = s.lat && s.lng;
       var punto = pt ? '<span class="tag t-ok">' + E((su.puntoTxt || {})[s.puntoPor] || 'Con punto') + '</span>' + (s.precision ? '<small class="muted" style="display:block">precisión de unos ' + E(s.precision) + ' m</small>' : '') +
           (s.distDir > 1 ? '<small style="display:block;color:#8a5a00">a ' + E(s.distDir) + ' km de la dirección escrita</small>' : '') +
@@ -2549,7 +2549,7 @@ var SUC51 = (function () {
         (s.kg ? '<small class="muted" style="display:block">' + E(s.kg) + ' ' + E(String(s.kgBase || 'kg').toLowerCase() === 'bolsas rojas por semana' ? 'bolsas por semana' : 'kg ' + String(s.kgBase || '').toLowerCase()) + '</small>' : '') + '</td>' +
         '<td>' + punto + '</td><td class="small">' + E(pide || '—') + '</td>' +
         '<td>' + (MO49.ro() ? '' : '<button class="btn sm gh" data-s51="local" data-id="' + E(s.id) + '" title="Mandarle al local un enlace para marcar el punto">' + IC('whatsapp', 13) + ' Enlace al local</button>') + '</td></tr>';
-    }).join('') + '</table>';
+    }).join('') + '</table></div>';
     var lm = su.lugaresMercadeo, lc = su.lugares;
     h += '<p class="small muted" style="margin-top:8px">' + (su.formulario === 'RECIBIDO' ? 'El cliente envió su formulario' : 'El cliente está llenando su formulario') + (lc ? ' · dijo ' + (lc === 1 ? 'un solo lugar' : lc + ' lugares') : '') + (lm ? ' · en la captura: ' + (lm === 1 ? 'un solo lugar' : lm + ' lugares') : '') +
       '. ' + (su.gran ? 'En la cuenta con sedes, cada sucursal entra como sede.' : su.unica ? '' : 'Póngale el precio a cada sucursal en «Sucursales».') + '</p>';
@@ -2733,7 +2733,7 @@ var LC62 = (function () {
       '<div class="lc-ayuda" id="lc-ayuda" hidden>' + IC('documento', 16) + '<div><b>Lo contratado es la única fuente de lo que el cliente recibe.</b> De aquí salen la propuesta y el contrato; al dar el alta pasa a la ficha del cliente, Logística programa cada visita con lo que hay que recoger y reponer, y el cliente lo ve en su portal. El plan y sus tarifas se eligen en la pestaña Propuesta.</div></div>';
     if (D().contratadoActual) h += existente();
     if (su.gran) h += (window.SUC49 ? SUC49.card() : '') + (window.SUC51 ? SUC51.card() : '');
-    else if (su.unica) h += planResumen() + (MO49.srv ? MO49.srv() : '');
+    else if (su.unica) h += planResumen() + (MO49.srv ? MO49.srv() : '') + (window.SUC51 ? SUC51.card() : '');   /* 3.195: el punto que marcó el cliente */
     else h += planResumen() + sedes() + (window.SUC51 ? SUC51.card() : '');
     h += cobro();
     if (!su.gran) h += destino();
