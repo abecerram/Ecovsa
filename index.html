@@ -175,7 +175,7 @@ function entrada(){
       cargar(p,function(r){
         if(!r||!r.ok){ fin({ok:false,error:(r&&r.error)||"PIN no válido",crearPin:r&&r.crearPin,nombre:r&&r.nombre,bloqueo:r&&r.bloqueo}); return; }
         r0=r; r0._pin=p;
-        fin({ok:true,nombre:r.usuario.nombre,texto:r.conductor?"Abriendo tu ruta…":"Abriendo tus módulos…"});
+        fin({ok:true,nombre:r.usuario.nombre,texto:r.conductor?"Abriendo tu ruta…":r.soloSoc?"Abriendo el SOC…":"Abriendo tus módulos…"});
       });
     },
     alEntrar:function(){
@@ -188,6 +188,8 @@ function entrada(){
 function abrirTablero(r, pin){
   PIN_ACTUAL=pin; TAB=r; URL_APP=r.url||"";
   try{ localStorage.removeItem("eco_bloqueado"); }catch(e){}
+  /* El ingeniero de seguridad solo tiene el SOC: va directo. */
+  if(r.soloSoc){ navegar("Configuracion.html"); return; }
   /* El conductor entra directo a su ruta, sin tablero y sin bloqueo. */
   if(r.conductor){
     var uno=r.modulos.filter(function(m){ return m.permitido && m.estado!=="construccion"; })[0];
