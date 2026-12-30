@@ -35,8 +35,11 @@
   async function lee(fn, ...a) { const t = turno, r = await window.PUENTE.llamar(fn, pin(), ...a); if (t !== turno) throw Error('Cambió la sesión.'); if (!r || !r.ok) throw Error((r && r.error) || 'No se pudo consultar.'); return r; }
   async function llama(fn, ...a) { const t = turno, g = window.PUENTE.guardar || window.PUENTE.llamar, r = await g(fn, pin(), ...a); if (t !== turno) throw Error('Cambió la sesión.'); if (!r || !r.ok) throw Error((r && r.error) || 'No se pudo guardar.'); return r; }
 
+  /* 3.210: el Buzón de Cobros solo trae lo de Cobros, aunque entre un administrador. Los demás mensajes siguen en «Conversaciones» */
+  const COB = !!window.BuzonCobros, suyo = p => !COB || p.mod === 'cobros';
+
   async function estados() {
-    const r = await lee('api_buzonEstado', { accion: 'base' }); S.log = !!r.logistica; S.yo = r.yo; S.hoy = r.hoy; S.enE = Date.now();
+    const r = await lee('api_buzonEstado', { accion: 'base' }); S.log = !COB && !!r.logistica; S.yo = r.yo; S.hoy = r.hoy; S.enE = Date.now();
     const m = new Map(r.estados.map(x => [x.k, x])); S.estados.forEach((v, k) => { if (v.va) m.set(k, v); }); S.estados = m; S.sucio = true;
   }
   /* En Logística los datos ya están en la pantalla; en los demás módulos se piden aparte. */
@@ -63,7 +66,7 @@
   function todos() {
     if (LOG()) { const W = window, r = [W.BQ && W.BQ.inc, W.SQ, W.Eco3133 && W.Eco3133.b, W.EcoUI && W.EcoUI.paraBuzon ? W.EcoUI.paraBuzon().length : 0]; if (!S.ref || r.some((x, i) => x !== S.ref[i])) { S.ref = r; S.sucio = true; } }
     const b = host && host.base(); if (b !== S.refB) { S.refB = b; S.sucio = true; }
-    if (S.sucio) { S.sucio = false; try { S.L = BA.todos(crudo()); } catch (e) { console.error(e); } S.L.forEach(a => { if (S.ido[a.id] && S.ido[a.id].f !== a.firma) delete S.ido[a.id]; }); }
+    if (S.sucio) { S.sucio = false; try { S.L = BA.todos(crudo()).filter(suyo); } catch (e) { console.error(e); } S.L.forEach(a => { if (S.ido[a.id] && S.ido[a.id].f !== a.firma) delete S.ido[a.id]; }); }
     return S.L;
   }
   const av = id => todos().find(a => a.id === id);
@@ -83,7 +86,7 @@
   const pzA = a => ({ id: a.id, a, t: a.t, de: a.de, quien: a.quien, h: a.h || '', urg: a.urg || a.pasado ? 1 : 0, mod: a.mod });
   const pzC = c => ({ id: 'conv:' + c.id, c, t: c.tipo === 'directo' ? 'Mensaje de ' + c.nombre : c.nombre, de: 'equ', quien: c.nombre, h: c.h || '', urg: 0, mod: BA.AREA[BM.persona(c.otro || (c.c.miembros.find(m => m !== BM.yo())) || '').a] || 'direccion' });
   const pieza = id => { if (/^conv:/.test(id)) { const c = chat(id); return c ? pzC(c) : null; } const a = av(id); return a ? pzA(a) : null; };
-  const cPend = c => c.c && (S.vuelto.has('conv:' + c.id) || (c.sin && !c.mudo && !estado('conv:' + c.id, uCon(c), 1)));
+  const cPend = c => c.c && (!COB || suyo(pzC(c))) && (S.vuelto.has('conv:' + c.id) || (c.sin && !c.mudo && !estado('conv:' + c.id, uCon(c), 1)));
   const MODS = [['logistica', 'Logística'], ['mercadeo', 'Mercadeo'], ['cobros', 'Cobros'], ['planta', 'Planta'], ['direccion', 'Dirección']];
   const PAG = { campo: 'logistica', alta: 'mercadeo', cobros: 'cobros', planta: 'planta' };
   const aqui = PAG[(window.EcovsaAurora || {}).pagina] || 'direccion';
@@ -170,7 +173,7 @@
     if (k === 'prog') return todos().filter(a => a.prog).sort((x, y) => x.prog.f.localeCompare(y.prog.f)).map(a => ({ id: a.id, s: sello(a.de), t: a.t.replace(/ pide (una )?(recolección extra|visita)$/, ', $2').replace(/^Inspección técnica en/, 'Inspección en'), x: (a.prog.f < S.hoy ? 'Era para el ' : 'Queda para el ') + BA.largo(a.prog.f, S.hoy) + (a.prog.con ? ', con ' + BA.nom1(a.prog.con) : '') + (a.prog.txt || '') + (a.prog.ok ? ', confirmada' : ''), b: [/^cob:/.test(a.id) ? 'Abrir' : 'Cambiar el día', 'afuera'] }));
     if (k === 'luego') return todos().filter(a => (est(a) || {}).e === 'luego').map(pzA).concat(conv().filter(c => c.sin && (estado('conv:' + c.id, uCon(c), 1) || {}).e === 'luego').map(pzC)).map(p => { const e = S.estados.get(p.id); return { id: p.id, s: selloDe(p), t: p.t, h: e.h, x: 'Vuelve ' + vuelve(e.h) + (e.por && e.por !== S.yo && !e.m ? ', lo dejó ' + BA.nom1(e.por) : ''), b: ['Atender ahora', 'reabrir'] }; }).sort((x, y) => x.h.localeCompare(y.h));
     const W = window, l = [], b = (LOG() ? W.BQ && W.BQ.inc : S.D.b) || {}, s = (LOG() ? W.SQ : S.D.s) || {}, e = (LOG() ? W.Eco3133 && W.Eco3133.b : S.D.e) || {}, tipo = { inc: 'con', ub: 'con', dsp: 'con', at: 'flo', ext: 'cli', ptl: 'cli', otr: 'cli', fumt: 'cli', fumc: 'cli', cli: 'mer', ins: 'mer', srv: 'mer', cc62: 'mer', rev49: 'mer', eco: 'eco', ecoa: 'eco', ag: 'age', conv: 'equ' };
-    S.estados.forEach((x, id) => { if (x.e !== 'listo') return; const a = av(id); if (!a && !x.t) return; const vivo = a && (est(a) || {}).e === 'listo'; if (a && !vivo) return; l.push({ id, s: sello(tipo[id.split(':')[0]] || 'equ'), t: a ? a.t : x.t, h: String(x.en), x: (x.m || x.por === S.yo ? 'Lo atendiste ' : 'Lo atendió ' + BA.nom1(x.por) + ' ') + desde(x.en), b: vivo ? ['Volver a abrir', 'reabrir'] : null }); });
+    S.estados.forEach((x, id) => { if (x.e !== 'listo') return; const a = av(id); if (!a && (!x.t || COB)) return; const vivo = a && (est(a) || {}).e === 'listo'; if (a && !vivo) return; l.push({ id, s: sello(tipo[id.split(':')[0]] || 'equ'), t: a ? a.t : x.t, h: String(x.en), x: (x.m || x.por === S.yo ? 'Lo atendiste ' : 'Lo atendió ' + BA.nom1(x.por) + ' ') + desde(x.en), b: vivo ? ['Volver a abrir', 'reabrir'] : null }); });
     if (window.BuzonCobros) window.BuzonCobros.atendidas().forEach(x => { const i = l.findIndex(q => q.id === x.id); if (i >= 0) l.splice(i, 1); l.push({ id: x.id, s: sello(x.de), t: x.t, h: x.h, x: x.x.replace(/\.?(»?)\.?$/, '$1') + (x.por ? '. ' + (x.por === S.yo ? 'Lo atendiste ' : 'Lo atendió ' + BA.nom1(x.por) + ' ') + desde(x.h) : ''), b: null }); });
     const ya = new Set(l.map(x => x.id));
     (b.atendidas || []).forEach(x => { if (!ya.has('inc:' + x.incId)) l.push({ id: 'inc:' + x.incId, s: sello('con'), t: x.titulo.replace(' · ', ', '), h: x.cerradaEn || x.fecha, x: [x.accion || 'Cerrada', x.cerradaPor && BA.nom1(x.cerradaPor), desde(x.cerradaEn)].filter(Boolean).join(', '), b: LOG() ? ['Ver', 'mas'] : null }); });
@@ -499,7 +502,7 @@
   function hecho(id, txt) { if (raiz && raiz.isConnected && S.pag && pieza(id)) { S.cur = id; termina(id, 'listo', txt, { real: 1 }); } else { S.ido[id] = { f: (av(id) || {}).firma, e: 'listo' }; aviso(txt); novedad(); } tras(); }
 
   window.EcovsaBuzonUno = { enCobros, hecho,
-    iniciar(x) { host = x; }, constancia, listo: () => S.listo, esperando: () => !S.listo && !S.falla, entrar() { if (!S.listo) refrescar(true); else { S.sucio = true; novedad(); } }, limpiar, abrir, cerrar, contar: () => todoPend().length, urgentes: () => todoPend().filter(p => p.urg).length, mensajes() { if (!raiz || !S.abierto) return; if (S.ver === 'conv') cabezal(); else if (!escribe() && !ocupado && !S.capa && !S.haciendo) pinta({ sinEntrada: 1 }); },
+    iniciar(x) { host = x; }, constancia, listo: () => S.listo, esperando: () => !S.listo && !S.falla, entrar() { if (!S.listo) refrescar(true); else { S.sucio = true; novedad(); } }, limpiar, abrir, cerrar, contar: () => todoPend().length + (COB && BM.disponible() ? conv().filter(c => c.sin && !c.mudo && !suyo(pzC(c))).length : 0), urgentes: () => todoPend().filter(p => p.urg).length, mensajes() { if (!raiz || !S.abierto) return; if (S.ver === 'conv') cabezal(); else if (!escribe() && !ocupado && !S.capa && !S.haciendo) pinta({ sinEntrada: 1 }); },
     paraAnunciar: () => todoPend().filter(p => p.a).map(p => ({ id: p.id, titulo: p.t, origen: /^cob:/.test(p.id) ? 'Cobros' : p.quien, urgente: !!p.urg, conductor: p.de === 'con', eco: p.de === 'eco', evento: 'bz:' + p.id + ':' + p.a.firma })), abierto: () => S.abierto && !S.pag, viendo: () => !!(raiz && S.abierto && (!S.pag || raiz.offsetParent)), aviso, todos,
     oculto(k) { const a = S.listo && av(k); return !!(a && est(a)); }, titulo: () => S.listo ? resumen() : ''
   };
