@@ -33,7 +33,7 @@ function vzCasa() { return /(^|\.)ecovsaapp\.com$/.test(location.hostname) ? 'ht
 
 /* ── armar la pantalla para el marco ── */
 function vzPide(m, k, u, f) { return m[k] ? Promise.resolve(m[k]) : fetch(u, { cache: 'no-store', credentials: 'omit' }).then(function (r) { if (!r.ok) throw new Error('No se pudo leer la pantalla (' + r.status + ')'); return f ? r.json() : r.text(); }).then(function (t) { return (m[k] = t); }); }
-function vzEjemplos(x) { if (!x[8]) return vzPide(VZ.dat, x[0], 'visor/' + x[0] + '.json?v=4', true);
+function vzEjemplos(x) { if (!x[8]) return vzPide(VZ.dat, x[0], 'visor/' + x[0] + '.json?v=5', true);
   if (window.VP380_EJ) return Promise.resolve(window.VP380_EJ);
   return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = 'vp380-ejemplos.js'; s.onload = function () { ok(window.VP380_EJ); }; s.onerror = function () { no(new Error('No se pudieron leer los ejemplos')); }; document.head.appendChild(s); }); }
 function vzArma(x, html, ej) { var c = x[7].charAt(0) === '@', aqui = new URL('.', location.href).href, base = c ? vzCasa() : aqui, q = x[7].replace(/^@c\//, '').split('?'), qs = q[1] || (x[8] ? 'token=' + encodeURIComponent(ej.token) + '&k=' + ej.k : '');
@@ -41,7 +41,7 @@ function vzArma(x, html, ej) { var c = x[7].charAt(0) === '@', aqui = new URL('.
   var re = /<script[^>]*\bsrc=["']puente\.js(?:\?[^"']*)?["'][^>]*>\s*<\/script>/gi; if (!re.test(html) && !x[9]) return null; html = html.replace(re, '');
   html = html.replace(/<script>[^<]*location\.replace\("https:\/\/clientes\.[^<]*<\/script>/i, ''); if (/puente\.js["'?]/.test(html.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, ''))) return null;
   var J = function (o) { return JSON.stringify(o).replace(/</g, '\\u003c'); }, S = '<\/script>';
-  var cab = (c ? '<base href="' + base + '">' : '') + '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'; worker-src \'none\'; frame-src \'none\'">' + '<script src="' + aqui + 'visor-marco.js?v=3">' + S;
+  var cab = (c ? '<base href="' + base + '">' : '') + '<meta http-equiv="Content-Security-Policy" content="connect-src \'none\'; form-action \'none\'; worker-src \'none\'; frame-src \'none\'">' + '<script src="' + aqui + 'visor-marco.js?v=4">' + S;
   if (x[8]) cab += '<template id="vp380-cinta"></template><script>window.VP380_CFG=' + J({ marco: 'visor', pantalla: x[1], pag: q[0], qs: qs, paso: x[8].trim(), base: aqui }) + S + '<script src="' + aqui + 'vp380.js?v=3.80">' + S;
   return { visor: 1, html: /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + cab; }) : cab + html, datos: ej, cfg: { ruta: aqui + q[0] + (qs ? '?' + qs : ''), viejo: !!x[8] } }; }
 function vzAbre() { var f = document.getElementById('vz-f'), x = vzX(), n = ++VZ.n; if (!f) return; VZ.msg = null; VZ.listo = false; vzEst('Abriendo la pantalla…');
