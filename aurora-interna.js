@@ -981,7 +981,7 @@
   const estiloUno = estiloBuzon.cloneNode();
   estiloUno.href = 'buzon-uno.css?v=3168';
   document.head.append(estiloUno);
-  const uno = ['buzon-avisos.js?v=3191', 'buzon-uno.js?v=3191'].map(src => { const s = document.createElement('script'); s.src = src; s.async = false; return s; });
+  const uno = ['buzon-avisos.js?v=3208', ...(window.EcovsaAurora.pagina === 'cobros' ? ['buzon-cobros.js?v=3208'] : []), 'buzon-uno.js?v=3208'].map(src => { const s = document.createElement('script'); s.src = src; s.async = false; return s; });
   document.head.append(mensajes, ...uno, script);
   if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
     /* 3.191: la Agenda del equipo es una sola pantalla para todos los módulos */
