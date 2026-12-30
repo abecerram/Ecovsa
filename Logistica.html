@@ -21791,11 +21791,16 @@ function c44SubirFoto_(inp, id){
      cómo desbloquea (con su PIN o con un patrón), el brillo y la barra de atajos (Emergencia siempre queda a la vista).
    · ecoOcupado: la app recarga sola las pantallas cuando el portal cambia, pero nunca mientras se navega o se firma.
    · el PIN de la cuenta se entrega a la app para desbloquear la tablet con él (también sin señal). */
+/* el nombre del equipo: en el teléfono no se dice «tablet» */
+window.ecoEq = function(t){
+  var f = false; try{ f = window.EcovsaApp && typeof EcovsaApp.esTelefono === "function" ? !!EcovsaApp.esTelefono() : Math.min(screen.width, screen.height) < 500; }catch(e){}
+  return !f ? t : t.replace(/De la tablet/g, "De este teléfono").replace(/\bde la tablet\b/g, "del teléfono").replace(/\bla tablet\b/g, "el teléfono").replace(/\besta tablet\b/g, "este teléfono").replace(/tablet/g, "teléfono");
+};
 IC38.tablet = '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/>';
 APP38.tablet = function(){ try{ return JSON.parse(EcovsaApp.miTablet() || "{}"); }catch(e){ return {}; } };
 APP38.opcionesMenu = (function(o){ return function(){
   var l = o.apply(this, arguments);
-  try{ if(APP38.tiene("miTablet")) l.unshift('<button class="op" onclick="C38.cerrarMenu();APP38.hojaTablet()"><span class="ic">' + ic38_("tablet") + '</span><span>Mi tablet<small>Modo, desbloqueo, brillo y barra de atajos</small></span></button>'); }catch(e){}
+  try{ if(APP38.tiene("miTablet")) l.unshift('<button class="op" onclick="C38.cerrarMenu();APP38.hojaTablet()"><span class="ic">' + ic38_("tablet") + '</span><span>' + ecoEq("Mi tablet") + '<small>' + (APP38.tiene("abrirMiTablet") ? 'Modo, desbloqueo y brillo' : 'Modo, desbloqueo, brillo y barra de atajos') + '</small></span></button>'); }catch(e){}
   return l;
 }; })(APP38.opcionesMenu);
 APP38.mt = function(k, v){ try{ EcovsaApp.tabletSet(k, String(v)); }catch(e){} };
@@ -22707,7 +22712,7 @@ APP38.hojaTablet = (function(o){ return function(){
     slot("nvx-p", '<div class="n">' + (i >= 0 ? i + 1 : '➤') + '</div><div><b>' + esc(D.nombre) + '</b><small>' + (i >= 0 ? 'Parada ' + (i + 1) + ' de ' + nP + (D.dir ? ' · ' + esc(D.dir) : '') : 'Destino') + '</small></div>' + (D.tel ? '<a class="tel" href="tel:' + esc(D.tel) + '" aria-label="Llamar al cliente">' + IC.tel + '</a>' : ''));
     var btn = llega ? '<button class="lg" onclick="' + (NV37.cid > 0 ? 'NV37.llegue()' : 'NV37.salir();cdLlegue_(-1)') + '">✓ Llegué</button>'
       : (NV37.cid > 0 ? '<button class="lg off" onclick="toast(\'«Llegué» se activa a 150 m del local. Si ya estás, abre la lista de paradas.\')">«Llegué» se activa a 150 m</button>' : '<button class="lg off" disabled>Destino</button>');
-    slot("nvx-a", btn + '<button class="mas" onclick="NAVX.abrirMenu()" aria-label="Más opciones">' + IC.mas + '</button>');
+    slot("nvx-a", btn + '<button class="mas" onclick="NAVX.abrirMenu()" aria-label="Más opciones">' + IC.mas + '</button>' + (window.DIA && DIA.mv ? '<button class="mv-em" onclick="EcovsaApp.emergencia()">' + IC.tel + '<small>Emergencia</small></button>' : ''));
     var vv = y && y.vel != null && !isNaN(y.vel) ? Math.round(y.vel * 3.6) : 0, ve = $("nvx-vel");
     if(ve){ ve.style.display = llega ? "none" : ""; ve.style.bottom = ((land ? 20 : 0) + 228) + "px"; var b = ve.firstChild; if(b && b.textContent !== String(vv)) b.textContent = vv; }
     var mn = "";
@@ -22716,7 +22721,7 @@ APP38.hojaTablet = (function(o){ return function(){
       mn = '<div id="nvx-scrim" onclick="NAVX.cerrarMenu()"></div><div id="nvx-mas">' +
         '<button onclick="NAVX.cerrarMenu();NV37.salir();continuarRuta()">' + IC.lista + '<span>Ver la lista de paradas<small>Para ir a otra parada, tócala en la lista</small></span></button>' +
         '<button onclick="NAVX.cambiaVista()">' + IC.vista + '<span>Vista del mapa<small>' + vn + ' · toca para cambiar</small></span></button>' +
-        '<button onclick="NAVX.cicloEstilo()">' + IC.mapa + '<span>Mapa<small>' + ({ auto: "Como el modo de la tablet", claro: "Siempre claro", oscuro: "Siempre oscuro" })[N.estiloMapa()] + ' · toca para cambiar</small></span></button>' +
+        '<button onclick="NAVX.cicloEstilo()">' + IC.mapa + '<span>Mapa<small>' + ({ auto: ecoEq("Como el modo de la tablet"), claro: "Siempre claro", oscuro: "Siempre oscuro" })[N.estiloMapa()] + ' · toca para cambiar</small></span></button>' +
         '<button onclick="NAVX.probarVoz()">' + IC.voz + '<span>Prueba de voz</span></button>' +
         ((window.EcovsaApp && EcovsaApp.llamarDespacho) ? '<button onclick="NAVX.cerrarMenu();EcovsaApp.llamarDespacho()">' + IC.tel + '<span>Llamar al despacho</span></button>' : '') +
         '<button class="rj" onclick="NAVX.cerrarMenu();NV37.salir()">' + IC.salir + '<span>Salir de la navegación</span></button></div>';
@@ -23169,7 +23174,7 @@ body.t47-noche .dsp-bn{color:#e8eefb}
     }, function(){ C.vuelo = false; C.offline = true; if(C.abierto) pintaChat(); });
   }
   D.poll = pollC;
-  function punto(){ try{ if(window.EcovsaApp && typeof EcovsaApp.puntoDespacho === "function") EcovsaApp.puntoDespacho(C.noLeidos); }catch(e){} }
+  function punto(){ try{ if(window.EcovsaApp && typeof EcovsaApp.puntoDespacho === "function") EcovsaApp.puntoDespacho(C.noLeidos); if(window.DIA && DIA.despacho) DIA.despacho(C.noLeidos); }catch(e){} }
   D.avisa = function(m){
     var t = "Mensaje del Despacho", x = (m.autor ? nom1(m.autor) + ": " : "") + String(m.texto || "");
     if(window.EcovsaApp && typeof EcovsaApp.mensajeNuevo === "function"){ try{ EcovsaApp.mensajeNuevo(t, x); return; }catch(e){} }
@@ -28260,8 +28265,8 @@ window.addEventListener('resize',p399Alto_);
 <link id="estilo-3168" rel="stylesheet" href="visita-conductor.css?v=3168">
 <script id="js-3168c" src="constancia.js?v=3168"></script>
 <script id="js-3168" src="visita-conductor.js?v=3202"></script>
-<link id="css-3199" rel="stylesheet" href="conductor-dia.css?v=3199" media="not all">
-<script id="js-3199" src="conductor-dia.js?v=3203"></script>
+<link id="css-3199" rel="stylesheet" href="conductor-dia.css?v=3206" media="not all">
+<script id="js-3199" src="conductor-dia.js?v=3206"></script>
 </body>
 
 </html>
