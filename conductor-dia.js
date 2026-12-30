@@ -446,7 +446,7 @@ var ea0=window.ecoAtras;window.ecoAtras=function(){try{if(D.on){
     if(!en&&D.atrasCx&&D.atrasCx())return true;
     if(!en&&D.v&&!q('.mc-velo,.hoja-velo.ver')&&(D.v!=='hub'||D.lista)){D.ir('hub');return true;}
   }}catch(e){console.error(e);}return ea0?ea0.apply(this,arguments):false;};
-monta();
+if(D.on)monta(); /* 3.203 · solo con el conductor dentro: en la oficina la barra salía sin diseño */
 /* al entrar o salir de la sesión cambia la clase del cuerpo de la página: ahí se ponen o se quitan */
 var ul='';function mira(){var a=D.on?'1':'';if(a===ul)return;ul=a;if(a){if(INI_TAB)engancha();else pone0();}else pone0();}
 new MutationObserver(function(){try{mira();}catch(e){console.error(e);}}).observe(document.body,{attributes:true,attributeFilter:['class']});
