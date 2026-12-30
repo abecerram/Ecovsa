@@ -416,12 +416,14 @@ var np0=NAVX.pintar;NAVX.pintar=function(){np0.apply(this,arguments);if(!D.on)re
   D.navAco();clearTimeout(D.tna);D.tna=setTimeout(D.navAco,350);
   var bc=$i('nvx-ban'),pr=$i('dz-npr');if(bc&&!pr){pr=document.createElement('div');pr.id='dz-npr';pr.innerHTML='<i></i>';bc.appendChild(pr);}if(pr){var P=NV37.pos,s=P&&(NV37.pasos||[])[P.k];pr.style.display=s&&!NV37.llegando?'':'none';if(s&&s.m)pr.firstChild.style.transform='scaleX('+Math.max(0,Math.min(1,1-P.finPaso/s.m))+')';}};
 
+/* 3.212 · piezas que usa camion.js */
+D.x={VER:VER,pon:pon,ic:ic,E:E,seg:seg,segs:segs,segClick:segClick,entra:entra,pl:pl,hr:hr,dia:dia,fe:fe,MES:MES,DIAS:DIAS,May:May};
 /* un aviso corto, siempre en el mismo lugar */
 D.aviso=function(t){var e=$i('dz-av');if(!e){e=document.createElement('div');e.id='dz-av';e.setAttribute('role','status');document.body.appendChild(e);}e.textContent=t;e.classList.add('v');clearTimeout(e._);e._=setTimeout(function(){e.classList.remove('v');},3200);};
 /* ── enganches ── */
 var mt0=mostrarTab;mostrarTab=function(t){if(D.on&&c38Es_()){document.body.classList.remove('h47-esp');document.querySelectorAll('.h47-hoja,.h47-cierra').forEach(function(e){e.classList.remove('h47-hoja','h47-cierra');});}var r=mt0.apply(this,arguments);try{engancha();}catch(e){console.error(e);}return r;};
 /* entra y sale con la sesión del conductor: los estilos solo valen mientras está él */
-function estilo(si){var l=$i('css-3199');if(l){var m=si?'all':'not all';if(l.media!==m)l.media=m;}}
+function estilo(si){['css-3199','css-3212'].forEach(function(k){var l=$i(k);if(l){var m=si?'all':'not all';if(l.media!==m)l.media=m;}});if(si&&window.CM&&CM.lista)CM.lista();}
 function pone0(){var si=D.on;if(document.body.classList.contains('dia')!==si){document.body.classList.toggle('dia',si);estilo(si);if(si)monta();else{D.cierraHoja(1);if(D.cierraCx)D.cierraCx();D.cierra();D.cal={};D.calM={};D.sel='';D.k=-1;if(D.capa)D.capa.clearLayers();document.querySelectorAll('#dz,#dz-tabs,#dz-av,#dz-nb,#dz-npr').forEach(function(e){e.remove();});}}movil(si);return si;}
 /* 3.206 · en el teléfono, con la app 1.8 o mayor: una sola fila abajo (la de esta página). Emergencia y Despacho van arriba en todas las pantallas
    y los demás botones de la app pasan a «Más». La app esconde su fila mientras la página dice que tiene la suya; con una app anterior, o en la
