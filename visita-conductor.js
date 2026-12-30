@@ -28,6 +28,11 @@
   /* ── las fotos se guardan aparte de la ruta, para no reescribirlas a cada tecla ── */
   var FOT = {};
   window.vcFoto_ = function (k) { if (!/^vcf:/.test(k || '')) return k || ''; try { return FOT[k] || localStorage.getItem(k) || ''; } catch (e) { return FOT[k] || ''; } };
+  /* 3.202 · en la tablet del camión la foto se borra en cuanto ECOVSA confirma que la tiene (si ninguna otra visita la espera). Después se ve desde el sistema */
+  window.vcSuelta_ = function (k) {
+    if (!window.LIGERA || !/^vcf:/.test(k || '') || inc38Pend_().some(function (x) { return (x.fotos || []).slice(x.subidas || 0).indexOf(k) >= 0; })) return;
+    delete FOT[k]; try { localStorage.removeItem(k); } catch (e) { /* sin almacenamiento */ }
+  };
   function limpiaFotos(dias) {
     try {
       var usa = JSON.stringify([inc38Pend_(), RUTA]), hoy = Date.now(); Object.keys(localStorage).forEach(function (k) { if (/^vcf:/.test(k) && usa.indexOf(k) < 0 && hoy - parseInt(k.slice(4), 36) > dias * 864e5) localStorage.removeItem(k); });
@@ -35,7 +40,7 @@
   }
   function ponFoto(d) {
     var k = 'vcf:' + Date.now().toString(36); FOT[k] = d;
-    try { localStorage.setItem(k, d); } catch (e) { limpiaFotos(0); try { localStorage.setItem(k, d); } catch (e2) { toast('La tableta casi no tiene espacio. No cierres la aplicación hasta que se envíe.'); } }
+    try { localStorage.setItem(k, d); if (window.LIGERA && localStorage.getItem(k) === d) delete FOT[k]; /* ya está guardada: no ocupa también la memoria */ } catch (e) { limpiaFotos(0); try { localStorage.setItem(k, d); } catch (e2) { toast('La tableta casi no tiene espacio. No cierres la aplicación hasta que se envíe.'); } }
     return k;
   }
 
