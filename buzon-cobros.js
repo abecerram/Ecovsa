@@ -13,6 +13,7 @@
       let c = {}; try { c = JSON.parse(p.contenido || '{}') || {}; } catch { }
       const F = Array.isArray(c.facturas) ? c.facturas.map(f => String(f.factura || f)) : String(c.facturas || '').split(',').map(x => x.trim()).filter(Boolean);
       if (c.quien === 'Yappy' && !c.yappy) { c.yappy = /pausa/.test(p.titulo) ? 'pausa' : /de más/.test(p.titulo) ? 'favor' : 'sin'; c.orden = p.referencia; }
+      if (!c.pide && p.tipo === 'portalServicio') c.pide = /^Duda con la factura/.test(c.nota) ? 'duda' : /^Pide su estado/.test(c.nota) ? 'estado' : '';
       p.F = F; c.facturas = F.join(', '); if (c.monto == null && c.total != null) c.monto = c.total; p.c = c; p.k = cuentaDeCliente(c.clienteId); return p;
     });
     BZN.lista = lista; BZN.cargado = true;
@@ -78,8 +79,13 @@
         else { a.t = n + ' tiene una duda con su factura'; a.acc = [{ t: 'Anotarlo como reclamo', k: 'sec', va: async () => { await anota(p, { clave: p.k, tipo: 'reclamo', canal: 'portal', notas: c.nota || '' }, 'Recibimos su reclamo y lo estamos revisando.'); return { hecho: 'Reclamo anotado en la cuenta. El cliente ve que lo estás revisando.', est: 'listo' }; } }]; }
         a.escribe = responde(p, []);
       } else {
-        a.de = 'cli'; a.sinListo = 0; a.cierra = () => cierra(p, 'resuelto', 'Nuestro equipo lo atendió'); a.t = n + ' pregunta por su factura'; a.x = '«' + (c.nota || c.item || '') + '»'; a.datos = D([['Sobre', c.item], ['Lo pidió', c.quien], debe]);
-        a.escribe = responde(p, [['Ya se la enviamos', 'Hola, le saluda ECOVSA. Ya le enviamos la factura a su correo; también la puede bajar desde su portal.'], ['La estamos revisando', 'Hola, le saluda ECOVSA. Estamos revisando su factura y hoy mismo le respondemos por aquí.']]);
+        a.sinListo = 0; a.cierra = () => cierra(p, 'resuelto', 'Nuestro equipo lo atendió'); const k = c.pide, f = facturas(p).toLowerCase(), la = p.F.length > 1 ? 'las ' : 'la ', cor = c.correo || cu.correo;
+        a.de = k === 'mensaje' ? 'men' : 'fac'; a.t = n + (k === 'duda' ? ' tiene una duda con ' + (f ? la + f : 'su factura') : k === 'factura' ? ' pide ' + (f ? la + f : 'una factura') : k === 'estado' ? ' pide su estado de cuenta' : k === 'mensaje' ? ' le escribe a Cobros' : ' pregunta por su factura');
+        const dijo = String(c.nota || '').replace(/^(Duda con la factura [^.]*(\.º[^.]*)*|Pide su estado de cuenta)\.\s*/, ''); a.x = dijo ? '«' + dijo + '»' : k === 'factura' ? 'Quiere que se la envíen a su correo.' : k === 'estado' ? 'Quiere el detalle de lo pagado y lo que debe.' : '';
+        a.datos = D([[p.F.length > 1 ? 'Facturas' : 'Factura', junta(p.F.map(corta))], ['Por pagar', S ? $(S) : ''], ['Correo', k === 'factura' || k === 'estado' ? cor : ''], ['Lo pidió', c.quien], debe]);
+        if (k === 'duda') a.acc = [{ t: 'Anotarlo como reclamo', k: 'sec', va: async () => { await anota(p, { clave: p.k, tipo: 'reclamo', canal: 'portal', notas: c.nota || '' }, 'Recibimos su reclamo y lo estamos revisando.'); return { hecho: 'Reclamo anotado en la cuenta. El cliente ve que lo estás revisando.', est: 'listo' }; } }];
+        const H = 'Hola, le saluda ECOVSA. ', aC = cor ? ' a ' + cor : ' a su correo';
+        a.escribe = responde(p, k === 'factura' ? [['Ya se la enviamos', H + 'Ya le enviamos ' + (f ? la + f : 'su factura') + aC + '.'], ['Todavía no está emitida', H + 'Esa factura todavía no está emitida. Se la enviamos en cuanto salga.']] : k === 'estado' ? [['Ya se lo enviamos', H + 'Ya le enviamos su estado de cuenta' + aC + '.']] : k === 'mensaje' ? [['Lo revisamos y le decimos', H + 'Recibimos su mensaje. Lo revisamos y hoy mismo le respondemos por aquí.']] : [['La cuenta está bien', H + 'Revisamos la factura y el monto es correcto. '], ['Se la corregimos', H + 'Tiene razón. Vamos a corregir la factura y le avisamos por aquí.']]);
       }
       if (!p.k) { a.acc = a.acc.filter(x => !/^(Registrar|Anotar|Armar)/.test(x.t)); a.x = [a.x, 'Su cuenta no aparece en la cartera. Revísalo en Pagos.'].filter(Boolean).join(' '); }
       if (solo()) { a.acc = []; delete a.escribe; a.sinListo = 1; }
@@ -88,21 +94,25 @@
   }
   /* lo cerrado, para la pestaña Atendido */
   function atendidas() {
-    return lista.filter(p => CERR.includes(p.estado)).map(p => { const q = clase(p), M = $(p.c.monto); return { id: 'cob:' + p.pendienteId, de: q === 'efe' ? 'efe' : q === 'ayuda' ? 'ayu' : q === 'duda' ? 'cli' : 'pag', t: { comp: 'Comprobante de ', yappy: 'Yappy de ', pagado: 'Pago por Yappy de ', efe: 'Cobro en efectivo en ', ayuda: 'Ayuda con su pago, ', duda: 'Consulta de ' }[q] + cliente(p), h: p.atendidoEn || p.fecha, por: p.atendidoPor, x: q === 'yappy' && p.estado === 'descartado' ? 'No entró. ' + p.notaCierre : p.estado === 'descartado' ? 'Se le dijo: «' + (p.c.respuestaCliente || p.notaCierre) + '»' : p.notaCierre === 'Pago aplicado' ? 'Pago ' + (p.c.monto ? 'de ' + M + ' ' : '') + 'registrado' : p.c.respuestaCliente && !p.c.efectivo ? 'Se le contestó: «' + p.c.respuestaCliente + '»' : p.notaCierre || 'Atendido' }; });
+    return lista.filter(p => CERR.includes(p.estado)).map(p => { const q = clase(p), M = $(p.c.monto); return { id: 'cob:' + p.pendienteId, de: q === 'efe' ? 'efe' : q === 'ayuda' ? 'ayu' : q === 'duda' ? (p.c.pide === 'mensaje' ? 'men' : 'fac') : 'pag', t: { comp: 'Comprobante de ', yappy: 'Yappy de ', pagado: 'Pago por Yappy de ', efe: 'Cobro en efectivo en ', ayuda: 'Ayuda con su pago, ', duda: { duda: 'Duda con una factura, ', factura: 'Pidió una factura, ', estado: 'Pidió su estado de cuenta, ', mensaje: 'Mensaje de ' }[p.c.pide] || 'Consulta de ' }[q] + cliente(p), h: p.atendidoEn || p.fecha, por: p.atendidoPor, x: q === 'yappy' && p.estado === 'descartado' ? 'No entró. ' + p.notaCierre : p.estado === 'descartado' ? 'Se le dijo: «' + (p.c.respuestaCliente || p.notaCierre) + '»' : p.notaCierre === 'Pago aplicado' ? 'Pago ' + (p.c.monto ? 'de ' + M + ' ' : '') + 'registrado' : p.c.respuestaCliente && !p.c.efectivo ? 'Se le contestó: «' + p.c.respuestaCliente + '»' : p.notaCierre || 'Atendido' }; });
   }
+
+  /* sin nada pendiente, dice qué llega aquí */
+  const LLEGA = [['pag', 'Un comprobante de pago', 'Lo revisas y registras el pago.'], ['pag', 'Un pago por Yappy', 'Queda registrado solo y te avisa.'], ['fac', 'Una duda con una factura', 'Le contestas y lo lee en su portal.'], ['fac', 'Pide una factura o su estado de cuenta', 'Se la envías y le avisas.'], ['men', 'Un mensaje para Cobros', 'Le contestas por aquí.'], ['efe', 'Pide pagar en efectivo o más días', 'Confirmas el día o anotas la promesa.']];
+  const vacio = (hoy, sello) => `<div class="za-in bz-vac"><h3>Todo atendido</h3><p>${hoy ? hoy + ' ' : ''}Cuando un cliente haga algo de esto en su portal, aparece aquí:</p><ul>${LLEGA.map(l => `<li>${sello(l[0], 40)}<span><b>${l[1]}</b><small>${l[2]}</small></span></li>`).join('')}</ul></div>`;
 
   /* ── enganches con las pantallas de Cobros que ya existen ── */
   function enganchar() {
-    vBuzon = window.vBuzon = () => { setTimeout(() => { const z = document.getElementById('bzn-casa'); if (z && window.EcovsaBuzonUno) window.EcovsaBuzonUno.enCobros(z); }); return MK.cabeza('Buzón', '') + '<div class="bzp bz-cob" id="bzn-casa"><div class="cargando">Cargando el buzón…</div></div>'; };
+    vBuzon = window.vBuzon = () => { setTimeout(() => { const z = document.getElementById('bzn-casa'); if (z && window.EcovsaBuzonUno) window.EcovsaBuzonUno.enCobros(z); }); return MK.cabeza('Buzón', 'Lo que los clientes le piden a Cobros desde su portal.') + '<div class="bzp bz-cob" id="bzn-casa"><div class="cargando">Cargando el buzón…</div></div>'; };
     window.cargarBuzon = () => { };
-    window.contarBuzon = () => { const U = window.EcovsaBuzonUno, n = U && U.listo() ? U.contar() : 0; (MK.contadores = MK.contadores || {}).buzon = n ? { n, t: 'am' } : null; };
+    window.contarBuzon = () => { const U = window.EcovsaBuzonUno, n = U && U.listo() ? U.clientes() : 0; (MK.contadores = MK.contadores || {}).buzon = n ? { n, t: 'am' } : null; };
     /* el pago que se registra cierra el aviso solo si se abrió desde ese aviso */
     const rp = window.registrarPago; window.registrarPago = function () { BZN_PAGO = null; return rp.apply(this, arguments); };
     window.bznTrasPago = () => { if (!BZN_PAGO) return; const id = BZN_PAGO, p = bznP(id); BZN_PAGO = null; if (!p || !window.RP || RP.k !== p.k) return; cerrarYa(id, 'Pago aplicado', 'Pago registrado.' + (p.tipo === 'portalComprobante' ? ' El cliente ya lo ve aplicado.' : '')); };
     /* el plan espera unos segundos por si se deshace: el aviso se cierra cuando ya quedó guardado en el servidor */
     const np = window.nuevoPlan; if (np) window.nuevoPlan = function () { plan = null; return np.apply(this, arguments); };
     const en = window.CobF && CobF.encola; if (en) CobF.encola = function (fn, args) { const r = en.apply(CobF, arguments), x = plan; if (fn === 'api_cobCrearPlan' && x && args[0].clave === x.k) { plan = null; guardado(r, x, args[0]); } return r; };
-    const e = document.createElement('style'); e.textContent = '.bz3.pag:has(.z-capa){z-index:3300!important}.bz-cob .zp-img img{object-fit:contain!important;background:#e9edf3}@media(min-width:700px){.bz-cob{height:calc(100dvh - var(--alto,215px));min-height:560px}}@media(max-width:699px){.bz-cob .zp-img{height:300px!important}}'; document.head.append(e);
+    const e = document.createElement('style'); e.textContent = '.bz-vac h3{margin:0 0 6px}.bz-vac>p{margin:0 0 18px;color:var(--gr)}.bz-vac ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px 22px}.bz-vac li{display:flex;gap:12px;align-items:center}.bz-vac b,.bz-vac small{display:block}.bz-vac b{font-size:15px}.bz-vac small{color:var(--gr);font-size:13.5px;margin-top:2px}.bz3.pag:has(.z-capa){z-index:3300!important}.bz-cob .zp-img img{object-fit:contain!important;background:#e9edf3}@media(min-width:700px){.bz-cob{height:calc(100dvh - var(--alto,215px));min-height:560px}}@media(max-width:699px){.bz-cob .zp-img{height:300px!important}}'; document.head.append(e);
   }
   /* CobF saca el plan de su cola al mandarlo y, si sale bien, la base nueva lo trae ya sin la marca «_nuevo» */
   function guardado(turno, x, d, n = 0) {
@@ -113,5 +123,5 @@
   }
   const cerrarYa = (id, nota, txt) => bznEstado(id, 'resuelto', nota).then(r => r && r.ok && window.EcovsaBuzonUno.hecho('cob:' + id, txt));
   enganchar();
-  window.BuzonCobros = { recibir, avisos, atendidas };
+  window.BuzonCobros = { recibir, avisos, atendidas, vacio };
 })();
