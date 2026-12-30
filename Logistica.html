@@ -11,11 +11,115 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 
+<script id="js-3202">
+/* api 3.202 · LA TABLET DEL CONDUCTOR CARGA SOLO LO DEL CONDUCTOR.
+   Solo en la app ECOVSA 1.7 o mayor, en la tablet fija del camión, y si la última cuenta usada es de un conductor.
+   En cualquier otro lugar (computadora, teléfono, app anterior, supervisión) esto termina en la línea siguiente y nada cambia.
+   · Lo marcado con «data-of» es de oficina: aquí ni se lee. Si entra alguien de supervisión, la página se abre completa.
+   · Un solo reloj en vez de uno por pieza; con la pantalla apagada se detiene, salvo que haya algo por subir.
+   · La posición sale de la app (un solo satélite).
+   · El mapa se suelta cuando está tapado, y todo lo que se puede volver a armar, cuando Android avisa que falta memoria. */
+(function(){
+  var A = window.EcovsaApp, u = /EcovsaApp\/(\d+)\.(\d+)/.exec(navigator.userAgent); if(!A || !u || (+u[1]) * 100 + (+u[2]) < 107) return;
+  try{ if(!JSON.parse(A.quiosco()).activo) return; }catch(e){ return; }
+  var lee = function(k){ try{ return JSON.parse(localStorage.getItem(k) || "null"); }catch(e){ return null; } };
+  var esOf = function(x){ return ["supervisor", "admin", "gerente", "mercadeo"].indexOf(String((x && x.rol) || "").toLowerCase().trim()) >= 0; };
+  var L = window.LIGERA = { fuera: 0, on: true }, hoy = new Date().toDateString();
+  if(esOf(lee("ecovsa_usuario")) || lee("eco_completa") === hoy){ L.on = false; }
+
+  /* ── 1 · lo de oficina no se lee ── */
+  L.completa = function(porque){ if(!L.on) return; L.on = false; try{ localStorage.setItem("eco_completa", JSON.stringify(hoy)); }catch(e){} L.porque = porque; L.abre(); };
+  L.abre = function(){ var o = true; try{ o = window.ecoOcupado && ecoOcupado(); }catch(e){} if(o) setTimeout(L.abre, 5000); else location.reload(); };
+  L.entro = function(x){ if(L.on && esOf(x)) location.reload(); };
+  if(L.on){
+    var mo = new MutationObserver(function(ms){ ms.forEach(function(m){ [].forEach.call(m.addedNodes, function(n){
+      if(n.nodeType !== 1 || !n.hasAttribute("data-of")) return; L.fuera++;
+      if(n.tagName === "SCRIPT") n.type = "text/plain"; else n.remove(); }); }); });
+    mo.observe(document.documentElement, { childList: true, subtree: true });
+    document.addEventListener("DOMContentLoaded", function(){ mo.disconnect(); [].forEach.call(document.querySelectorAll("script[data-of]"), function(s){ s.remove(); }); });
+    /* si alguna función del conductor llegara a pedir algo de oficina, la página se abre completa ese día, sin cortar una firma ni la navegación */
+    addEventListener("error", function(e){ if(e.error instanceof ReferenceError) L.completa(e.message); });
+    addEventListener("unhandledrejection", function(e){ if(e.reason instanceof ReferenceError) L.completa(e.reason.message); });
+  }
+
+  /* ── 2 · un solo reloj ── */
+  var si = window.setInterval.bind(window), ci = window.clearInterval.bind(window), st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window);
+  var T = {}, sig = 1e9, reloj = 0, para = 0, ya = function(){ return performance.now(); };
+  L.relojes = function(){ return Object.keys(T).length; };
+  window.ecoPendiente = function(){
+    var n = 0; try{
+      ["ecovsa_cola", "inc38_pend", "pnt:cola", "ecovsa_correos_nuevos", "eco_dsp_cola"].forEach(function(k){ var v = lee(k); n += (v && v.length) || 0; });
+      for(var i = 0; i < localStorage.length; i++) if(localStorage.key(i).indexOf("ecovsa_recibo_pendiente:") === 0) n++;
+    }catch(e){ return true; }
+    return n > 0;
+  };
+  /* nadie la toca hace 15 segundos, no se navega ni hay conversación abierta: se despierta cada 3 segundos y no cada uno */
+  var toco = ya() + (window.__calma || 45000);
+  function calma(){ try{ return ya() - toco > 15000 && !(window.NV37 && NV37.abierta && NV37.abierta()) && !document.querySelector("body > .cx") && !(document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)); }catch(e){ return false; } }
+  addEventListener("pointerdown", function(){ var c = ya() - toco > 15000; toco = Math.max(toco, ya()); if(c) prox(); }, true);
+  function prox(){
+    var m = Infinity, k; for(k in T) if(T[k].en < m) m = T[k].en;
+    ct(reloj); reloj = 0; if(m === Infinity) return;
+    var a = ya(), d = Math.max(calma() ? 3000 : 0, m - a), g = Date.now() + d; d += (1000 - g % 1000) % 1000;   /* todos despiertan juntos, al cambiar el segundo */
+    para = a + d; reloj = st(late, d);
+  }
+  function late(){
+    reloj = 0; var a = ya();
+    if(document.hidden && !ecoPendiente()){ L.quieto = 1; return; }
+    for(var k in T){ var t = T[k]; if(!t || t.en > a + 40) continue; t.en = a + t.cada; try{ t.f.apply(window, t.a); }catch(e){ st(function(x){ return function(){ throw x; }; }(e), 0); } }
+    prox();
+  }
+  window.setInterval = function(f, ms){
+    if(typeof f !== "function" || !(ms >= 650)) return si.apply(null, arguments);
+    var id = ++sig; T[id] = { f: f, cada: ms, en: ya() + ms - 20, a: [].slice.call(arguments, 2) };
+    if(!reloj || T[id].en < para - 1000) prox(); return id;
+  };
+  window.clearInterval = function(id){ if(T[id]) delete T[id]; else ci(id); };
+  window.clearTimeout = function(id){ if(T[id]) delete T[id]; else ct(id); };
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden){ L.quieto = 0; prox(); } });
+
+  /* ── 3 · la posición sale de la app ── */
+  if(typeof A.geo === "function" && navigator.geolocation){
+    var G = {}, gs = 1, ult = null, pide = 0;
+    var ajusta = function(){ var c = 0; for(var k in G) if(!c || G[k].cada < c) c = G[k].cada; if(c === pide) return; pide = c; try{ A.geo(!!c, c || 0); }catch(e){} };
+    var quita = function(id){ if(!G[id]) return; ct(G[id].t); delete G[id]; ajusta(); };
+    var falla = function(id){ var g = G[id]; if(!g) return; if(g.una) quita(id); else vence(id); if(g.mal) g.mal({ code: 3, message: "Sin señal del satélite", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }); };
+    var vence = function(id){ var g = G[id]; ct(g.t); if(g.max > 0) g.t = st(function(){ falla(id); }, g.max); };
+    var pon = function(ok, mal, o, una){ o = o || {}; var id = gs++, m = o.maximumAge || 0;
+      G[id] = { ok: ok, mal: mal, una: una, max: o.timeout && isFinite(o.timeout) ? o.timeout : 0, cada: una ? 1000 : Math.max(5000, m) };   /* navegando, la app ya manda un punto por segundo por su lado */
+      if(ult && Date.now() - ult.timestamp <= m) st(function(){ if(G[id]) da(id); }, 0); vence(id); ajusta(); return id; };
+    var da = function(id){ var g = G[id]; if(!g) return; if(g.una) quita(id); else vence(id); g.ok(ult); };
+    window.ecoGeo = function(j){ var p; try{ p = typeof j === "string" ? JSON.parse(j) : j; }catch(e){ return; }
+      ult = { timestamp: Date.now() - (p.edad || 0), coords: { latitude: p.lat, longitude: p.lng, accuracy: p.prec, speed: p.vel == null ? null : p.vel, heading: p.rumbo == null ? null : p.rumbo, altitude: null, altitudeAccuracy: null } };
+      Object.keys(G).forEach(function(id){ try{ da(id); }catch(e){ st(function(){ throw e; }, 0); } }); };
+    var geo = { watchPosition: function(ok, mal, o){ return pon(ok, mal, o, false); }, getCurrentPosition: function(ok, mal, o){ pon(ok, mal, o, true); }, clearWatch: quita };
+    try{ Object.defineProperty(navigator, "geolocation", { configurable: true, get: function(){ return geo; } }); L.geo = true; }catch(e){}
+  }
+
+  /* ── 4 · se suelta lo que no se ve ── */
+  var css = document.createElement("style"); css.textContent = "body.eco-tapa #h47-mapa,body.eco-tapa #h47-mapa *{visibility:hidden!important;animation:none!important}"; document.head.appendChild(css);
+  var tt = 0;
+  L.tapa = function(){   /* una pantalla que cubre todo (pesos, firma, envío) está encima del mapa */
+    ct(tt); if(document.querySelector("body > .cx:not(.sale)")) tt = st(function(){ document.body.classList.add("eco-tapa"); }, 700);
+    else if(document.body.classList.contains("eco-tapa")){ document.body.classList.remove("eco-tapa"); L.repon(); } };
+  var capas = [];
+  L.repon = function(){ capas = capas.filter(function(c){ var e = c.m.getContainer(); if(!document.body.contains(e)) return false; if(!e.offsetParent && getComputedStyle(e).position !== "fixed" || !e.offsetWidth || document.body.classList.contains("eco-tapa")) return true; c.l.redraw(); return false; }); };
+  window.ecoMemoria = function(){ var n = 0; try{ M40.vivos_().forEach(function(m){ var e = m.getContainer(); if(e.offsetWidth && !document.hidden && !document.body.classList.contains("eco-tapa")) return;
+    m.eachLayer(function(l){ if(!l._removeAllTiles || capas.some(function(c){ return c.l === l; })) return; l._removeAllTiles(); capas.push({ m: m, l: l }); n++; });
+    if(window.IntersectionObserver && !m._ecoOjo){ m._ecoOjo = new IntersectionObserver(function(){ L.repon(); }); m._ecoOjo.observe(e); } }); }catch(e){} return n; };
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden && capas.length) L.repon(); });
+  document.addEventListener("DOMContentLoaded", function(){
+    if(window.L && window.L.GridLayer) window.L.GridLayer.prototype.options.keepBuffer = 1;   /* una fila de cuadros de más alrededor del mapa, no dos */
+    var ob = new MutationObserver(function(ms){ ms.forEach(function(m){ [].forEach.call(m.addedNodes || [], function(n){ if(n.nodeType === 1 && n.classList.contains("cx")) ob.observe(n, { attributes: true, attributeFilter: ["class"] }); }); }); L.tapa(); });
+    ob.observe(document.body, { childList: true });
+  });
+})();
+</script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 
 <link rel="stylesheet" href="estilos-operaciones.css">
 <link rel="stylesheet" href="clientes-empresa.css">
-<link rel="stylesheet" href="combustible-rutas.css?v=3155">
+<link data-of rel="stylesheet" href="combustible-rutas.css?v=3155">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
 <script src="puente.js?v=3147"></script>
 <script src="tema.js"></script>
@@ -1879,8 +1983,8 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 .pc-rep-n{font-size:12px;color:#667489;margin-top:6px;line-height:1.45}
 </style>
 
-<style id="estilo-395">.p43-m-actions{display:flex;justify-content:flex-end;margin:12px 0}.p43-m-actions button{max-width:100%;white-space:normal}</style>
-<style id="estilo-398">
+<style data-of id="estilo-395">.p43-m-actions{display:flex;justify-content:flex-end;margin:12px 0}.p43-m-actions button{max-width:100%;white-space:normal}</style>
+<style data-of id="estilo-398">
 /* 3.98 · Estados comunes, variables del tema de ECOVSA. */
 .p398-panel{margin:0 0 14px;padding:16px;border:1px solid var(--tm-linea);border-radius:14px;background:var(--tm-tarjeta);color:var(--tm-tinta);font-size:13px;min-width:0}
 .p398-cab{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.p398-cab>b{font-size:14px}.p398-contadores{display:flex;gap:6px;flex-wrap:wrap}.p398-chip{padding:5px 8px;border-radius:9px;font-size:11px;white-space:normal}.p398-chip strong{font-size:13px}
@@ -1892,7 +1996,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 @media(max-width:700px){.p398-panel{padding:12px}.p398-cab{display:block}.p398-contadores{margin-top:10px}.p398-fila{grid-template-columns:minmax(0,1fr);gap:8px}.p398-lista{max-height:440px}.p398-acciones .pl-btn{flex:1}.p398-acciones{width:100%}}
 
 </style>
-<style id="estilo-399">
+<style data-of id="estilo-399">
 /* 3.99 · Planificar y Mapa ocupan el área disponible. */
 .p399-nav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}.p399-nav>div{display:flex;gap:5px}.p399-nav .on{background:var(--tm-navy2);color:white}
 #pantalla-plan.p399-ampliada{position:fixed;inset:0;z-index:1000;background:var(--tm-fondo);padding:12px 18px;overflow:auto;margin:0;width:auto;max-width:none}
@@ -1908,7 +2012,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 @media(max-width:700px){#pantalla-plan.p399-ampliada{padding:8px}#p43-dia.p399-trabajo>.p43-dg{grid-template-columns:1fr;height:auto}#p43-dia.p399-trabajo #p43-d-lista,#p43-dia.p399-trabajo #p43-d-toca{height:auto;max-height:65vh!important}#p43-dia.p399-mapa>.p43-dm{height:65vh}.p399-nav .pl-btn{font-size:12px;padding:7px}.p399-pendientes{font-size:11px}}
 
 </style>
-<style id="estilo-3100">
+<style data-of id="estilo-3100">
 /* 3.100 · Sin altura limitada ni scroll vertical en las listas del editor. */
 #pantalla-plan.p3100{padding-bottom:calc(var(--p3100-pie,76px) + 22px)}
 #pantalla-plan.p3100 #p43-dia.p399-trabajo>.p43-dg{height:auto!important;max-height:none!important;align-items:start}
@@ -1938,7 +2042,7 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 <link rel="stylesheet" href="aurora-interna.css?v=5">
 <script src="aurora-interna.js?v=3191" data-modulo="campo"></script>
 
-<link id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
+<link data-of id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
 <style>
 
 .rt-app,.rt-app *{box-sizing:border-box}
@@ -3414,7 +3518,7 @@ google.script.run.withSuccessHandler(function(r){
 
 if(r&&r.ok){
 
-PIN=p; guardarLocal(K_PIN,PIN); USUARIO=r.usuario; guardarLocal(K_USR,USUARIO);
+PIN=p; guardarLocal(K_PIN,PIN); USUARIO=r.usuario; guardarLocal(K_USR,USUARIO); if(window.LIGERA) LIGERA.entro(USUARIO);
 
 $("login").style.display="none"; cargaCortina_();
 if(esMercadeoLogistica_()) estadoAccesoLogistica_("Consultando tu acceso…");
@@ -15262,7 +15366,7 @@ function inc38Procesar_(){
     google.script.run.withSuccessHandler(function(r){
       if(!r || !r.ok){ if(r && (r.reintentar || r.requiereLogin)){ INC38_VUELO = false; return; } it.subidas++; guardarPend_(); fotos(); return; }
       ARCH.subir(r.subida, { blob: blob, meta: { mime: "image/jpeg", tamano: blob.size } }).then(function(){
-        google.script.run.withSuccessHandler(function(){ it.subidas++; guardarPend_(); fotos(); })
+        google.script.run.withSuccessHandler(function(){ var k = it.fotos[it.subidas]; it.subidas++; guardarPend_(); if(window.vcSuelta_) vcSuelta_(k); fotos(); })
           .withFailureHandler(function(){ INC38_VUELO = false; }).api_registrarFotoIncidencia(PIN, r.incId, r.archivoId);
       }, function(){ INC38_VUELO = false; });
     }).withFailureHandler(function(){ INC38_VUELO = false; }).api_subirFotoIncidencia(PIN, it.ref || it.incId || it.reg.idLocal, { nombre: "foto.jpg", mime: "image/jpeg", tamano: blob.size });
@@ -19120,7 +19224,7 @@ ENT38.validar = function(p, fin){
 /* lo mismo que hacía «Ingresar» (entrarConPin) al acertar el PIN */
 ENT38.entrar = function(){
   var r = ENT38.r, p = ENT38.pin; if(!r) return;
-  PIN = p; guardarLocal(K_PIN, PIN); USUARIO = r.usuario; guardarLocal(K_USR, USUARIO);
+  PIN = p; guardarLocal(K_PIN, PIN); USUARIO = r.usuario; guardarLocal(K_USR, USUARIO); if(window.LIGERA) LIGERA.entro(USUARIO);
   try{ EntradaECOVSA.quitar(); }catch(e){}
   cargaCortina_(); pintarCabecera();
   google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN, hoyISO());
@@ -21728,6 +21832,7 @@ window.ecoOcupado = function(){
     var f = document.getElementById("capa-firma"); if(f && getComputedStyle(f).display !== "none") return true;
     var e = document.getElementById("en-canvas"); if(e && e.offsetParent) return true;
     if(document.querySelector(".c38-menu")) return true;
+    if(document.querySelector("body > .cx:not(.sale)")) return true;   /* 3.202 · pesos, firma y envío del recibo */
   }catch(x){}
   return false;
 };
@@ -25825,9 +25930,9 @@ window.bn51Visto_ = function(pid){
 })();
 </script>
 <script src="camion-dibujo.js"></script>
-<script src="docx-mini.js"></script>
-<script src="docx-f08.js"></script>
-<script src="docx-hv.js"></script>
+<script data-of src="docx-mini.js"></script>
+<script data-of src="docx-f08.js"></script>
+<script data-of src="docx-hv.js"></script>
 <style id="estilo-359">
 /* api 3.59 · inspección mensual del vehículo (F-LOG-08): lista por mes, revisión y firma */
 .im-ch{display:inline-block;font-size:10.5px;font-weight:900;border-radius:99px;padding:2px 9px;white-space:nowrap}.im-ch.v{background:var(--ini-verde-l);color:var(--ini-verde)}.im-ch.a{background:var(--ini-ambar-l);color:#8a6300}.im-ch.r{background:var(--ini-rojo-l);color:var(--ini-rojo)}.im-ch.g{background:#eef2f7;color:var(--ini-gris)}.im-ch.b{background:#e8f0fa;color:#1b4a86}
@@ -25866,7 +25971,7 @@ window.bn51Visto_ = function(pid){
   .f8-p{grid-template-columns:1fr;gap:6px}
 }
 </style>
-<style id="estilo-360">
+<style data-of id="estilo-360">
 /* api 3.60 · hoja de vida del vehículo */
 .hv-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.hv-top .sp{flex:1}
 .hv-back{border:0;background:none;font:900 12.5px Archivo,sans-serif;color:var(--ini-azul);cursor:pointer;padding:6px 2px}
@@ -25904,7 +26009,7 @@ window.bn51Visto_ = function(pid){
 .hv-g .cr-card{overflow:hidden}
 @media(max-width:1000px){.hv-g{grid-template-columns:minmax(0,1fr)}.hv-k4{grid-template-columns:repeat(2,minmax(0,1fr))}.hv-rv{grid-template-columns:minmax(0,1fr);gap:14px}.hv-cab .k{grid-template-columns:repeat(3,auto)}.hv-cab h2{font-size:22px}.hv-dl{grid-template-columns:120px 1fr}.hv-ev{grid-template-columns:64px 24px 1fr}.hv-ev>div:last-child{grid-column:2/-1;text-align:left!important}}
 </style>
-<style id="estilo-361">
+<style data-of id="estilo-361">
 /* api 3.61 · cargador del plan PL-LOG-02 */
 .pln-v{border:1px solid var(--ini-linea);border-radius:12px;padding:10px 12px;margin:8px 0}
 .pln-t{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:5px 0;border-top:1px solid #f1f4f8;margin-top:5px}.pln-t span:first-child{color:var(--ini-navy);font-weight:800}
@@ -26172,7 +26277,7 @@ window.inmImprimir_ = inmImprimir_; window.inmEstado_ = inmEstado_; window.inmOb
 window.inmWord_ = inmWord_; window.inmWordDe_ = inmWordDe_; window.inmFirmar_ = inmFirmar_; window.inmFirmarYa_ = inmFirmarYa_; window.inmReabrir_ = inmReabrir_; window.inmReabrirYa_ = inmReabrirYa_; window.inmRegenerar_ = inmRegenerar_;
 })();
 </script>
-<script id="js-360">
+<script data-of id="js-360">
 /* ═════════════════════════════════════════════════════════════════
    api 3.60 · HOJA DE VIDA DEL VEHÍCULO (Maqueta_hoja_vida_vehiculos, aprobada por Álvaro)
    · Al tocar un camión en Flota › Camiones se abre su hoja de vida a pantalla completa (una sola hoja con índice):
@@ -26442,7 +26547,7 @@ window.hvCerrar_ = hvCerrar_; window.hvVecino_ = hvVecino_; window.hvIr_ = hvIr_
 window.hvInsp_ = hvInsp_; window.hvImprimir_ = hvImprimir_; window.hvWord_ = hvWord_;
 })();
 </script>
-<script id="js-361">
+<script data-of id="js-361">
 /* ═════════════════════════════════════════════════════════════════
    api 3.61 · PLAN DE MANTENIMIENTO PL-LOG-02 (Programa de mantenimiento e inspecciones, v1 / MAY-26)
    Preventivo de los vehículos cada 7,500 km: aceite y filtros, frenos (limpieza y revisión), alineación y medición del dibujo de las llantas.
@@ -26532,12 +26637,12 @@ function plnListo_(res){
 window.PLN_ = PLN; window.plnAbrir_ = plnAbrir_; window.plnCargar_ = plnCargar_; window.plnBoton_ = plnBoton_;
 })();
 </script>
-<style id="estilo-362">
+<style data-of id="estilo-362">
 .cc62-f{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;font-size:13px;font-weight:700;color:#334155}
 .cc62-f input{border:1.5px solid #cfd8e3;border-radius:10px;padding:8px 10px;font:600 14px inherit;color:#0f2140}
 .s49-ch.r{background:#fdeaea;color:#a12d2d}
 </style>
-<script id="js-362">
+<script data-of id="js-362">
 /* ═══ api 3.62 · CAMBIO DE LO CONTRATADO POR REVISAR (duda 2 · B, Álvaro 28 oct) ═══
    Cuando un cliente que ya existe firma una propuesta nueva, lo que cambia (servicios o insumos) llega aquí.
    No cuenta para programar hasta que Logística lo confirma con la fecha desde la que empieza.
@@ -26605,7 +26710,7 @@ s49GuardarEd_ = (function(o){ return function(){
 }; })(s49GuardarEd_);
 </script>
 
-<style id="estilo-363">
+<style data-of id="estilo-363">
 /* 3.63 · pantalla Vehículos */
 .vh-cab{display:flex;justify-content:space-between;gap:14px;align-items:flex-end;margin:4px 0 12px;flex-wrap:wrap}.vh-cab h2{margin:0;font-size:22px;color:var(--ini-navy,#14306b);font-weight:900}
 .vh-s{font-size:12px;color:var(--ini-gris,#5e6b7e);font-weight:600;line-height:1.4}.vh-s b{color:var(--ini-navy,#14306b)}
@@ -26637,7 +26742,7 @@ s49GuardarEd_ = (function(o){ return function(){
 .vh-cab .pl-btn{white-space:nowrap}
 .fl-grid>div>.vh-cab{margin-top:0}
 </style>
-<script id="js-363">
+<script data-of id="js-363">
 /* ═════════════════════════════════════════════════════════════════
    3.63 · PANTALLA «VEHÍCULOS»: la entrada a la hoja de vida (Maqueta_vehiculos, aprobada por Álvaro el 28 oct)
    · La pestaña Camiones pasa a llamarse Vehículos. Una tarjeta por vehículo, como perfil: foto (o su dibujo con «Subir foto»),
@@ -26753,7 +26858,7 @@ window.VH_ = VH; window.vhLista_ = vhLista_; window.vhRepintar_ = vhRepintar_;
 </script>
 
 
-<style id="estilo-371">
+<style data-of id="estilo-371">
 /* Logística 3.71 · avisos a clientes: accesos discretos (mismo trazo de línea que los demás íconos) y panel lateral */
 html body .p43-tira button.avz-acc{flex:none;margin-left:auto;position:sticky;right:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;align-self:stretch;padding:0 13px;border:1px solid #e1e6ee;background:#fff;border-radius:12px;color:#667489;font:800 12px Archivo,sans-serif;cursor:pointer;box-shadow:-12px 0 10px -4px #fff;transition:border-color .15s,color .15s,background .15s}
 html body .p43-tira button.avz-acc svg,#pl42 .p42-ru .q button.avz-sem svg,#menu-sup .ic svg.avz-m{flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -26782,7 +26887,7 @@ html body .p43-tira button.avz-acc.sin{opacity:.55}html body .p43-tira button.av
 body.avz-abierto{overflow:hidden}
 @media (max-width:640px){html body .p43-tira button.avz-acc{padding:0 10px}html body .p43-tira button.avz-acc .t{display:none}#avz-dr .avz-dr-p{width:100%}}
 </style>
-<script id="js-371">
+<script data-of id="js-371">
 /* ═══ Logística 3.71 · Avisos a clientes ═════════════════════════════════════════════════════════
    El panel de avisos (mensaje de WhatsApp con la hora de cada cliente, quién confirmó, quién pidió otro día) se
    colgaba del encabezado de la ruta del Planificador. Con el Día nuevo (3.43) ese encabezado ya no existe, y el
@@ -26868,7 +26973,7 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
 ["p42Pintar_", "p43Dia_", "plPintar_", "plPintarRuta_"].forEach(con_);
 })();
 </script>
-<script id="js-369">
+<script data-of id="js-369">
 /* ═══ api 3.69 · Licitaciones 4d · el alta de una sede de licitación en Logística ═══
    La tarjeta del alta dice que viene de una licitación, su contrato y lo que falta (refrendo u orden de proceder) y quién lo
    confirmó en Mercadeo. Si falta algo, aprobarla pide confirmarlo con su nombre: la sede nace sin fecha de inicio y no se
@@ -26933,14 +27038,14 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
 
 </script>
 
-<style id="estilo-372">
+<style data-of id="estilo-372">
 /* Logística 3.72 · estatus del cliente: «Programado» no es rojo (azul de la marca, igual que los demás estados de información) */
 .pl-dot.programados{background:#fff;box-shadow:inset 0 0 0 2px #14306b}
 .c44-ch.pg{background:#e6edf9;color:#14306b}
 .c44-f .px b.pg{color:#14306b}
 .p42-tg h4.pg{color:#14306b}.p42-tc.pg{background:#f1f5fb}.p42-tc em.pg{color:#14306b;font-style:normal;font-weight:700}
 </style>
-<script id="js-372">
+<script data-of id="js-372">
 /* ═══ Logística 3.72 · la lista de Clientes se actualiza sola ═══════════════════════════════
    Al recoger o prestar el servicio, el servidor ya recalcula el estatus en el mismo guardado; la pantalla de
    Logística, en cambio, solo lo veía al recargar. Ahora la lista se vuelve a pedir (sin parpadeo) al volver a la
@@ -26958,7 +27063,7 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
      Una página con una franja de 7 cifras en vez de pestañas: Resumen · Lo recogido · Por cliente · Tiempos ·
      GPS de la ruta (Estudiar la ruta completa) · Comparar conductores · Carga de trabajo. Cierre, Estudiar y
      Comparar se reutilizan adentro. Colores solo con variables de tema.css (reglas de Diseño 3.87). -->
-<style id="estilo-ca386">
+<style data-of id="estilo-ca386">
 #ca-cuerpo{--ca-azul:var(--tm-navy2,#14306b);--ca-comp:var(--tm-verde-marca,#8fd46a);--ca-suave:var(--tm-cielo,#e3f1ff);--ca-barra:color-mix(in srgb,var(--tm-navy2,#14306b) 25%,var(--tm-tarjeta,#fff))}
 #pantalla-cierre.ca-on #cr-cond{display:none}
 .ca-fr{display:grid;grid-template-columns:120px repeat(7,minmax(0,1fr));background:var(--tm-tarjeta,#fff);border:1px solid var(--tm-linea,#e1e6ee);border-radius:var(--tm-radio,14px);box-shadow:0 1px 2px rgba(20,48,107,.05),0 8px 24px rgba(20,48,107,.05);margin:4px 0 14px;overflow:hidden}
@@ -27015,7 +27120,7 @@ function con_(nombre){ var o = window[nombre]; if(typeof o !== "function") retur
 @media (prefers-reduced-motion:reduce){#ca-cuerpo *{transition:none!important}#ca-cuerpo .ca-c,#ca-cuerpo .ca-fr,#ca-cuerpo .fd{opacity:1!important;transform:none!important}#ca-cuerpo .bx,#ca-cuerpo .hz{transform:none!important}#ca-cuerpo .ln,#ca-cuerpo .rgd{stroke-dashoffset:0!important}}
 @media (max-width:900px){.ca-fr{grid-template-columns:110px repeat(7,minmax(150px,1fr));overflow-x:auto}.ca-g2,.ca-g11{grid-template-columns:1fr}.ca-n{font-size:22px}}
 </style>
-<script>
+<script data-of>
 /* ═══ api 3.86a · Cierre y análisis de rutas ═══ */
 var CA = { d: null, parte: "res", rango: 2, vuelo: false, cargadoDe: "" };
 var CA_IC = { bar: '<path d="M5 20V10M12 20V4M19 20v-7"/>', kg: '<path d="M6 8h12l-1.5 11h-9z"/><path d="M9 8a3 3 0 0 1 6 0"/>', ok: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
@@ -27488,7 +27593,7 @@ mostrarTab = (function(o){ return function(tab){
   document.addEventListener("mousemove", function(e){ var x = e.target && e.target.closest && e.target.closest("#ca-cuerpo [data-tip]"); if(x && x.getAttribute("data-tip")){ t.textContent = x.getAttribute("data-tip"); t.style.left = (e.clientX + 12) + "px"; t.style.top = (e.clientY - 34) + "px"; t.style.opacity = 1; } else t.style.opacity = 0; }); })();
 </script>
 
-<script id="js-398">
+<script data-of id="js-398">
 /* 3.98 · Frecuencia y programación son estados distintos en Mes, Semana y Día. */
 var F398 = { todos: false, abierta: true, datos: null, contexto: '' };
 function p398Fecha_(f) { return /^\d{4}-\d{2}-\d{2}$/.test(String(f || '')) ? String(f) : ''; }
@@ -27887,7 +27992,7 @@ p42Pintar_ = (function(original){ return function(){ var r = original.apply(this
 p43Mes_ = (function(original){ return function(){ var r = original.apply(this, arguments); if(P42.vista === 'mes') pv26Mes_(); return r; }; })(p43Mes_);
 
 </script>
-<script id="js-399">
+<script data-of id="js-399">
 /* 3.99 · Un editor, dos vistas de trabajo y cambios pendientes compartidos. */
 var P399 = { dia: 'plan', semana: 'plan', ampliada: false, pendientes: {}, basesSemana: new WeakMap(), basesMes: new WeakMap() };
 function p399Copia_(x){ return JSON.parse(JSON.stringify(x)); }
@@ -28017,7 +28122,7 @@ window.addEventListener('keydown',function(e){if(e.key==='Escape'&&P399.ampliada
 window.addEventListener('beforeunload',function(e){p399Capturar_();if(Object.keys(P399.pendientes).length){e.preventDefault();e.returnValue='';}});
 
 </script>
-<script id="js-3100">
+<script data-of id="js-3100">
 /* 3.100 · Las listas crecen con el documento; el mapa usa el alto de la ventana. */
 var P3100 = { resumen: false };
 function p3100Resumen_(){P3100.resumen=!P3100.resumen;p3100Montar_();}
@@ -28069,8 +28174,8 @@ window.addEventListener('resize',p399Alto_);
 </script>
 <script src="recibos-canales3107.js?v=3198"></script>
 <script src="recibos-ficha.js"></script>
-<script src="recibos-lote.js?v=3115"></script>
-<script src="recibos-empresa.js"></script>
+<script data-of src="recibos-lote.js?v=3115"></script>
+<script data-of src="recibos-empresa.js"></script>
 <script>
 (function(mostrarOriginal){
   mostrarTab = function(tab){
@@ -28092,69 +28197,69 @@ window.addEventListener('resize',p399Alto_);
 </script>
 
 <!-- 3.120 · Calendario panorámico, solo lectura; opción A aprobada por Álvaro. -->
-<script id="js-3120" src="calendario3120.js?v=3185"></script>
+<script data-of id="js-3120" src="calendario3120.js?v=3185"></script>
 
 <!-- 3.119a · Actividades recibidas en Mi día de Logística -->
-<script id="js-3119a-agenda" src="agenda-logistica3119a.js?v=3119a"></script>
+<script data-of id="js-3119a-agenda" src="agenda-logistica3119a.js?v=3119a"></script>
 <!-- 3.155 · Combustible por ruta, en Cierre y análisis. Maqueta aprobada por Álvaro el 25 dic. -->
-<script src="combustible-rutas.js?v=3183"></script>
+<script data-of src="combustible-rutas.js?v=3183"></script>
 
 <!-- 3.133 · Eco, el agente de Logística (fase 1): reemplaza al asistente de rutas; maqueta v2 aprobada por Álvaro el 16 dic. -->
-<link id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3150">
-<link id="estilo-3150" rel="stylesheet" href="eco-ui.css?v=3176">
-<script id="js-3150" src="eco-ui.js?v=eco320"></script>
-<script id="js-3133" src="eco3133.js?v=3170"></script>
+<link data-of id="estilo-3133" rel="stylesheet" href="eco3133.css?v=3150">
+<link data-of id="estilo-3150" rel="stylesheet" href="eco-ui.css?v=3176">
+<script data-of id="js-3150" src="eco-ui.js?v=eco320"></script>
+<script data-of id="js-3133" src="eco3133.js?v=3170"></script>
 
 <!-- 3.143 · Diseño único de Logística: menú por grupos, mismo encabezado y mismos botones. Maqueta aprobada por Álvaro el 24 dic. -->
-<link id="estilo-3143" rel="stylesheet" href="logistica-diseno.css?v=3143">
-<script id="js-3143" src="logistica-diseno.js?v=3188"></script>
+<link data-of id="estilo-3143" rel="stylesheet" href="logistica-diseno.css?v=3143">
+<script data-of id="js-3143" src="logistica-diseno.js?v=3188"></script>
 
 <!-- 3.144 y 3.145 · Avisos a clientes, pantalla propia; desde la 3.145, centro de despacho en tres columnas. Maqueta aprobada por Álvaro el 25 dic. -->
-<link id="estilo-3145" rel="stylesheet" href="avisos-clientes.css?v=3150">
-<script id="js-3145" src="avisos-clientes.js?v=3170"></script>
+<link data-of id="estilo-3145" rel="stylesheet" href="avisos-clientes.css?v=3150">
+<script data-of id="js-3145" src="avisos-clientes.js?v=3170"></script>
 
 <!-- 3.147 · Planificar 2.0: Semana, Día y Mes con mapa, recorrido y prueba. Va al final porque vuelve a pintar esas tres vistas. Maqueta aprobada por Álvaro el 25 dic. -->
-<link id="estilo-3157" rel="stylesheet" href="mapa-dia.css?v=3191">
-<link id="estilo-3147" rel="stylesheet" href="planificar-2.css?v=3154">
-<script id="js-3147" src="planificar-2.js?v=3157"></script>
+<link data-of id="estilo-3157" rel="stylesheet" href="mapa-dia.css?v=3191">
+<link data-of id="estilo-3147" rel="stylesheet" href="planificar-2.css?v=3154">
+<script data-of id="js-3147" src="planificar-2.js?v=3157"></script>
 
 <!-- 3.185 · Calendario: quién va, quién falta y qué quedó sin hacer. Va después de calendario3120.js, que le da la ficha de la ruta y los permisos. Maqueta aprobada por Álvaro el 28 dic. -->
-<link id="estilo-3185" rel="stylesheet" href="calendario-mes.css?v=3185">
-<script id="js-3185" src="calendario-mes.js?v=3185"></script>
+<link data-of id="estilo-3185" rel="stylesheet" href="calendario-mes.css?v=3185">
+<script data-of id="js-3185" src="calendario-mes.js?v=3185"></script>
 <!-- 3.157 · Mapa del día, con el mapa grande de Planificar. Va después de planificar-2.js porque usa sus piezas. Maqueta aprobada por Álvaro el 25 dic. -->
-<script id="js-3157" src="mapa-dia.js?v=3191"></script>
+<script data-of id="js-3157" src="mapa-dia.js?v=3191"></script>
 
 <!-- 3.159 · Inicio de Logística, el Tablero. Va al final: reemplaza el Inicio de la computadora y «Mi día» del teléfono. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3159" rel="stylesheet" href="tablero-inicio.css?v=3163">
-<script id="js-3159" src="tablero-inicio.js?v=3188"></script>
+<link data-of id="estilo-3159" rel="stylesheet" href="tablero-inicio.css?v=3163">
+<script data-of id="js-3159" src="tablero-inicio.js?v=3188"></script>
 
 <!-- 3.161 · Entregas a planta, la línea (antes Disposición final). Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3161" rel="stylesheet" href="entregas-planta.css?v=3170">
-<script id="js-3161" src="entregas-planta.js?v=3170"></script>
+<link data-of id="estilo-3161" rel="stylesheet" href="entregas-planta.css?v=3170">
+<script data-of id="js-3161" src="entregas-planta.js?v=3170"></script>
 
 <!-- 3.163 · Clientes: la situación de cada uno, su ritmo de visitas y la ficha al lado. Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3163" rel="stylesheet" href="clientes-logistica.css?v=3163">
-<script id="js-3163" src="clientes-logistica.js?v=3170"></script>
+<link data-of id="estilo-3163" rel="stylesheet" href="clientes-logistica.css?v=3163">
+<script data-of id="js-3163" src="clientes-logistica.js?v=3170"></script>
 
 <!-- 3.164 · Recibos: cada recibo es una hoja y se ve dónde se quedó; el envío automático se maneja aquí. Usa las piezas de planificar-2.js. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3200">
-<script id="js-3164" src="recibos-envio.js?v=3200"></script>
-<link id="estilo-3165" rel="stylesheet" href="gps-ruta.css?v=3165">
-<script id="js-3165" src="gps-ruta.js?v=3183"></script>
+<link data-of id="estilo-3164" rel="stylesheet" href="recibos-envio.css?v=3200">
+<script data-of id="js-3164" src="recibos-envio.js?v=3200"></script>
+<link data-of id="estilo-3165" rel="stylesheet" href="gps-ruta.css?v=3165">
+<script data-of id="js-3165" src="gps-ruta.js?v=3183"></script>
 
 <!-- 3.166 · Flota y mantenimiento: la ficha de cada camión, con su foto o en 3D, y la hoja del mecánico que se llena sola. Maqueta aprobada por Álvaro el 26 dic. -->
-<link id="estilo-3166" rel="stylesheet" href="flota-ficha.css?v=3166">
-<script id="js-3166" src="flota-ficha.js?v=3166"></script>
+<link data-of id="estilo-3166" rel="stylesheet" href="flota-ficha.css?v=3166">
+<script data-of id="js-3166" src="flota-ficha.js?v=3166"></script>
 
 <!-- 3.188 · Inventario: lo que hay, los pedidos, las entregas con su constancia F-SST-01 y los movimientos. Maqueta aprobada por Álvaro el 28 dic. -->
-<link id="estilo-3188" rel="stylesheet" href="inventario.css?v=3188">
-<script id="js-3188e" src="epp-acta.js?v=3188"></script>
-<script id="js-3188" src="inventario.js?v=3188"></script>
+<link data-of id="estilo-3188" rel="stylesheet" href="inventario.css?v=3188">
+<script data-of id="js-3188e" src="epp-acta.js?v=3188"></script>
+<script data-of id="js-3188" src="inventario.js?v=3188"></script>
 
 <!-- 3.168 · Constancia de visita: cuando no hay desecho o no se pudo recolectar. Va al final porque se monta sobre la parada del conductor. Maqueta aprobada por Álvaro el 27 dic. -->
 <link id="estilo-3168" rel="stylesheet" href="visita-conductor.css?v=3168">
 <script id="js-3168c" src="constancia.js?v=3168"></script>
-<script id="js-3168" src="visita-conductor.js?v=3168"></script>
+<script id="js-3168" src="visita-conductor.js?v=3202"></script>
 <link id="css-3199" rel="stylesheet" href="conductor-dia.css?v=3199" media="not all">
 <script id="js-3199" src="conductor-dia.js?v=3199"></script>
 </body>
