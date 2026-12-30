@@ -1,6 +1,6 @@
 /* ECOVSA · Los avisos del Buzón (3.167): de lo que entrega el servidor sale una lista igual en todos los módulos.
    Cada aviso dice de quién viene, qué pide, qué se puede hacer y qué prueba lo acompaña. buzon-uno.js los muestra.
-   Los comprobantes, facturas y dudas de pago del portal son de Cobros: aquí no salen. */
+   Los comprobantes, facturas y dudas de pago del portal son de Cobros: los pone buzon-cobros.js (3.208) y solo salen en Cobros. */
 (() => {
   'use strict';
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -238,7 +238,7 @@
   }
 
   window.BuzonAvisos = {
-    todos(X) { HOY = X.hoy; return logistica(X).concat(agenda(X)); },
+    todos(X) { HOY = X.hoy; return (window.BuzonCobros ? window.BuzonCobros.avisos(X) : []).concat(logistica(X), agenda(X)); },
     largo: (f, hoy) => { HOY = hoy || HOY; return largo(f); }, hora, cap, suma, dias, uno, nom1, firma, AREA
   };
 })();
