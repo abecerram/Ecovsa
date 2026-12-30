@@ -45,6 +45,8 @@ body{font-family:'Archivo',system-ui,sans-serif;background:var(--fondo,#eef2f7);
 .cert .agua{position:absolute;right:-60px;top:330px;width:420px;opacity:.05;pointer-events:none}
 .cert .reemp{position:absolute;top:420px;left:0;right:0;text-align:center;transform:rotate(-18deg);font-size:58px;font-weight:900;color:rgba(180,35,24,.16);letter-spacing:6px;pointer-events:none}
 @media (max-width:840px){.marco{transform-origin:0 0}}
+/* miniatura dentro del portal (&mini=1): solo la hoja, a todo el ancho */
+html.mini,html.mini body{background:#fff;padding:0;overflow:hidden}html.mini .barra,html.mini #nota{display:none!important}html.mini .marco{margin:0;box-shadow:none;transform-origin:0 0}html.mini .aviso{border:0;margin:0;padding:40% 16px 0}
 @media print{
   body{background:#fff;padding:0}.barra,.nota-p,.aviso{display:none!important}
   .marco{margin:0;box-shadow:none;width:auto;transform:none!important}
@@ -398,7 +400,8 @@ function $(i){return document.getElementById(i);}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function q(k){ var m=(location.search||"").match(new RegExp("[?&]"+k+"=([^&]+)")); return m?decodeURIComponent(m[1]):""; }
 function aviso(t){ $("app").style.display="none"; var a=$("aviso"); a.style.display="block"; a.innerHTML=t; }
-function ajustar(){ var m=$("marco"); if(!m) return; var w=Math.min(816, document.documentElement.clientWidth-16); var s=w/816; m.style.transform=s<1?"scale("+s+")":""; m.style.height=s<1?Math.round(1056*s)+"px":""; m.style.marginLeft=s<1?"8px":""; }
+var MINI=q("mini")==="1"; if(MINI) document.documentElement.classList.add("mini");
+function ajustar(){ var m=$("marco"); if(!m) return; if(MINI){ var z=document.documentElement.clientWidth/816; m.style.transform="scale("+z+")"; m.style.height=Math.round(1056*z)+"px"; return; } var w=Math.min(816, document.documentElement.clientWidth-16); var s=w/816; m.style.transform=s<1?"scale("+s+")":""; m.style.height=s<1?Math.round(1056*s)+"px":""; m.style.marginLeft=s<1?"8px":""; }
 function pintar(r){
   var E=DOCE.empresa(r.empresa), N=(r.empresa&&r.empresa.normas)||{}, c=r.cliente, F=function(v){return esc(DOCE.fecha(v));};
   var ruc=c.ruc?esc(c.ruc)+(c.dv?" DV "+esc(c.dv):""):"—";
