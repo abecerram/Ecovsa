@@ -15,7 +15,7 @@ function rpc(fn){var a=[].slice.call(arguments,1);return new Promise(function(ok
 var MO=leerLocal('ecovsa_modelos',{})||{},NOM={hino:'Hino 300',dmax:'Isuzu D-Max'},tl=0,mal=false;
 /* las líneas se piden una vez, solo para el conductor; mientras llegan queda el lugar, y si no llegan sale el dibujo de siempre */
 function trae(){if(window.CAMLIN||tl)return;tl=1;var e=document.createElement('script');e.src='camion-lineas.js?v=3212';e.onload=repinta;e.onerror=function(){e.remove();mal=true;repinta();setTimeout(function(){tl=0;},30000);};document.head.appendChild(e);}
-function repinta(){try{var c=q1('#dz .cm-d');if(D.v==='jornada'&&c){c.innerHTML=dib(CM.cara);pintaMarcas();}if(q1('.cm-rv')){q1('.cm-rv .cm-iz .cm-d').innerHTML=dib(act().v,1);qa('.cm-rv [data-veh]').forEach(function(b){var g=q1('svg',b);if(g)g.outerHTML=dib('der',1,b.dataset.veh,1);});pinta1();}else if(q1('.cm-bq'))pintaBloqueo();}catch(e){console.error(e);}}
+function repinta(){try{var c=q1('#dz .cm-d');if(D.v==='jornada'&&c){c.innerHTML=dib(CM.cara);pintaMarcas();}if(q1('.cm-rv')){q1('.cm-rv .cm-iz .cm-d').innerHTML=dib(act().v,1);qa('.cm-rv [data-veh]').forEach(function(b){var g=q1('svg',b);if(g)g.outerHTML=dib('der',1,b.dataset.veh,1);});pinta1();}else if(q1('.cm-bq'))pintaBloqueo();if(CM.llega)CM.llega();}catch(e){console.error(e);}}
 function modelo(p){var v=((window.FLOTA||{}).vehiculos||[]).filter(function(x){return x.placa===p;})[0];if(v){var m=NOM[v.modelo3d]?v.modelo3d:/hino/i.test(v.marca)?'hino':/d-?max/i.test(v.marca)?'dmax':'gen';if(MO[p]!==m){MO[p]=m;guardarLocal('ecovsa_modelos',MO);}}return MO[p]||'';}
 function nombre(v){return v.marca||NOM[modelo(v.placa)]||'';}
 function cuatro(){return modelo(CM.veh)==='dmax';}
@@ -238,7 +238,7 @@ function tras(){try{var a=JORNADA&&!JORNADA.cerrada&&(!JV||JV.vista==='tablero'|
 cambio('pintarAntesDeSalir_',function(){pintaRV(false);});cambio('pintarCierre_',function(){pintaRV(true);});cambio('pintarBloqueo_',pintaBloqueo);cambio('pintarJornadaCerrada_',pintaCerrada);
 [['abrirHojaCombustible_',hojaComb],['verMiRevision_',hojaRevision],['abrirHojaFalla_',function(p,pr,m){if(!p&&m==='ruta')return hojaPartes();hojaFalla({modo:m||'ruta',p:p});}]].forEach(function(x){var o=window[x[0]];window[x[0]]=function(){return CM.on&&D.on?x[1].apply(this,arguments):o.apply(this,arguments);};});
 CM.limpia=function(){var c=$i('caja-jornada');if(c){c.classList.remove('cm-caja');c.onclick=c.oninput=c.onpointerdown=c.onpointermove=c.onpointerup=c.onpointercancel=null;c.innerHTML='';}CM.cara='';CM.ab={};RV.paso='';RV.cie=null;clearTimeout(RV.t);};
-CM.falla=function(z){tocaZona(z);};
+CM.falla=function(z){tocaZona(z);};CM.dib=dib;CM.nombre=nombre;CM.modelo=modelo;
 CM.lista=function(){setTimeout(trae,6000);};if(D.on)CM.lista();
 addEventListener('resize',function(){var c=q1('.cm-rv');if(c)setTimeout(function(){X.segs(c);},130);});
 })();
