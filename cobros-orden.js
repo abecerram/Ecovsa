@@ -1,5 +1,4 @@
-/* Cobros 3.184 · el orden de la casa: menú corto, Cobros al Estado dentro de Cartera, «Por facturar» dentro de Facturas
-   y pagos, y Ajustes con tres pestañas (Cómo cobramos, Asistente y Datos). Prefijo or-. */
+/* Cobros 3.184 · el orden de la casa: menú corto, Cobros al Estado dentro de Cartera, y Ajustes con tres pestañas (Cómo cobramos, Asistente y Datos). Prefijo or-. */
 (function () {
   'use strict';
   var h = Cob2.h, $ = h.$, $$ = h.$$, esc = h.esc, ic = h.ic, D = h.D, fl = h.fl, pl = h.pl, may = h.may, S = { aj: 'como', rg: 0, pag: 0, ct: 0 };
@@ -49,9 +48,11 @@
 
   /* ═══ MENÚ CORTO ═══
      Lo que sale del menú sigue existiendo: es una pestaña o se abre desde la ficha del cliente, y sus direcciones viejas llevan ahí. */
-  var PA = { pfac: 'facturas', pagadores: 'cartera', asis: '' };
-  MK.op.paginas.forEach(function (p) { if (/^(estado|pfac|pagadores|planes)$/.test(p.id)) p.oculto = true; if (p.id === 'lote') p.n = 'Cargar'; if (p.id === 'esc') { p.n = 'Ajustes'; p.i = 'ajustes'; } });
+  var PA = { pagadores: 'cartera', asis: '' };
+  MK.op.paginas.forEach(function (p) { if (/^(estado|pagadores|planes)$/.test(p.id)) p.oculto = true; if (p.id === 'lote') p.n = 'Cargar'; if (p.id === 'esc') { p.n = 'Ajustes'; p.i = 'ajustes'; } });
   MK.op.paginas = MK.op.paginas.filter(function (p) { return !/^(estado|planes)$/.test(p.id); });
+  /* 3.206: Por facturar tiene su lugar en el menú, la primera de Documentos */
+  (function () { var L = MK.op.paginas, i = L.map(function (p) { return p.id; }).indexOf('pfac'), x = L.splice(i, 1)[0]; x.i = 'documento'; L.splice(L.map(function (p) { return p.id; }).indexOf('facturas'), 0, x); })();
   function menu() { var a = PA[MK.seccion]; if (a == null) return; ['#mnav', '#mtabs'].forEach(function (s) { var z = $(s); if (!z) return; var x = z.querySelector('a[href="#' + MK.seccion + '"]'), y = a && z.querySelector('a[href="#' + a + '"]'); if (x) x.remove(); if (y) y.classList.add('on'); }); }
   var ir0 = MK.ir; MK.ir = function (id, s) {
     if (id === 'estado') { Car.S.tab = 'est'; id = 'cartera'; }
