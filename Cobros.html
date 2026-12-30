@@ -1564,123 +1564,11 @@ function recargarPF(manual) {
   MK.repintar();
 }
 window.addEventListener('focus', function () { if (PF && PF.r) recargarPF(false); });
-function vParaFacturar() {
-  if (!PF_MES) PF_MES = MK.masMeses(MK.hoy.slice(0, 8) + '01', -1).slice(0, 7);
-  var meses = [0, -1, -2].map(function (n) { return MK.masMeses(MK.hoy.slice(0, 8) + '01', n).slice(0, 7); }).reverse();
-  var consultando = !PF || PF.mes !== PF_MES || !PF.r;
-  var listo = !consultando && PF.r.ok;
-  var acciones = '<button class="btn" id="pf-actualizar" onclick="recargarPF(true)"' + (consultando ? ' disabled' : '') + '><span aria-hidden="true">⟳</span> ' + (consultando ? 'Actualizando…' : 'Actualizar reporte') + '</button>';
-  acciones += '<button class="btn" onclick="imprimirPF()"' + (!listo ? ' disabled' : '') + '>' + MK.ic('imprimir', 16) + 'Imprimir</button>' +
-    '<button class="btn" onclick="csvPF()"' + (!listo || !PF.solListo ? ' disabled' : '') + '>' + MK.ic('bajar', 16) + 'Descargar para contabilidad</button>';
-  var h = MK.cabeza('Para facturar', 'Lo que hay que facturar del mes, desde las recolecciones y el plan de cada cliente. Es el reporte que va a contabilidad.',
-    MK.chips(meses.map(function (m) { return [m, MK.mesNombre(m).replace(/^./, function (x) { return x.toUpperCase(); }) + (m === MK.hoy.slice(0, 7) ? ' (en curso)' : '')]; }), PF_MES, 'mesPF') + acciones);
-  if (!PF || PF.mes !== PF_MES) {
-    var pedido = PF = { mes: PF_MES, r: null, manual: PF_MANUAL };
-    PF_MANUAL = false;
-    var d1 = pedido.mes + '-01', d2 = MK.masDias(MK.masMeses(d1, 1), -1);
-    var recibir = function (r) {
-      if (PF !== pedido || PF_MES !== pedido.mes) return;
-      pedido.r = r || { ok:false, error:'No se pudo consultar el reporte.' };
-      if (MK.seccion === 'pfac') {
-        MK.repintar();
-        if (pedido.manual && pedido.r.ok) MK.aviso('Reporte actualizado');
-      }
-    };
-    MK.api('api_paraFacturar', MK.pin, d1, d2).then(recibir, function () { recibir({ ok:false, error:'No se pudo consultar el reporte.' }); });
-    return h + '<div class="cargando">Calculando lo del mes…</div>';
-  }
-  var r = PF.r;
-  if (!r) return h + '<div class="cargando">Calculando lo del mes…</div>';
-  if (!r.ok) return h + '<div class="aviso rj">' + MK.esc(r.error || 'No se pudo') + '</div>';
-  var t = r.totales;
-  h += MK.kpis([{ e: 'Titulares', v: t.titulares, s: t.visitas + ' visitas · ' + MK.num(t.kg) + ' kg' }, { e: 'A facturar', v: D(t.total), s: 'plan ' + D(t.plan) + ' + excedente ' + D(t.exceso) + ' + ITBMS' }, { e: 'Se cobra', v: D(t.aCobrar), s: t.retenedores ? t.retenedores + ' retienen ' + D(t.retiene) : 'sin retenciones' }, { e: 'Incompletos', v: t.incompletos, s: t.incompletos ? 'sin ficha o sin tarifa' : 'todo con tarifa', c: t.incompletos ? 'warn' : '' }]);
-  if (t.sinRegla) h += '<div class="nota am" style="margin:0 0 12px"><b>' + t.sinRegla + (t.sinRegla === 1 ? ' línea no tiene' : ' líneas no tienen') + ' regla de cobro.</b> Se calculan como siempre, con lo que dice su ficha. La regla la pone Mercadeo en la hoja del cliente («Cobro y certificados»); si algo no cuadra, pídale el cambio.</div>';   // api 3.56
-  h += MK.tabla(['Titular', 'Puntos', 'Visitas', '>Kg', 'Cobro', '>Subtotal', '>ITBMS', '>Total', 'Aviso'], r.lineas.map(function (l) {
-    return ['<b>' + MK.esc(l.titular) + '</b>' + (l.ruc ? '<small>RUC ' + MK.esc(l.ruc) + '</small>' : '') + reglaPF(l), l.puntos.length, l.visitas, MK.num(l.kg, 1), MK.esc(l.detalleCobro), D(l.subtotal), D(l.itbms), D(l.total), l.aviso ? '<span class="chipx warn">' + MK.esc(l.aviso) + '</span>' : ''];
-  }), { pie: ['<b>Total</b>', '', t.visitas, MK.num(t.kg, 1), '', D(t.subtotal), D(t.itbms), D(t.total), ''] });
-  return h + solidosPF();
-}
-/* api 3.17 · Desechos sólidos: su propio plan (cuota por sucursal + visita + tonelada + mínimo), aparte de peligrosos */
-function solidosPF() {
-  if (!PF.solPedido) {
-    var pedido = PF; pedido.solPedido = true;
-    var recibir = function (r) {
-      if (PF !== pedido || PF_MES !== pedido.mes) return;
-      pedido.sol = r || { ok:false };
-      pedido.solListo = true;
-      if (MK.seccion === 'pfac') MK.repintar();
-    };
-    MK.api('api_dsoParaFacturar', MK.pin, pedido.mes).then(recibir, function () { recibir({ ok:false }); });
-    return '';
-  }
-  var r = PF.sol;
-  if (r && r.ok === false) return '<p class="small muted">La descarga incluye solo desechos peligrosos. Pulsa «Actualizar reporte» para volver a consultar Desechos sólidos.</p>';
-  if (!r || !r.filas || !r.filas.length) return '';
-  var raiz = location.href.replace(/[^/]*([?#].*)?$/, '');
-  /* los clientes en prueba se ven, pero no suman ni van a contabilidad */
-  var tot = r.filas.filter(function (f) { return f.factura !== false; }).reduce(function (a, f) { a.v += f.visitas; a.kg += f.kg; a.s += f.subtotal; a.i += f.itbms; a.t += f.total; return a; }, { v: 0, kg: 0, s: 0, i: 0, t: 0 });
-  return '<h3 style="margin:22px 0 4px">Desechos sólidos</h3><div class="small muted" style="margin-bottom:8px">Su propio plan: cuota mensual por sucursal + por visita + por tonelada pesada en báscula, con el mínimo del mes. El reporte de cada cliente se abre con su enlace.</div>' +
-    MK.tabla(['Cliente', 'Puntos', 'Visitas', '>Kg', 'Cobro', '>Subtotal', '>ITBMS', '>Total', 'Reporte'], r.filas.map(function (f) {
-      return ['<b>' + MK.esc(f.nombre) + '</b>' + (f.ruc ? '<small>RUC ' + MK.esc(f.ruc) + '</small>' : '') + (f.aviso ? '<br><span class="chipx warn">' + MK.esc(f.aviso) + '</span>' : ''), f.puntos, f.visitas, MK.num(f.kg, 0), '<small>' + MK.esc(f.lineas.map(function (l) { return l.concepto; }).join(' + ')) + '</small>',
-        D(f.subtotal), D(f.itbms) + (f.retencion ? '<small>retiene ' + D(f.retencion) + '</small>' : ''), D(f.total), '<a class="btn sm" href="' + MK.esc(raiz + f.enlaceReporte) + '" target="_blank" rel="noopener">Ver</a>'];
-    }), { pie: ['<b>Total sólidos</b>', '', tot.v, MK.num(tot.kg, 0), '', D(tot.s), D(tot.i), D(tot.t), ''] });
-}
-/* api 3.56 · la regla de cobro de la empresa (la pone Mercadeo en «Cobro y certificados»; Cobros la ve) */
-function reglaPF(l) {
-  if (l.sinRegla) return '<br><span class="chipx warn" title="Mercadeo la pone en la hoja del cliente, «Cobro y certificados»">Sin regla de cobro</span>';
-  var texto = textoReglaPF(l);
-  return texto ? '<small>' + MK.esc(texto) + '</small>' : '';
-}
+/* 3.207: la página y la hoja para imprimir están en cobros-facturar.js; aquí queda la descarga */
 function textoReglaPF(l) {
   var g = l.regla;
   if (!g) return l.sinRegla ? 'Sin regla de cobro' : '';
   return [g.texto, g.correo ? 'Se manda a ' + g.correo : '', g.pago ? g.pago + (g.dias ? ' · ' + g.dias + ' días' : '') : ''].filter(Boolean).join(' · ');
-}
-function mesPF(m) { PF_MES = m; MK.repintar(); }
-/* El reporte «Para facturar» en una hoja para imprimir o guardar en PDF (mismos datos que la descarga) */
-function imprimirPF() {
-  var r = PF && PF.r; if (!r || !r.ok) return;
-  var E = B().empresa || {}, t = r.totales, U = MK.usuario || {};
-  var w = window.open('', '_blank'); if (!w) { MK.aviso('Permite las ventanas emergentes para ver el reporte.'); return; }
-  var es = MK.esc, d = function (v) { return 'B/. ' + MK.num(v, 2); };
-  var mes = MK.mesNombre(PF.mes).replace(/^./, function (x) { return x.toUpperCase(); });
-  var filas = r.lineas.map(function (l, i) {
-    return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + es(l.titular) + '</b>' + (l.razon && l.razon !== l.titular ? '<br><small>' + es(l.razon) + '</small>' : '') +
-      (l.ruc ? '<br><small>RUC ' + es(l.ruc) + (l.dv ? ' DV ' + es(l.dv) : '') + '</small>' : '<br><small class="falta">sin RUC</small>') +
-      (l.regla ? '<br><small>' + es(textoReglaPF(l)) + '</small>' : l.sinRegla ? '<br><span class="av">sin regla de cobro</span>' : '') + '</td>' +   // api 3.56
-      '<td><small>' + es(l.puntos.map(function (p) { return p.nombre; }).join(' · ')) + '</small></td>' +
-      '<td class="n">' + l.visitas + '</td><td class="n">' + MK.num(l.kg, 1) + '</td><td><small>' + es(l.detalleCobro) + '</small></td>' +
-      '<td class="n">' + d(l.subtotal) + '</td><td class="n">' + d(l.itbms) + '</td><td class="n"><b>' + d(l.total) + '</b></td>' +
-      '<td class="n">' + (l.retiene ? d(l.retiene) : '—') + '</td><td class="n">' + d(l.aCobrar) + '</td>' +
-      '<td><small>' + es((l.recibos || []).join(' ')) + '</small>' + (l.aviso ? '<br><span class="av">' + es(l.aviso) + '</span>' : '') + '</td></tr>';
-  }).join('');
-  var conAviso = r.lineas.filter(function (l) { return l.aviso; }).length;
-  w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Para facturar · ' + es(mes) + '</title><style>' +
-    '@page{size:letter landscape;margin:12mm}' +
-    'body{font:12px/1.4 Archivo,Arial,sans-serif;color:#141c2b;margin:20px auto;max-width:1060px;padding:0 16px}' +
-    '.enc{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #0f2a57;padding-bottom:10px;margin-bottom:12px}' +
-    'h1{font-size:19px;margin:0;color:#0f2a57}.enc small{color:#5b6a80}' +
-    '.res{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}.res div{border:1px solid #d8dee8;border-radius:8px;padding:7px 11px;min-width:130px}.res span{display:block;font-size:10.5px;color:#5b6a80;text-transform:uppercase;letter-spacing:.4px}.res b{font-size:15px}' +
-    'table{width:100%;border-collapse:collapse}th{font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#5b6a80;text-align:left;border-bottom:1.5px solid #0f2a57;padding:6px 5px}' +
-    'td{border-bottom:1px solid #e3e8ef;padding:6px 5px;vertical-align:top}td small{color:#3d4a60}.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}' +
-    'tr{page-break-inside:avoid}tfoot td{border-top:1.5px solid #0f2a57;border-bottom:0;font-weight:700}' +
-    '.av{display:inline-block;margin-top:3px;background:#fff3d6;color:#7a5200;border-radius:4px;padding:1px 6px;font-size:10.5px;font-weight:700}.falta{color:#b3261e}' +
-    '.firmas{display:flex;gap:30px;margin-top:46px}.firmas div{flex:1;border-top:1px solid #141c2b;padding-top:5px;font-size:11.5px}' +
-    '.pie{margin-top:14px;font-size:10.5px;color:#5b6a80}.bt{margin:18px 0}@media print{.bt{display:none}body{margin:0;max-width:none}}' +
-    '</style></head><body>' +
-    '<div class="enc"><div><h1>PARA FACTURAR · ' + es(mes.toUpperCase()) + '</h1><small>Lo que hay que facturar del mes, desde las recolecciones y el plan de cada cliente.</small></div>' +
-    '<div style="text-align:right"><b>' + es(E.razonSocial || 'ECOTERMO DE PANAMA S.A.') + '</b><br><small>' + es(E.comercial || 'ECOVSA') + (E.ruc ? ' · RUC ' + es(E.ruc) + (E.dv ? ' DV ' + es(E.dv) : '') : '') +
-    '<br>Preparado el ' + es(MK.fechaLarga(MK.hoy)) + (U.nombre ? ' · ' + es(U.nombre) : '') + '</small></div></div>' +
-    '<div class="res"><div><span>Titulares</span><b>' + t.titulares + '</b></div><div><span>Visitas</span><b>' + t.visitas + '</b></div><div><span>Kilos</span><b>' + MK.num(t.kg, 1) + '</b></div>' +
-    '<div><span>Subtotal</span><b>' + d(t.subtotal) + '</b></div><div><span>ITBMS</span><b>' + d(t.itbms) + '</b></div><div><span>Total a facturar</span><b>' + d(t.total) + '</b></div>' +
-    '<div><span>Se cobra</span><b>' + d(t.aCobrar) + '</b>' + (t.retenedores ? '<small> · ' + t.retenedores + ' retienen ' + d(t.retiene) + '</small>' : '') + '</div></div>' +
-    '<table><thead><tr><th class="n">#</th><th>Titular · razón social · RUC</th><th>Puntos</th><th class="n">Visitas</th><th class="n">Kg</th><th>Cobro</th><th class="n">Subtotal</th><th class="n">ITBMS</th><th class="n">Total</th><th class="n">Retiene</th><th class="n">A cobrar</th><th>Recibos · aviso</th></tr></thead>' +
-    '<tbody>' + filas + '</tbody><tfoot><tr><td></td><td>Total (' + t.titulares + ')</td><td></td><td class="n">' + t.visitas + '</td><td class="n">' + MK.num(t.kg, 1) + '</td><td></td><td class="n">' + d(t.subtotal) + '</td><td class="n">' + d(t.itbms) + '</td><td class="n">' + d(t.total) + '</td><td class="n">' + (t.retiene ? d(t.retiene) : '—') + '</td><td class="n">' + d(t.aCobrar) + '</td><td></td></tr></tfoot></table>' +
-    (conAviso ? '<div class="pie"><b>' + conAviso + (conAviso === 1 ? ' línea tiene' : ' líneas tienen') + ' aviso:</b> revisarlas antes de facturar.</div>' : '') +
-    '<div class="firmas"><div>Preparó · Cobros</div><div>Revisó</div><div>Recibió · Contabilidad (fecha)</div></div>' +
-    '<div class="pie">Mismo contenido que «Descargar para contabilidad». La factura la emite contabilidad en Sage.</div>' +
-    '<p class="bt"><button onclick="print()">Imprimir o guardar en PDF</button></p></body></html>');
-  w.document.close();
 }
 function csvPF() {
   if (!PF || !PF.r || !PF.r.ok || !PF.solListo) return;
@@ -1934,7 +1822,7 @@ MK.iniciar({
   },
   pintar: function (id) {
     if (id !== 'pfac') PF = null;
-    var V = { pagadores: vPagadores, midia: vMiDia, pv: vPorVencer, seg: vSeguimientos, planes: vPlanes, esc: vEscalera, cartera: vCartera, deudores: vDeudores, facturas: vFacturas, pagos: vPagos, lote: vLote, conc: vConciliar, pfac: vParaFacturar, inco: vIncobrables };
+    var V = { pagadores: vPagadores, midia: vMiDia, pv: vPorVencer, seg: vSeguimientos, planes: vPlanes, esc: vEscalera, cartera: vCartera, deudores: vDeudores, facturas: vFacturas, pagos: vPagos, lote: vLote, conc: vConciliar, inco: vIncobrables };
     V.buzon = vBuzon;   // api 3.19
     V.asis = vAsis;     // api 3.20
     V.estado = E77.vista;   // api 3.77
@@ -2386,7 +2274,7 @@ function iaGuardarAjustes(btn) {
 
 </script>
 <!-- 3.169 · las pantallas nuevas de Cobros (maqueta «Cartera de Cobros con Planes de pago», aprobada el 27 dic 2026). Van al final: se montan sobre la pantalla de siempre. -->
-<link rel="stylesheet" href="cobros-nucleo.css?v=31840"><link rel="stylesheet" href="cobros-dia.css?v=31840"><link rel="stylesheet" href="cobros-inicio.css?v=31840"><link rel="stylesheet" href="cobros-cartera.css?v=31840"><link rel="stylesheet" href="cobros-tablero.css?v=31840"><link rel="stylesheet" href="cobros-asis.css?v=31840"><link rel="stylesheet" href="cobros-facturas.css?v=31840"><link rel="stylesheet" href="cobros-planes.css?v=31840"><link rel="stylesheet" href="cobros-herramientas.css?v=31840"><link rel="stylesheet" href="cobros-carga.css?v=31840"><link rel="stylesheet" href="cobros-ficha.css?v=31840">
-<script src="cobros-fuente.js?v=31840"></script><script src="cobros-nucleo.js?v=31840"></script><script src="cobros-dia.js?v=31840"></script><script src="cobros-inicio.js?v=31840"></script><script src="cobros-cartera.js?v=31840"></script><script src="cobros-tablero.js?v=31840"></script><script src="cobros-asis.js?v=31840"></script><script src="cobros-facturas.js?v=31840"></script><script src="cobros-planes.js?v=31840"></script><script src="cobros-herramientas.js?v=31840"></script><script src="cobros-carga.js?v=31840"></script><script src="cobros-orden.js?v=31840"></script><script src="cobros-ficha.js?v=31840"></script>
+<link rel="stylesheet" href="cobros-nucleo.css?v=31840"><link rel="stylesheet" href="cobros-dia.css?v=31840"><link rel="stylesheet" href="cobros-inicio.css?v=31840"><link rel="stylesheet" href="cobros-cartera.css?v=32070"><link rel="stylesheet" href="cobros-tablero.css?v=31840"><link rel="stylesheet" href="cobros-asis.css?v=31840"><link rel="stylesheet" href="cobros-facturas.css?v=32070"><link rel="stylesheet" href="cobros-planes.css?v=31840"><link rel="stylesheet" href="cobros-herramientas.css?v=31840"><link rel="stylesheet" href="cobros-carga.css?v=31840"><link rel="stylesheet" href="cobros-ficha.css?v=31840"><link rel="stylesheet" href="cobros-facturar.css?v=32070">
+<script src="cobros-fuente.js?v=31840"></script><script src="cobros-nucleo.js?v=32070"></script><script src="cobros-dia.js?v=31840"></script><script src="cobros-inicio.js?v=32070"></script><script src="cobros-cartera.js?v=32070"></script><script src="cobros-tablero.js?v=31840"></script><script src="cobros-asis.js?v=31840"></script><script src="cobros-facturas.js?v=32070"></script><script src="cobros-planes.js?v=31840"></script><script src="cobros-herramientas.js?v=31840"></script><script src="cobros-carga.js?v=31840"></script><script src="cobros-orden.js?v=32070"></script><script src="cobros-ficha.js?v=31840"></script><script src="cobros-facturar.js?v=32070"></script>
 </body>
 </html>
