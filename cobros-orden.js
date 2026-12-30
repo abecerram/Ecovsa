@@ -51,7 +51,7 @@
   var PA = { pagadores: 'cartera', asis: '' };
   MK.op.paginas.forEach(function (p) { if (/^(estado|pagadores|planes)$/.test(p.id)) p.oculto = true; if (p.id === 'lote') p.n = 'Cargar'; if (p.id === 'esc') { p.n = 'Ajustes'; p.i = 'ajustes'; } });
   MK.op.paginas = MK.op.paginas.filter(function (p) { return !/^(estado|planes)$/.test(p.id); });
-  /* 3.206: Por facturar tiene su lugar en el menú, la primera de Documentos */
+  /* 3.207: Por facturar tiene su lugar en el menú, la primera de Documentos */
   (function () { var L = MK.op.paginas, i = L.map(function (p) { return p.id; }).indexOf('pfac'), x = L.splice(i, 1)[0]; x.i = 'documento'; L.splice(L.map(function (p) { return p.id; }).indexOf('facturas'), 0, x); })();
   function menu() { var a = PA[MK.seccion]; if (a == null) return; ['#mnav', '#mtabs'].forEach(function (s) { var z = $(s); if (!z) return; var x = z.querySelector('a[href="#' + MK.seccion + '"]'), y = a && z.querySelector('a[href="#' + a + '"]'); if (x) x.remove(); if (y) y.classList.add('on'); }); }
   var ir0 = MK.ir; MK.ir = function (id, s) {

@@ -229,7 +229,7 @@
   /* cuántos servicios faltan por facturar, solo si ya se leyeron todos los meses (no los pide) */
   function nFac() { return doce().every(function (ym) { return CobF._LI[ym]; }) ? meses().reduce(function (s, m) { return s + m.n; }, 0) : null; }
   function vFac() {
-    /* 3.206: página propia; el reporte y el encabezado están en cobros-facturar.js */ if (E.vfac === 'rep') return PorF.reporte();
+    /* 3.207: página propia; el reporte y el encabezado están en cobros-facturar.js */ if (E.vfac === 'rep') return PorF.reporte();
     var QF = String(PorF.S.q || '').trim().toUpperCase();
     var M = meses(), T = M.filter(function (m) { return !m.cur; }), falta = r2(T.reduce(function (s, m) { return s + m.dif; }, 0)), nf = T.reduce(function (s, m) { return s + m.n; }, 0); 
     M.forEach(function (m) { m.L.forEach(function (x) { x.ym = m.ym; }); });

@@ -147,7 +147,7 @@
     var m = $('#main'), q = document.activeElement && document.activeElement.id === 'fp-q', y = $('#fp-a'); X(); m.innerHTML = vA(); m.firstChild.classList.add(y ? 'qt' : 'c-en'); h.segs(m); trasA(); if (q) { q = $('#fp-q'); q.focus(); q.setSelectionRange(99, 99); }
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#o-gr,.lado.si,.hoja.si,#mr-gl') && $('#fp-gl')) { cierra(); e.stopImmediatePropagation(); } else if (e.key === 'Escape' && !$('#o-gr,.lado.si,.hoja.si,#mr-gl,#c-mn') && MK.seccion === 'facturas' && S.ab) { S.nc = 0; abreA(S.ab); } }, true);
-  /* 3.206: tocar fuera de la factura abierta también la cierra (tocar su fila, que ahora se queda a la vista, igual) */
+  /* 3.207: tocar fuera de la factura abierta también la cierra (tocar su fila, que ahora se queda a la vista, igual) */
   document.addEventListener('click', function (e) { if (MK.seccion !== 'facturas' || !S.ab || !e.target.isConnected || e.target.closest('.fp-f,button,a,input,select,textarea,label,#sysbar,#mnav,#mtabs,#fp-gl,#o-gr,#o-gl,#mr-gl,.lado,.hoja,.mk-velo,.cb-to')) return; abreA(S.ab); });
   var tr; addEventListener('resize', function () { clearTimeout(tr); tr = setTimeout(function () { var z = $('.fp-es .fp-hj.on'); if (z) z.parentNode.style.height = z.offsetHeight + 'px'; if ($('.fp-ej')) $('.fp-ej .fp-in').innerHTML = eje(); }, 130); });
   var ir1 = MK.ir; MK.ir = function () { cierra(); return ir1.apply(this, arguments); };

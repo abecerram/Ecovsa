@@ -1,4 +1,4 @@
-/* Cobros 3.206 · Por facturar: página propia en el menú (Documentos). Primero el reporte oficial para contabilidad, con los
+/* Cobros 3.207 · Por facturar: página propia en el menú (Documentos). Primero el reporte oficial para contabilidad, con los
    últimos 12 meses para escoger; al lado, los servicios sin factura (lo que antes era «Mes por mes»). Prefijo pf-.
    Los datos son los de siempre (api_paraFacturar y api_dsoParaFacturar) y la descarga es csvPF, en Cobros.html. */
 (function () {
