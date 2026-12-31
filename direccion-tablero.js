@@ -221,7 +221,7 @@ var DT = (function () {
   document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.dx-gb,.dx-q')) DT.cierraAyuda(); }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape') DT.cierraAyuda(); });
   return { E: E, dibuja: dibuja, u: { est: est, ic: ic, esc: esc, vacio: vacio, fmt: fmt, sug: sug, asuntos: asuntos, pasoLindo: pasoLindo, corre: corre, cambia: cambia, burbuja: burbuja, may: may, quieto: QUIETO },
     vista: function (id) {
-      para(); globo(null); E.hv = null; DT.cierraAyuda(); if (!T.P[id] && id !== 'res' && id !== 'neg') return ''; if (!D0.listo) { if (!D0.error) D0.trae(); else if (id === 'res') return ''; return MK.cabeza('Cómo va la empresa') + (D0.error ? '<div class="aviso rj">' + esc(D0.error) + ' <a href="#" onclick="DT.otra();return false">Volver a intentar</a></div>' : '<div class="cargando">Reuniendo los indicadores…</div>'); }
+      para(); globo(null); E.hv = null; DT.cierraAyuda(); if (!T.P[id] && id !== 'res' && id !== 'neg') return ''; if (!D0.listo) { if (!D0.error) D0.trae(); return MK.cabeza('Cómo va la empresa') + (D0.error ? '<div class="aviso rj">' + esc(D0.error) + ' <a href="#" onclick="DT.otra();return false">Volver a intentar</a></div>' : '<div class="cargando">Reuniendo los indicadores…</div>'); }
       if (window.DP) DP.trae();
       var h = id === 'res' ? vA() : id === 'neg' ? vCon() : T.P[id] ? vPreg(id) : '', en = E.entra; if (!h) return ''; if (T.P[id]) E.sel = id;
       setTimeout(function () { if (id === 'res') pon(); else if (id === 'neg') ponPaso(); else { cuenta(document.querySelector('.dx-r .nm'), calc(T.P[id].ind[0])); dibuja(); } }, 0);

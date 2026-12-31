@@ -11,6 +11,7 @@
 <!-- api 2.9: el lobby habla con Supabase y maneja él mismo el bloqueo por inactividad -->
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/, vigia:false};</script>
 <script src="puente.js"></script>
+<script src="pantalla-fallo.js?v=3225"></script>
 <script>/* api 3.5.3: ?p=solicitud y ?p=admin llevan a la pantalla nueva según quién entra
    (Planta y Logística piden por requisición; Compras está en Mercadeo) */
 (function(){var p=(new URLSearchParams(location.search).get("p")||"").toLowerCase();if(p!=="solicitud"&&p!=="admin")return;
@@ -144,15 +145,19 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function svg(k){ return '<svg viewBox="0 0 24 24">'+(ICONOS[k]||ICONOS.brujula)+'</svg>'; }
 function pinGuardado(){ try{ return JSON.parse(localStorage.getItem("ecovsa_pin")||'""')||""; }catch(e){ return ""; } }
 
+function noConecta(){
+  if(window.EcoFallo){ $("cargando").setAttribute("data-error", ""); EcoFallo.muestra({titulo:"No se pudo conectar",otro:{t:"Entrar con mi PIN",fn:entrada}}); return; }
+  $("cargando").innerHTML='<p role="alert">No se pudo conectar.</p><button type="button" onclick="location.reload()">Reintentar</button> <button type="button" onclick="entrada()">Entrar con mi PIN</button>';
+  $("cargando").setAttribute("data-error", "");
+}
 function arrancar(){
   setTimeout(function(){
     if(!$("cargando").hidden && !window.__LISTO__){
-      $("cargando").innerHTML='<p role="alert">No se pudo conectar.</p><button type="button" onclick="location.reload()">Reintentar</button>';
-      $("cargando").setAttribute("data-error", "");
+      noConecta();
     }
   },15000);
   var pin=pinGuardado();
-  if(pin) cargar(pin, function(r){ if(r&&r.ok) abrirTablero(r, pin); else entrada(); });
+  if(pin) cargar(pin, function(r){ if(r&&r.ok) abrirTablero(r, pin); else if(r&&r.sinRed&&!window.EcovsaApp) noConecta(); else entrada(); });   /* 3.225 · sin conexión no es sesión vencida: no se vuelve a pedir el PIN */
   else entrada();
 }
 
@@ -160,7 +165,7 @@ function arrancar(){
 function cargar(pin, fin){
   google.script.run
     .withSuccessHandler(function(r){ window.__LISTO__=true; fin(r); })
-    .withFailureHandler(function(){ window.__LISTO__=true; fin({ok:false,error:"Sin conexión. Intenta con señal."}); })
+    .withFailureHandler(function(){ window.__LISTO__=true; fin({ok:false,sinRed:true,error:"Sin conexión. Intenta con señal."}); })
     .api_tablero(pin,{agendaEquipo:true});
 }
 
@@ -185,8 +190,14 @@ function entrada(){
   });
 }
 
+/* 3.225 · Logística decide con esto qué pantalla mostrar antes de que conteste el servidor. Si en este equipo entró otra persona, se corrige aquí. */
+function recordarUsuario(u){
+  if(!u || !u.rol) return;
+  try{ var a=JSON.parse(localStorage.getItem("ecovsa_usuario")||"null"); if(!a || a.nombre!==u.nombre || a.rol!==u.rol) localStorage.setItem("ecovsa_usuario",JSON.stringify(u)); }catch(e){}
+}
 function abrirTablero(r, pin){
   PIN_ACTUAL=pin; TAB=r; URL_APP=r.url||"";
+  recordarUsuario(r.usuario);
   try{ localStorage.removeItem("eco_bloqueado"); }catch(e){}
   /* El ingeniero de seguridad solo tiene el SOC: va directo. */
   if(r.soloSoc){ navegar("Configuracion.html"); return; }

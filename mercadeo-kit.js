@@ -955,7 +955,7 @@
       pintarBarra(pagina); cascadaAlEntrar(pagina);
       novRevisar();
       try { alListo(b); } catch (e) { console.error(e); if (main) main.innerHTML = '<div class="aviso rj">Error al pintar la pantalla: ' + MK.esc(e.message) + '</div>'; }
-    }, function (e) { if (!cB && main) MK.error(main, 'Sin conexión: ' + e.message); });
+    }, function (e) { if (!cB && main) MK.error(main, 'No se pudo abrir. ' + e.message); });
     document.addEventListener('keydown', function (e) {
       var t = e.target, escribe = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
       if (e.key === 'Escape') { MK.cerrarHoja(); MK.cerrarLado(); var m = document.getElementById('mk-menu'); if (m) m.classList.remove('si'); }

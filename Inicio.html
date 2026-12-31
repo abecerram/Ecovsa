@@ -1566,7 +1566,7 @@ function cascadaDireccion(main, seccion) {
 <script src="direccion-datos.js?v=3219"></script>
 <script src="direccion-textos.js?v=3219"></script>
 <script src="direccion-planta.js?v=3219"></script>
-<script src="direccion-tablero.js?v=3219"></script>
+<script src="direccion-tablero.js?v=3225"></script>
 <script src="finanzas-modulo.js?v=3189"></script>
 <script src="finanzas-solicitud.js?v=3220"></script>
 <script>
@@ -1641,7 +1641,10 @@ MK.iniciar({
     var V = { res: vResumen, log: function () { return vZona('log'); }, mer: function () { return vZona('mer'); }, pla: function () { return vZona('pla'); }, cob: function () { return vZona('cob'); }, fut: vFxUtil, fsol: vSol, fgas: vGas, fcat: vFxPlan, ftab: vFxTab, fcaj: vFxCaja, fcxc: vFxCxc, fniv: vFxNiv, finf: vFxInf, fper: vFxPer, ffij: vFxFij, fact: vFxAct, freg: vFxReg };
     var main = document.getElementById('main');
     var nueva = '';
-    try { nueva = window.DT && DT.vista(id) || window.FN && FN.vista(id) || ''; } catch (e) { nueva = ''; if (window.console) console.error('Pantalla nueva ' + id + ': ' + (e && e.message)); }   /* si algo falla, se ve la de antes */
+    var fallo = false;
+    try { nueva = window.DT && DT.vista(id) || window.FN && FN.vista(id) || ''; } catch (e) { nueva = ''; fallo = true; if (window.console) console.error('Pantalla nueva ' + id + ': ' + (e && e.message)); }
+    /* 3.225 · si algo falla se dice; ya no sale la pantalla anterior en su lugar */
+    if (!nueva && (fallo || !V[id] && id !== 'fin' || id === 'res' || (id === 'fin' || /^f/.test(id)) && !window.FN)) nueva = MK.cabeza('No se pudo abrir esta pantalla') + '<div class="aviso rj">Algo no terminó de cargar. <a href="#" onclick="location.reload();return false">Volver a intentar</a></div>';
     main.innerHTML = nueva || (V[id] || (id === 'fin' ? vFxTab : /^f/.test(id) ? vSol : vResumen))();
     cascadaDireccion(main, id);
   }

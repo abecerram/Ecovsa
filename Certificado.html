@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="estilos-certificados.css">
 <script>window.PUENTE_CONFIG={sinCopia:/./};</script>
 <script src="puente.js"></script>
+<script src="pantalla-fallo.js?v=3225"></script>
 <style>
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -143,9 +144,16 @@ function arrancar(){
   try{ PIN = JSON.parse(localStorage.getItem("ecovsa_pin")||'""'); }catch(e){ PIN=""; }
   if(window.google && google.script && google.script.run)
     google.script.run.withSuccessHandler(function(u){URL_APP=u||"";}).api_urlApp();
-  if(PIN) validar(PIN); else pedirPin("");
+  if(PIN) validar(PIN); else sinPin();
 }
 
+/* 3.225 · al abrir, una falla se avisa como en los demás módulos y sin sesión se va a la entrada.
+   La caja del PIN solo queda para quien ya estaba escribiendo y se le cerró la sesión: así no pierde lo que llevaba. */
+function noAbre(r,texto,esLogin){
+  if(!window.EcoFallo || $("pantalla-pin").style.display==="block"){ pedirPin(texto); return; }
+  EcoFallo.responde(r,"No se pudo abrir Certificados",{esLogin:esLogin});
+}
+function sinPin(){ if(window.EcoFallo) EcoFallo.sesion(); else pedirPin(""); }
 function pedirPin(m){
   $("pantalla-app").style.display="none";
   $("pantalla-pin").style.display="block";
@@ -163,9 +171,9 @@ function entrar(){
 function validar(p){
   google.script.run
     .withSuccessHandler(function(r){
-      if(!r||!r.ok){ PIN=""; pedirPin((r&&r.error)||"PIN no válido"); return; }
+      if(!r||!r.ok){ PIN=""; noAbre(r,(r&&r.error)||"PIN no válido",true); return; }
       if(["supervisor","gerente","admin","mercadeo"].indexOf(r.usuario.rol)<0){
-        PIN=""; pedirPin("Tu usuario no tiene acceso a certificados."); return;
+        PIN=""; noAbre({ok:false,error:"Tu usuario no tiene acceso a certificados."},"Tu usuario no tiene acceso a certificados."); return;
       }
       PIN=p; USUARIO=r.usuario;
       try{ localStorage.setItem("ecovsa_pin",JSON.stringify(p)); }catch(e){}
@@ -174,7 +182,7 @@ function validar(p){
       $("pantalla-app").style.display="block";
       cargarClientes(); cargarEmitidos();
     })
-    .withFailureHandler(function(){ pedirPin("Sin conexión."); })
+    .withFailureHandler(function(){ noAbre(null,"Sin conexión."); })
     .api_login(p);
 }
 

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="estilos-operaciones.css">
 <script>window.PUENTE_CONFIG={sinCopia:/./};</script>
 <script src="puente.js"></script>
+<script src="pantalla-fallo.js?v=3225"></script>
 <style>
 :root{--verde-osc:#1F4A06;--blanco:#FFF}
 
@@ -601,7 +602,7 @@ function hoyISO(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOf
 /* ── acceso ── */
 window.addEventListener("load",()=>{
   try{const v=localStorage.getItem(K_PIN); if(v) PIN=JSON.parse(v);}catch(e){}
-  if(!PIN){pedirPin();return;}
+  if(!PIN){ if(window.EcoFallo) EcoFallo.sesion(); else pedirPin(); return; }   /* 3.225 */
   cargar();
 });
 function pedirPin(msg){
@@ -635,7 +636,7 @@ function cargar(){
   google.script.run
     .withSuccessHandler(d=>{
       $("cargando").style.display="none";
-      if(d&&d.requiereLogin){PIN="";try{localStorage.removeItem(K_PIN);}catch(e){}pedirPin(d.error);return;}
+      if(d&&d.requiereLogin){PIN="";try{localStorage.removeItem(K_PIN);}catch(e){} if(window.EcoFallo) EcoFallo.sesion(); else pedirPin(d.error); return;}
       if(!d||!d.ok){document.querySelector("main").innerHTML='<div class="aviso rojo">'+esc((d&&d.error)||"No se pudo cargar")+'</div>';return;}
       DATOS=d; USUARIO=d.usuario;
       SOLO_LECTURA = (USUARIO.rol==="gerente");
@@ -646,7 +647,7 @@ function cargar(){
     })
     .withFailureHandler(()=>{
       $("cargando").style.display="none";
-      toast("Sin conexión — intenta de nuevo");
+      if(!DATOS.ok && window.EcoFallo) EcoFallo.responde(null,"No se pudo abrir Altas de clientes"); else toast("Sin conexión. Intenta de nuevo");
     })
     .api_altaBootstrap(PIN);
   google.script.run.withSuccessHandler(function(u){URL_APP=u||"";}).api_urlApp();

@@ -207,6 +207,11 @@
     var nav = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navegador';
     return so + ' · ' + nav;
   }
+  /* 3.225 · los avisos técnicos de la base (en inglés) se dicen en palabras normales; el original queda en la consola */
+  function enClaro(t) {
+    if (!/CONNECT_TIMEOUT|CONNECTION_(?:CLOSED|ENDED|DESTROYED)|ECONN|ETIMEDOUT|EPIPE|too many (?:clients|connections)|terminating connection|connection (?:terminated|ended|closed|refused)|fetch failed|statement timeout/i.test(t)) return t;
+    console.warn('[puente] ' + t); return 'El servidor no respondió a tiempo. Intenta otra vez.';
+  }
   function intentoDirecto(fn, args, id, esc) {
     var ctrl = window.AbortController ? new AbortController() : null;
     var reloj_ = ctrl ? setTimeout(function () { ctrl.abort(); }, CONFIG.timeoutMs) : null;
@@ -231,7 +236,7 @@
       var d;
       try { d = JSON.parse(txt); }
       catch (e) { var e2 = new Error('La respuesta del servidor llegó incompleta.'); e2.reintentable = true; throw e2; }
-      if (!d.ok) { var e3 = new Error(d.error || 'Error del servidor'); e3.ms = d.ms; if (d.mantenimiento) e3.mantenimiento = d.mantenimiento; throw e3; }
+      if (!d.ok) { var e3 = new Error(enClaro(d.error || 'Error del servidor')); e3.ms = d.ms; if (d.mantenimiento) e3.mantenimiento = d.mantenimiento; throw e3; }
       return d;
     });
   }
