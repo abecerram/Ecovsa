@@ -188,15 +188,16 @@
   /* ── la silueta ──
      Cuando una lista termina de llegar se guardan sus medidas en este equipo (dónde va cada título, renglón y botón; nunca lo que dicen).
      La próxima vez, la espera se dibuja con esa forma, y al llegar los datos cada cosa aparece en su sitio, de arriba hacia abajo. */
-  var K_S = 'eco_siluetas', sigue = 0, AVISA = ['pointerdown', 'keydown', 'wheel', 'scroll'];
+  var K_S = 'eco_siluetas', sigue = 0, previas = [], tMide = 0, AVISA = ['pointerdown', 'keydown', 'wheel', 'scroll'];
   function siluetas() { try { return JSON.parse(localStorage.getItem(K_S)) || {}; } catch (e) { return {}; } }
+  function seccion() { return (window.MK && MK.seccion) || (/^#[a-z]+$/i.exec(location.hash) || [''])[0]; }
   function silueta(el, t) {
-    var caja = el.closest('.mk-esp') || el, host = caja.parentElement; if (!host) return;
+    var caja = el.closest('.mk-esp') || el, host = caja.parentElement, tb = host && host.closest('td,th') && host.closest('table'); if (tb) host = tb.parentElement; if (!host) return;
     el.classList.add('esp-si'); caja.style.setProperty('text-align', 'left');
     var ids = [], x = host; while (x && x !== D.body && ids.length < 3) { if (x.id) ids.push(x.id); x = x.parentElement; }
     var r = el.getBoundingClientRect(), hr = host.getBoundingClientRect(),
-      S = { host: host, dx: r.left - hr.left, dy: r.top - hr.top, w: r.width, t0: Date.now(),
-        k: location.pathname.split('/').pop() + '|' + ((window.MK && MK.seccion) || (/^#[a-z]+$/i.exec(location.hash) || [''])[0]) + '|' + ids.join('/') + '|' + t.replace(/\d+/g, '').slice(0, 40) + '|' + (innerWidth < 760 ? 'c' : 'p') };
+      S = { host: host, dx: r.left - hr.left, dy: r.top - hr.top, w: r.width, t0: Date.now(), sec: seccion(),
+        k: location.pathname.split('/').pop() + '|' + seccion() + '|' + ids.join('/') + '|' + t.replace(/\d+/g, '').slice(0, 40) + '|' + (innerWidth < 760 ? 'c' : 'p') };
     var g = siluetas()[S.k], alto = Math.max(260, innerHeight - Math.max(0, r.top) - 12), F = g && g.f, h;
     if (!F) F = deMuestra(r.width, alto, host.id === 'main');
     h = 0; F.forEach(function (f) { h = Math.max(h, f[2] + f[4]); }); h = Math.min(h, alto);
@@ -220,9 +221,11 @@
     }
     return F;
   }
+  function medir() { var L = previas; previas = []; L.forEach(function (x) { if (x.sec === seccion()) mide(x); }); }
   function mide(S) {
     var h = S.host, hr = h.getBoundingClientRect(), X = hr.left + S.dx, Y = hr.top + S.dy, tope = innerHeight * 1.1, F = [], txt = 0;
-    if (!h.isConnected || !hr.width || h.querySelector('.esp-li,.esp-z,.esp-fa')) return;
+    if (!h.isConnected || !hr.width || h.querySelector('.esp-fa')) return;
+    if (h.querySelector('.esp-li,.esp-z')) { if (!S.n) S.n = 0; if (S.n++ < 12) { previas.push(S); if (previas.length === 1) { clearTimeout(tMide); tMide = setTimeout(medir, 560); } } return; }
     function pon(c, r, rad) {
       var x = Math.max(0, r.left - X), w = Math.min(S.w - x, r.width), y = r.top - Y;
       if (w < 3 || r.height < 1 || y < -2 || y > tope || F.length > 170) return 0;
@@ -264,7 +267,9 @@
     var S = el._sil; el._sil = 0; if (!S) return;
     S.s.remove(); el.style.removeProperty('--esp-h');
     var h = S.host; sigue = Date.now();
-    setTimeout(function () { S.uno = h.firstElementChild; }, 0); setTimeout(function () { if (S.uno && S.uno === h.firstElementChild) mide(S); }, 520);   /* si ya pasó a otra sección, no se mide */
+    previas.push(S); clearTimeout(tMide);
+    /* una espera puede seguir a otra («Cargando…», luego «Leyendo las solicitudes…»): al final se miden todas. Si ya pasó a otra sección, no */
+    tMide = setTimeout(medir, 560);
     Promise.resolve().then(function () {
       if (!h.isConnected || h.querySelector('.esp-li')) return;
       var q = false; try { q = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
