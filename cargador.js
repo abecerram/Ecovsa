@@ -150,6 +150,11 @@
   var ANILLO = '<svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="ecoAroC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B5394"/><stop offset="1" stop-color="#1E9032"/></linearGradient></defs><circle cx="150" cy="150" r="147" fill="none" stroke="#cfdcea" stroke-width="1.5"/><circle class="rc" cx="150" cy="150" r="147" fill="none" stroke="url(#ecoAroC)" stroke-width="5" stroke-linecap="round" stroke-dasharray="277 924"/></svg>';
   var tLento = null;
   function ponerAro(op, mod) {
+    if (window.ECO_ORBITAL) {   /* PROPUESTA · la Órbita (aurora-interna.js) */
+      C.className = 'orb'; C.appendChild(ECO_ORBITAL.escena(mod, true)); if (op.mensaje) C.querySelector('.eo-m').textContent = op.mensaje;
+      (document.body || document.documentElement).appendChild(C);
+      t0 = Date.now(); clearTimeout(tMax); tMax = setTimeout(function () { listo(); }, 25000); return;
+    }
     C.className = 'aro';
     C.innerHTML = '<div class="ar">' + ANILLO + logo(0, { arma: true }) + '</div><img class="wm" src="' + BASE + 'ecovsa-letras-azul.png" alt="ECOVSA">' +
       (mod ? '<div class="md">' + esc(mod) + '</div>' : '') + '<div class="ms">' + esc(op.mensaje || 'Trayendo los datos') + '</div>';
@@ -162,6 +167,7 @@
   function salirAro(c, ya) {
     clearTimeout(tLento);
     var fin = function () { if (c.parentNode) c.parentNode.removeChild(c); if (C === c) { C = null; cerrando = false; } };
+    if (c.className === 'orb' && !ya) { ECO_ORBITAL.salir(c.firstChild, fin); return; }
     if (ya || QUIETO || typeof c.animate !== 'function') { c.classList.add('rapida'); c.classList.add('fuera'); setTimeout(fin, 220); return; }
     c.style.pointerEvents = 'none';
     var e = c.querySelector('.eco-lg'), a = c.querySelector('.rc'), b = document.querySelector('.pg-barra :is(.pg-marca,.lg,.tm-marca), #sysbar .lg, body.es-sup > header .logo-img-header');
@@ -186,7 +192,7 @@
     tGira = setTimeout(function () { girar(l); }, 1750);
   }
   function girar(l) { l.classList.remove('arma'); l.classList.add('gira'); }
-  function mensaje(t) { var m = C && C.querySelector('.ms'); if (m) m.textContent = t; }
+  function mensaje(t) { var m = C && C.querySelector('.ms,.eo-m'); if (m) m.textContent = t; }
   function listo(yaMismo) {
     if (!C || !C.parentNode || cerrando) return;
     cerrando = true; clearTimeout(tMax);
