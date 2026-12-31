@@ -225,7 +225,7 @@
     try { history.replaceState(history.state, '', limpia); } catch {}
   }
 
-  function marcaOrbital() {
+  function marcaOrbital(nombre) {
     const marca = crear('div', '', { class: 'pg-orbital' });
     const etapa = crear('div', '', { class: 'pg-orbital-etapa' });
     const disco = crear('div', '', { class: 'pg-orbital-disco' });
@@ -244,12 +244,16 @@
     const lema = crear('span', '', { class: 'pg-orbital-lema' });
     lema.append(crear('i'), crear('i'), crear('i'), document.createTextNode('Ecología · Vida · Salud'));
     marca.append(etapa, lema);
+    if (window.ECO_ESPERAS) {   /* 3.226 · el mismo Aro que sale al abrir un módulo */
+      etapa.insertAdjacentHTML('afterbegin', '<svg class="pg-aro" viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="pgAroC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B5394"/><stop offset="1" stop-color="#1E9032"/></linearGradient></defs><circle cx="150" cy="150" r="147" fill="none" stroke="#cfdcea" stroke-width="1.5"/><circle class="rc" cx="150" cy="150" r="147" fill="none" stroke="url(#pgAroC)" stroke-width="5" stroke-linecap="round" stroke-dasharray="277 924"/></svg>');
+      lema.replaceChildren(crear('img', '', { class: 'pg-aro-letras', src: 'ecovsa-letras-azul.png', alt: '' }), crear('b', nombre || ''), crear('small', 'Trayendo los datos'));
+    }
     return marca;
   }
 
-  function montarIris(fase) {
+  function montarIris(fase, nombre) {
     const iris = crear('div', '', { class: 'pg-iris', 'data-fase': fase, 'aria-hidden': 'true' });
-    iris.append(marcaOrbital());
+    iris.append(marcaOrbital(nombre));
     document.body.append(iris);
     return iris;
   }
@@ -263,7 +267,7 @@
   }
 
   function recibirIris() {
-    const iris = montarIris('llegada');
+    const iris = montarIris('llegada', nombreDe(location));
     html.dataset.pgIris = 'llegada';
     const inicio = performance.now();
     function esperarPantalla() {
@@ -291,6 +295,14 @@
     requestAnimationFrame(esperarPantalla);
   }
 
+  /* 3.226 · el nombre que se lee en el Aro: el del módulo al que se va */
+  function nombreDe(a) {
+    const archivo = a.pathname.split('/').at(-1) || 'index.html';
+    if (archivo === 'Inicio.html') return /^#f/.test(a.hash) ? 'Finanzas' : 'Dirección';
+    if (/^(Mer[A-Za-z]*|Alta)\.html$/.test(archivo)) return 'Mercadeo';
+    return rutas.find(r => r.archivo === archivo)?.nombre || '';
+  }
+
   function navegar(url, evento) {
     const a = resolver(url);
     if (!a || !recursos.activo()) return false;
@@ -302,7 +314,7 @@
     }
     if (!animar()) { location.assign(a); return true; }
     navegando = true;
-    const iris = montarIris('salida');
+    const iris = montarIris('salida', nombreDe(a));
     const origen = evento?.detail ? evento : performance.now() - (ultimoClic?.desde ?? -Infinity) <= 550 ? ultimoClic : null;
     const porcentaje = (p, ancho) => Math.min(100, Math.max(0, Math.round(100 * (p ?? ancho / 2) / ancho)));
     const x = porcentaje(origen?.clientX, innerWidth);
@@ -415,8 +427,26 @@
       cancelar: 'Seguir aquí', boton: 'Salir sin guardar', peligro: true }, ok => { if (ok) navegar(archivo); });
   }
 
+  /* 3.226 · solo para administradores: encender las cargas nuevas en este equipo, para verlas antes que los demás.
+     No recarga la pantalla, así no se pierde nada escrito: se ven en la siguiente que se abra. */
+  function interruptorCargas(menu) {
+    if (menu.querySelector('.pg-cargas') || recursos.usuariosLocal().rol !== 'admin') return;
+    const grupo = crear('fieldset', '', { class: 'pg-temas pg-cargas' }), controles = crear('div'), nota = crear('small', '', { role: 'status' });
+    let si = memoriaCargas();
+    const pares = [['0', 'Las de hoy'], ['1', 'Nuevas']].map(([v, t]) => boton(t, e => {
+      e.stopPropagation();
+      try { localStorage.setItem('eco_esperas', v); } catch { return; }
+      si = v; pinta(); nota.textContent = 'Se ve en la próxima pantalla que abras, solo en este equipo.';
+    }, { 'data-v': v }));
+    const pinta = () => pares.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === si)));
+    pinta(); controles.append(...pares); grupo.append(crear('legend', 'Pantallas de carga'), controles, nota);
+    menu.firstElementChild?.after(grupo);
+  }
+  function memoriaCargas() { try { return localStorage.getItem('eco_esperas') === '1' ? '1' : '0'; } catch { return '0'; } }
+
   function actualizarMenuUsuario() {
     const menu = document.getElementById('tm-menu-us');
+    if (menu) interruptorCargas(menu);
     if (!menu || menu.querySelector('.pg-temas')) return;
     const actual = menu.querySelector('.aurora-temas');
     if (actual) {

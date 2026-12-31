@@ -149,7 +149,9 @@
     '#arc-pildora{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147480000;background:#0f2a57;color:#fff;border-radius:30px;padding:7px 14px 7px 7px;display:flex;align-items:center;gap:10px;font:600 12.5px Archivo,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:calc(100vw - 28px)}' +
     '#arc-pildora .eco-lg{width:30px!important;height:30px!important}#arc-pildora .ok{width:30px;height:30px;border-radius:50%;background:#2f9e44;display:flex;align-items:center;justify-content:center;font-weight:900}' +
     '#arc-pildora span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-    /* 3.226 · la misma cara que las demás esperas: aro que avanza, porcentaje grande y los pasos con su barra */
+    '@media (prefers-reduced-motion:reduce){.arc-t .bar.ind i{animation:none;width:100%}}';
+  /* 3.226 · con las cargas nuevas: aro que avanza, porcentaje grande y los pasos con su barra */
+  var CSSN =
     '.arc-t{border-color:#e1e7ef;border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(15,42,87,.05),0 8px 24px rgba(15,42,87,.08)}.arc-t .tx b{font-size:15px;font-weight:600}.arc-t .tx small{font-size:13px;color:#50607a}' +
     '.arc-t .ic,.arc-t .ic .ok,.arc-t .ic .mal{width:44px;height:44px}.arc-t .ic .eco-lg{width:36px!important;height:36px!important;margin:4px;box-shadow:none}.arc-t .ic .eco-lg .fl{animation:none!important}' +
     '.arc-t:not(.listo):not(.error) .ic::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:3px solid #dde5ef;border-top-color:#1E9032;border-right-color:#1E9032;border-radius:50%;animation:ecoVuelta 1.1s linear infinite}' +
@@ -159,8 +161,8 @@
     '.arc-t .ps span::before,.arc-t .ps span.on::after{content:"";position:absolute;left:0;top:0;height:6px;width:100%;border-radius:6px;background:#e3e9f1}.arc-t .ps span.ok::before{background:#1E9032}.arc-t .ps span.mal::before{background:#d64045}' +
     '.arc-t .ps span.on::after{width:45%;background:linear-gradient(90deg,#0B5394,#1E9032);transition:width .3s ease}.arc-t.con .ps span.on::after{width:calc(var(--pc)*1%)}' +
     '.arc-t .ps span.on{color:#0f2a57;font-weight:600}.arc-t .ps span.ok{color:#17652a}.arc-t .re{border-radius:11px;min-height:40px;padding:9px 16px;font-weight:600;font-size:14px}' +
-    '@media (prefers-reduced-motion:reduce){.arc-t .bar.ind i{animation:none;width:100%}.arc-t .ic::after{animation:none!important}}';
-  function css() { if (document.getElementById('arc-css')) return; var st = document.createElement('style'); st.id = 'arc-css'; st.textContent = CSS; document.head.appendChild(st); }
+    '@media (prefers-reduced-motion:reduce){.arc-t .ic::after{animation:none!important}}';
+  function css() { if (document.getElementById('arc-css')) return; var st = document.createElement('style'); st.id = 'arc-css'; st.textContent = CSS + (window.ECO_ESPERAS ? CSSN : ''); document.head.appendChild(st); }
   function e_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function emblema(gira) {
     if (window.ECOCARGA && ECOCARGA.logo) return ECOCARGA.logo(40, { gira: gira, arma: gira });
@@ -199,13 +201,13 @@
     var pasos = op.pasos || ['Preparando', 'Subiendo', 'Guardando', 'Listo'];
     var T = { nombre: op.nombre || 'archivo', estado: 'trabajando', pc: null, texto: '', el: null, fin: 0, fuera: false };
     var el = document.createElement('div'); el.className = 'arc-t'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="h"><div class="ic">' + emblema(true) + '</div><div class="tx"><b>' + e_(T.nombre) + '</b><small>' + e_(op.detalle || '') + '</small></div><div class="pn"></div>' +
+    el.innerHTML = '<div class="h"><div class="ic">' + emblema(true) + '</div><div class="tx"><b>' + e_(T.nombre) + '</b><small>' + e_(op.detalle || '') + '</small></div>' + (window.ECO_ESPERAS ? '<div class="pn"></div>' : '') +
       (op.alCancelar ? '<button type="button" class="x">Cancelar</button>' : '') + '</div>' +
       '<div class="bar"><i></i></div><div class="ps">' + pasos.map(function (p) { return '<span>' + e_(p) + '</span>'; }).join('') + '</div>';
     T.el = el;
     if (host) { if (op.reemplazar) host.innerHTML = ''; host.appendChild(el); }
     var q = function (s) { return el.querySelector(s); };
-    var cifra = function () { var hay = T.pc !== null && T.pc > 0; el.classList.toggle('con', hay); if (hay) { el.style.setProperty('--pc', T.pc); q('.pn').textContent = T.pc + ' %'; } };
+    var cifra = function () { if (!q('.pn')) return; var hay = T.pc !== null && T.pc > 0; el.classList.toggle('con', hay); if (hay) { el.style.setProperty('--pc', T.pc); q('.pn').textContent = T.pc + ' %'; } };
     if (op.alCancelar) q('.x').onclick = function () { if (T.estado === 'trabajando') op.alCancelar(); };
     T.paso = function (i, txt) {
       var sp = el.querySelectorAll('.ps span');
@@ -218,7 +220,7 @@
     };
     T.avance = function (pc) {
       T.pc = pc; q('.bar').classList.remove('ind'); q('.bar i').style.width = pc + '%';
-      var sp = el.querySelectorAll('.ps span'); if (sp[1]) sp[1].textContent = (pasos[1] || 'Subiendo');
+      var sp = el.querySelectorAll('.ps span'); if (sp[1]) sp[1].textContent = (pasos[1] || 'Subiendo') + (window.ECO_ESPERAS ? '' : ' ' + pc + ' %');
       cifra();
     };
     T.detalle = function (t) { q('.tx small').textContent = t || ''; };

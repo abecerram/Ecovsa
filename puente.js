@@ -30,11 +30,16 @@
    Si la página corre dentro de Apps Script (google.script.run real),
    el puente no se instala y todo funciona como siempre.
    ═══════════════════════════════════════════════════════════════ */
-/* 3.226 · las piezas de espera (esperas.js) van en todas las páginas desde aquí. No frenan nada: se cargan aparte, y si no llegan todo sigue como siempre. */
+/* 3.226 · CARGAS NUEVAS (el Aro al abrir un módulo y esperas.js para todo lo demás).
+   Salen APAGADAS: el sistema sigue como siempre hasta que alguien las enciende en su propio equipo, desde su menú de usuario
+   o abriendo una vez cualquier página con ?esperas=1 (con ?esperas=0 se apagan). Para ponerlas a todos: PARA_TODOS = true. */
 (function () {
-  var yo = document.currentScript, no = 0; try { no = localStorage.getItem('eco_esperas') === '0'; } catch (e) {}
-  if (no || window.ECO_ESPERAS || !yo || !yo.src) return;
+  var PARA_TODOS = false;
+  var yo = document.currentScript, v = null;
+  try { var q = /[?&]esperas=([01])(?:&|$)/.exec(location.search); if (q) localStorage.setItem('eco_esperas', q[1]); v = localStorage.getItem('eco_esperas'); } catch (e) {}
+  if (!(v === '1' || (PARA_TODOS && v !== '0')) || window.ECO_ESPERAS || !yo || !yo.src) return;
   window.ECO_ESPERAS = 1;
+  document.documentElement.setAttribute('data-esperas', '');
   var s = document.createElement('script'); s.src = yo.src.replace(/[^\/]*$/, '') + 'esperas.js?v=3226'; s.onerror = function () { window.ECO_ESPERAS = 0; };
   (document.head || document.documentElement).appendChild(s);
 })();

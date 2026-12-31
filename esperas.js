@@ -2,7 +2,8 @@
    ECOVSA · ESPERAS (esperas.js · 3.226)
    Un solo juego de piezas para todo lo que espera, sube, baja, guarda o
    falla, igual en todos los módulos. Lo carga puente.js, que está en
-   todas las páginas: no hay que tocar cada pantalla.
+   todas las páginas, y solo si en ese equipo se encendieron las cargas
+   nuevas (ver el comienzo de puente.js).
 
    Cómo trabaja: no cambia lo que hacen las pantallas ni sus textos. Mira
    lo que se acaba de pintar y, si dice «Cargando…», «Subiendo…» o «No se
@@ -19,7 +20,6 @@
 
    En la tablet del conductor va la versión liviana: solo el aro, sin
    imagen, sin tarjeta y sin bloques.
-   Para apagarlo en un equipo: localStorage.eco_esperas = '0'.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';

@@ -220,7 +220,7 @@
   };
   MK.ocupado = function (btn, si, texto) {
     window.EcovsaAurora?.ocupado?.(btn, si, texto);
-    if (!btn) return; if (si) { btn._t = btn.innerHTML; if (window.ECO_ESPERAS) btn.style.minWidth = btn.offsetWidth + 'px'; btn.disabled = true; btn.innerHTML = MK.esc(texto || 'Guardando…'); } else { btn.disabled = false; btn.style.minWidth = ''; if (btn._t) btn.innerHTML = btn._t; }
+    if (!btn) return; if (si) { btn._t = btn.innerHTML; if (window.ECO_ESPERAS) { btn._mw = btn.style.minWidth; btn.style.minWidth = btn.offsetWidth + 'px'; } btn.disabled = true; btn.innerHTML = MK.esc(texto || 'Guardando…'); } else { btn.disabled = false; if (btn._mw !== undefined) { btn.style.minWidth = btn._mw; delete btn._mw; } if (btn._t) btn.innerHTML = btn._t; }
   };
   MK.val = function (id) { var e = document.getElementById(id); return e ? String(e.value == null ? '' : e.value).trim() : ''; };
   MK.copiar = function (texto, btn) {
