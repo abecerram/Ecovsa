@@ -168,7 +168,8 @@ function socCons(v, b) { var d = socD(); if (!d || d.cfg.consumo === v) return; 
 function socConoce(f, si, b) { socHaz(b, 'Guardando…', ['api_socConocida', PIN, f, si]).then(function (r) { if (r) socFresco(si ? 'Marcada como conocida' : 'Ya no es conocida'); }); }
 
 /* ── respaldos: se arma y se cifra en este equipo; la frase no sale de aquí ── */
-var SOC_PAUSA = window.SOC_PAUSA !== false;
+/* 3.223: la copia vuelve a estar disponible; fallaba en ubicaciones y se corrigió en api 3.221. Para pausarla otra vez: window.SOC_PAUSA = true antes de soc.js */
+var SOC_PAUSA = window.SOC_PAUSA === true;
 var SRE = ['Reuniendo los datos', 'Cifrando con la frase', 'Comprobando que abre', 'Guardando en este equipo'];
 function socProg() { var p = SOC.cp; return '<div class="rp"><div class="rc"><b>' + (p.e > 3 ? 'Copia lista' : SRE[p.e]) + (p.van ? ', ' + sN(p.van) + ' filas' : '') + '</b><span>' + Math.round(p.n) + ' %</span></div><div class="pro g"><i style="width:' + p.n + '%"></i></div><ol>' + SRE.map(function (t, i) { return '<li class="' + (i < p.e ? 'ok' : i === p.e ? 'va' : '') + '"><i></i>' + t + '</li>'; }).join('') + '</ol></div>'; }
 function socPon(e, n, van, tot) { SOC.cp = { e: e, n: n, van: van, tot: tot }; var x = document.getElementById('rs-p'); if (x) sPoner(x, socProg()); }
