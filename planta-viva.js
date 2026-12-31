@@ -108,7 +108,7 @@
   PN.tareaD = function (id) { var t = PN.tareas().filter(function (x) { return x.id === id; })[0]; if (t && t.ir) { PN.ir(t.ir); return; } PN.hacer(id); };
   function cabecera(d) { var fa = faltan(), D_ = PN.ins('Gas LP'); q('.pv-in2').innerHTML = [['Tratado', num(d.tratado), 'kg', ''], ['Merma', num(d.merma / d.tratado * 100, 1), '%', ''], ['Agua', num(S.aguaMes, 1), 'm³', ''], ['Gas', num(D_.g / 100, 1), 'tanque', ''], ['Medido', num((1 - fa[0] / fa[1]) * 100, 1), '%', fa[0] ? 'al' : '']].map(function (x, i) { return '<div class="' + x[3] + '"' + (i === 4 ? ' role="button" tabindex="0" onclick="PN.libro()" onkeydown="if(event.key===\'Enter\')this.click()"' : '') + '><dt>' + x[0] + '</dt><dd>' + x[1] + '<small> ' + x[2] + '</small></dd></div>'; }).join(''); }
   /* estas páginas son de trabajo: usan todo el ancho y no muestran el modelo */
-  var ANCHA = { bio: 1, ini: 1, rec: 1, tra: 1, tri: 1, cua: 1, mto: 1, con: 1, ins: 1, rep: 1 };
+  var ANCHA = { bio: 1, inv: 1, ini: 1, rec: 1, tra: 1, tri: 1, cua: 1, mto: 1, con: 1, ins: 1, rep: 1 };
   /* cada título con lo suyo forma un bloque */
   function bloques(z) { var w = document.createElement('div'), s = null, fuera = []; w.className = 'pv-an'; [].slice.call(z.childNodes).forEach(function (n) { if (n.classList && (n.classList.contains('pv-se') || n.classList.contains('po-fi') || n.classList.contains('pv-tab'))) { fuera.push(n); return; } if (!s || n.nodeName === 'H3' || n.classList && n.classList.contains('pl-mes')) { s = document.createElement('section'); w.appendChild(s); } s.appendChild(n); }); z.innerHTML = ''; fuera.forEach(function (n) { z.appendChild(n); }); if (w.children.length < 2) w.classList.add('un'); z.appendChild(w); }
   var antes = '';
