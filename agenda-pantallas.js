@@ -191,7 +191,14 @@
       }).finally(() => { validando = false; });
     }
 
-    window.EcovsaAgendaPantallas = { abrir, mostrarBandeja, encabezar };
+    /* 3.218: ir a cualquier página del módulo cierra la Agenda, se llegue por el menú, el buscador o el botón Atrás.
+       En Dirección y Finanzas el menú atiende el toque antes que esta pantalla y la Agenda se quedaba encima. */
+    if (!logistica && window.MK && typeof MK.ir === 'function') {
+      const irDelModulo = MK.ir;
+      MK.ir = function () { if (marco) ocultar(); return irDelModulo.apply(this, arguments); };
+    }
+
+    window.EcovsaAgendaPantallas = { abrir, mostrarBandeja, encabezar, cerrar: () => { if (marco) ocultar(); } };
     let pendiente = false;
     function iniciar() {
       montar();
