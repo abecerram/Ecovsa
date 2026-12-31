@@ -603,6 +603,7 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     if (esDocumento) return;
+    recursos.vestir = decorar;   /* 3.225 · el menú se viste al pintarse, no un instante después */
     if (llegaIris && (recursos.pagina !== 'campo' || !window.EcovsaApp)) recibirIris();
     document.body.dataset.pgFijo = String((memoria.get(claveRiel) ?? (rielAbierto ? '1' : '0')) === '1');
     decorar();
@@ -989,7 +990,7 @@
     const estiloAgenda = estiloBuzon.cloneNode();
     estiloAgenda.href = 'agenda-equipo.css?v=3191';
     document.head.append(estiloAgenda);
-    for (const src of ['agenda-equipo.js?v=3191', 'agenda-pantallas.js?v=3191']) {
+    for (const src of ['agenda-equipo.js?v=3191', 'agenda-pantallas.js?v=3225']) {
       const s = document.createElement('script');
       s.src = src;
       s.async = false;

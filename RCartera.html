@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="estilos-operaciones.css">
 <script src="puente.js"></script>
+<script src="pantalla-fallo.js?v=3225"></script>
 <style>
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -262,8 +263,15 @@ function arrancar(){
   if(window.google&&google.script&&google.script.run)
     google.script.run.withSuccessHandler(function(u){URL_APP=u||"";}).api_urlApp();
   var r=rango(RAPIDO); DESDE=r.desde; HASTA=r.hasta;
-  if(PIN) cargar(PIN); else pedirPin("");
+  if(PIN) cargar(PIN); else sinPin();
 }
+/* 3.225 · al abrir, una falla se avisa como en los demás módulos y sin sesión se va a la entrada.
+   La caja del PIN solo queda para quien ya estaba escribiendo y se le cerró la sesión: así no pierde lo que llevaba. */
+function noAbre(r,texto,esLogin){
+  if(!window.EcoFallo || $("pantalla-pin").style.display==="block"){ pedirPin(texto); return; }
+  EcoFallo.responde(r,"No se pudo abrir el reporte de cartera",{esLogin:esLogin});
+}
+function sinPin(){ if(window.EcoFallo) EcoFallo.sesion(); else pedirPin(""); }
 function pedirPin(m){
   window.__LISTO__=true;
   verPantalla("pantalla-pin");
@@ -283,7 +291,7 @@ function cargar(p){
   google.script.run
     .withSuccessHandler(function(r){
       window.__LISTO__=true;
-      if(!r||!r.ok){ PIN=""; pedirPin((r&&r.error)||"PIN no válido"); return; }
+      if(!r||!r.ok){ PIN=""; noAbre(r,(r&&r.error)||"PIN no válido"); return; }
       PIN=p;
       try{ localStorage.setItem("ecovsa_pin",JSON.stringify(p)); }catch(e){}
       DATOS=r;
@@ -294,7 +302,7 @@ function cargar(p){
     })
     .withFailureHandler(function(){
       window.__LISTO__=true;
-      pedirPin("Sin conexión. Intenta con señal.");
+      noAbre(null,"Sin conexión. Intenta con señal.");
     })
     .api_cob_reporte(p, DESDE, HASTA);
 }

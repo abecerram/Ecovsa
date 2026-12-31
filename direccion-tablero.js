@@ -112,7 +112,7 @@ var DT = (function () {
   function nav(ver) { var e = E.mes == null ? 23 : E.mes; return '<div class="dx-mes" role="group" aria-label="Mes"><button aria-label="Mes anterior" id="dx-a" onclick="DT.mes(-1)"' + (e <= 12 ? ' disabled' : '') + '>' + ic('atras', 15) + '</button><b id="dx-m">' + etq() + '</b><button aria-label="Mes siguiente" id="dx-s" onclick="DT.mes(1)"' + (e >= 23 ? ' disabled' : '') + '>' + ic('flecha', 15) + '</button>' + (ver ? '<button class="an" id="dx-p" aria-pressed="false" onclick="DT.anio()">' + PLAY + '<span>Ver el año</span></button>' : '') + '</div>'; }
   var PLAY = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>';
   function ayuda(id) { return '<button class="dx-q" aria-label="Qué es" onclick="DT.ayuda(this,\'' + id + '\')">?</button>'; }
-  function falla() { return D0.fallas && D0.fallas.length ? '<div class="aviso am" style="margin-bottom:14px"><b>Una parte no se pudo calcular.</b> Lo demás está completo. <a href="#" onclick="DT.otra();return false">Volver a intentar</a></div>' : ''; }
+  function falla() { return D0.fallas && D0.fallas.length ? '<div class="aviso am" style="margin-bottom:14px"><b>Una parte no se pudo calcular.</b> Lo demás está completo. <a href="#" onclick="DT.otra();return false">Volver a intentar</a>' + reintento() + '</div>' : ''; }
   function vacio(t, d) { return '<div class="dt-va"><span class="dt-ic ok">' + ic('check', 18) + '</span><span><b>' + t + '</b><span>' + d + '</span></span></div>'; }
   function hayAntes(x) { for (var i = 0; i < 12; i++) if (mensual(x, i) != null) return true; return false; }
   function interr(x) { return x && !hayAntes(x) ? '' : '<button class="dx-sw" role="switch" aria-checked="' + E.comp + '" onclick="DT.comp(this)"><i></i>Comparar con un año antes</button>'; }
@@ -213,6 +213,8 @@ var DT = (function () {
 
   /* ── ACCIONES ── */
   var RELOJ = null;
+  /* 3.225 · los indicadores se vuelven a pedir solos; el aviso no se quita mientras tanto */
+  function reintento() { var R = window.EcoReintento; if (!R || !D0.solo) return ''; setTimeout(function () { R.vigila({ directo: D0.trae }); }, 0); return ' <small data-eco-reint aria-live="off" style="display:block;margin-top:4px"></small>'; }
   function para() { clearInterval(RELOJ); RELOJ = null; var b = document.getElementById('dx-p'); if (b) { b.setAttribute('aria-pressed', false); b.innerHTML = PLAY + '<span>Ver el año</span>'; } }
   function pinta(entra) { E.entra = !!entra; MK.repintar(); }
   function alMes(e) { E.mes = e >= 23 ? null : e; if (document.getElementById('dx-h')) pon(); else pinta(false); }
@@ -221,7 +223,7 @@ var DT = (function () {
   document.addEventListener('pointerdown', function (e) { if (!e.target.closest('.dx-gb,.dx-q')) DT.cierraAyuda(); }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape') DT.cierraAyuda(); });
   return { E: E, dibuja: dibuja, u: { est: est, ic: ic, esc: esc, vacio: vacio, fmt: fmt, sug: sug, asuntos: asuntos, pasoLindo: pasoLindo, corre: corre, cambia: cambia, burbuja: burbuja, may: may, quieto: QUIETO },
     vista: function (id) {
-      para(); globo(null); E.hv = null; DT.cierraAyuda(); if (!T.P[id] && id !== 'res' && id !== 'neg') return ''; if (!D0.listo) { if (!D0.error) D0.trae(); else if (id === 'res') return ''; return MK.cabeza('Cómo va la empresa') + (D0.error ? '<div class="aviso rj">' + esc(D0.error) + ' <a href="#" onclick="DT.otra();return false">Volver a intentar</a></div>' : '<div class="cargando">Reuniendo los indicadores…</div>'); }
+      para(); globo(null); E.hv = null; DT.cierraAyuda(); if (!T.P[id] && id !== 'res' && id !== 'neg') return ''; if (!D0.listo) { if (!D0.error) D0.trae(); return MK.cabeza('Cómo va la empresa') + (D0.error ? '<div class="aviso rj">' + esc(D0.error) + ' <a href="#" onclick="DT.otra();return false">Volver a intentar</a>' + reintento() + '</div>' : '<div class="cargando">Reuniendo los indicadores…</div>'); }
       if (window.DP) DP.trae();
       var h = id === 'res' ? vA() : id === 'neg' ? vCon() : T.P[id] ? vPreg(id) : '', en = E.entra; if (!h) return ''; if (T.P[id]) E.sel = id;
       setTimeout(function () { if (id === 'res') pon(); else if (id === 'neg') ponPaso(); else { cuenta(document.querySelector('.dx-r .nm'), calc(T.P[id].ind[0])); dibuja(); } }, 0);

@@ -198,7 +198,7 @@
       MK.ir = function () { if (marco) ocultar(); return irDelModulo.apply(this, arguments); };
     }
 
-    window.EcovsaAgendaPantallas = { abrir, mostrarBandeja, encabezar, cerrar: () => { if (marco) ocultar(); } };
+    window.EcovsaAgendaPantallas = { vestir: () => { if (accesible) instalarMenu(); }, abrir, mostrarBandeja, encabezar, cerrar: () => { if (marco) ocultar(); } };
     let pendiente = false;
     function iniciar() {
       montar();

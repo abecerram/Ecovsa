@@ -211,7 +211,13 @@
   };
   MK.cargando = function (el, t) { if (typeof el === 'string') el = document.getElementById(el); if (el) el.innerHTML = '<div class="cargando">' + MK.esc(t || 'Cargando…') + '</div>'; };
   MK.vacio = function (t) { return '<div class="vacio">' + MK.esc(t) + '</div>'; };
-  MK.error = function (el, t) { if (typeof el === 'string') el = document.getElementById(el); if (el) el.innerHTML = '<div class="aviso rj">' + MK.esc(t || 'No se pudo cargar.') + ' <a href="#" onclick="location.reload();return false">Reintentar</a></div>'; };
+  MK.error = function (el, t) {
+    if (typeof el === 'string') el = document.getElementById(el); if (!el) return;
+    t = String(t || 'No se pudo cargar.').replace(/^Sin conexión: (?=.)/, 'No se pudo abrir. ');
+    var R = window.EcoReintento, solo = R && R.esRed(t);   /* 3.225 · si fue la conexión o el servidor, vuelve a cargar solo */
+    el.innerHTML = '<div class="aviso rj">' + MK.esc(t) + ' <a href="#" onclick="location.reload();return false">Reintentar</a>' + (solo ? ' <small data-eco-reint aria-live="off" style="display:block;margin-top:4px"></small>' : '') + '</div>';
+    if (solo) R.vigila();
+  };
   MK.ocupado = function (btn, si, texto) {
     window.EcovsaAurora?.ocupado?.(btn, si, texto);
     if (!btn) return; if (si) { btn._t = btn.innerHTML; btn.disabled = true; btn.innerHTML = MK.esc(texto || 'Guardando…'); } else { btn.disabled = false; if (btn._t) btn.innerHTML = btn._t; }
@@ -290,11 +296,13 @@
     }).join('');
   }
   function pintarMenu() {
-    var nv = document.getElementById('mnav'); if (nv) nv.innerHTML = menuHtml() + (MK.op.pieMenu ? '<div class="pie">' + MK.op.pieMenu + '</div>' : '');
+    var nv = document.getElementById('mnav'); if (nv) { nv.innerHTML = menuHtml() + (MK.op.pieMenu ? '<div class="pie">' + MK.op.pieMenu + '</div>' : ''); MK.vestirMenu(); }
     var tb = document.getElementById('mtabs');
     if (tb) { tb.innerHTML = tabsHtml(); var on = tb.querySelector('a.on'); if (on && on.scrollIntoView) { try { tb.scrollLeft = on.offsetLeft - 16; } catch (e) {} } }
   }
   MK.pintarMenu = pintarMenu;
+  /* 3.225 · el menú se termina de armar en el mismo instante en que se pinta (antes la Agenda del equipo y el pie entraban un momento después y todo saltaba) */
+  MK.vestirMenu = function () { try { if (window.EcovsaAgendaPantallas && EcovsaAgendaPantallas.vestir) EcovsaAgendaPantallas.vestir(); if (window.EcovsaAurora && EcovsaAurora.vestir) EcovsaAurora.vestir(); } catch (e) {} };
   MK.pintarBarra = function () { pintarBarra(); };
   function pintarBarra() {
     var sb = document.getElementById('sysbar'); if (!sb) return;
@@ -394,12 +402,12 @@
     /* baseArgs: argumentos extra para la base (Dirección le pasa el periodo) */
     return MK.api.apply(null, [MK.op.base, MK.pinUso()].concat(MK.op.baseArgs ? MK.op.baseArgs() : [])).then(function (b) {
       if (!b || !b.ok) { if (main) main.innerHTML = '<div class="aviso rj">' + MK.esc((b && b.error) || 'No se pudo abrir.') + ' <a href="index.html">Volver a los módulos</a></div>'; return; }
-      MK.base = b; MK.usuario = b.usuario || MK.usuario; MK.hoy = b.hoy || MK.hoy;
+      MK.base = b; MK.baseEn = new Date(); MK.usuario = b.usuario || MK.usuario; MK.hoy = b.hoy || MK.hoy;
       MK.soloVer = b.permiso === 've';
       document.body.classList.toggle('solo-ver', MK.soloVer);
       if (MK.op.alCargar) { try { MK.op.alCargar(b); } catch (e) { console.error(e); } }
       pintarBarra(); pintarMenu();
       MK.repintar();
-    }, function (e) { if (main && primera) MK.error(main, 'Sin conexión: ' + e.message); else MK.aviso('Sin conexión'); });
+    }, function (e) { if (main && primera) MK.error(main, 'No se pudo abrir. ' + e.message); else MK.aviso('No se pudo actualizar.' + (MK.baseEn ? ' Lo que ves es de las ' + MK.baseEn.toLocaleTimeString('es-PA', { hour: 'numeric', minute: '2-digit' }) + '.' : ' Lo que ves es lo último que se leyó.')); });
   };
 })();

@@ -122,6 +122,7 @@
 <link data-of rel="stylesheet" href="combustible-rutas.css?v=3155">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
 <script src="puente.js?v=3147"></script>
+<script data-of src="pantalla-fallo.js?v=3225"></script>
 <script src="tema.js"></script>
 <script src="archivos.js"></script>
 <style>
@@ -3484,6 +3485,9 @@ function iniciarConsultaLogistica_(d){
   pintarCabecera(); pintarSync(); mostrarTab("hub");
 }
 
+/* 3.225 · fuera de la app y sin saber todavía quién entró, no se adivina: antes salía la pantalla del conductor.
+   El conductor que ya entró en su equipo sigue viendo su pantalla aunque no haya señal. */
+function sinSaberQuien_(){ return !window.EcovsaApp && !!window.EcoFallo && !(USUARIO && USUARIO.nombre); }
 function arrancar(){
 
 PIN=leerLocal(K_PIN,""); CLIENTES=leerLocal(K_CLI,[]); RUTA=leerLocal(K_PAR,RUTA);
@@ -3497,9 +3501,11 @@ $("r-fecha").value=RUTA.fecha;
 if(!PIN){ pedirPin(); return; }
 
 if(esMercadeoLogistica_()) estadoAccesoLogistica_("Consultando tu acceso…");
+else if(sinSaberQuien_()) estadoAccesoLogistica_("Abriendo Logística…");
 else {
   pintarCabecera(); pintarSync();
-  if(CLIENTES.length){ cargaLista_(); renderTodo(); }
+  /* 3.225 · a oficina la cortina se le levanta cuando el inicio ya está pintado (cargarInicio_); al conductor, enseguida */
+  if(CLIENTES.length){ if(!esSupervisor()) cargaLista_(); renderTodo(); }
 }
 
 google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN,hoyISO());
@@ -3581,12 +3587,23 @@ if(esSupervisor()) avisoFallasHub_(true);
 
 }
 
+/* 3.225 · oficina: si al abrir no llegaron los datos generales, se piden otra vez en cuanto el inicio responda */
+var ARR_FALTA = false;
+function arrancarOtraVez_(){
+  if(!ARR_FALTA || INI_TAB !== "hub") return;
+  ARR_FALTA = false;
+  google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN,hoyISO());
+}
 function errCargar(d){
   if(window.EcovsaApp && d && d.requiereLogin){
     PIN = '';
     guardarLocal(K_PIN, PIN);
     pedirPin();
     return;
+  }
+  if(!window.EcovsaApp && window.EcoFallo){
+    if(d && d.requiereLogin && (sinSaberQuien_() || esSupervisor() || esMercadeoLogistica_())){ EcoFallo.sesion(); return; }
+    if(sinSaberQuien_()){ EcoFallo.responde(d, "No se pudo abrir Logística"); return; }
   }
   if(esMercadeoLogistica_() || (d && d.accesoCampoDenegado)){
     PERMISO_CONSULTA_LOGISTICA = false;
@@ -3595,6 +3612,7 @@ function errCargar(d){
     cargaLista_(true);
     return;
   }
+  ARR_FALTA = !window.EcovsaApp && esSupervisor();
   cargaLista_(); enLinea=false; pintarSync(); renderTodo();
 }
 
@@ -5290,9 +5308,9 @@ function cargarInicio_(){
         if(j < 0) j = r.atencion.findIndex(function(a){ return a.tipo === antes.tipo; });
         if(j < 0) INI_DET = null; else INI_DET.k = j; }
       if(INI_DET && INI_DET.tipo === "ruta" && !r.vivo[INI_DET.k]) INI_DET = null;
-      pintarInicio_(); pintarMenuSup_();
+      pintarInicio_(); pintarMenuSup_(); arrancarOtraVez_();
     })
-    .withFailureHandler(function(){ INI_VUELO = false; cargaLista_(); if(!INI){ var c = $("ini-sup"); if(c) c.innerHTML = '<div class="vacio">Sin conexión. <button class="ini-lnk" onclick="cargarInicio_()">Reintentar</button></div>'; } })
+    .withFailureHandler(function(){ INI_VUELO = false; cargaLista_(); if(!INI){ var c = $("ini-sup"); if(c) c.innerHTML = '<div class="vacio">Sin conexión. <button class="ini-lnk" onclick="cargarInicio_()">Reintentar</button><small data-eco-reint aria-live="off" style="display:block;margin-top:6px"></small></div>'; if(window.EcoReintento) EcoReintento.vigila({ directo: cargarInicio_, si: function(){ return enLinea; } }); } })
     .api_inicioLogistica(PIN, INI_PER);
   programarIni_();
 }
@@ -19137,6 +19155,8 @@ pintarMenuSup_ = (function(o){ return function(){
   try{ var nav = $("menu-sup"); if(nav && esSupervisor() && APP38.tiene("avisosConfig")){ var s = nav.querySelector(".solo-cajon"); var a = '<a onclick="cerrarMenuSup_();APP38.hojaAvisos()"><span class="ic">🔔</span>Avisos del teléfono</a>';
     if(APP38.tiene("huellaDisponible")){ var hd = false; try{ hd = EcovsaApp.huellaDisponible(); }catch(e){} if(hd) a += '<a onclick="cerrarMenuSup_();APP38.huella()"><span class="ic">☝</span>Entrar con huella</a>'; }
     if(s) s.insertAdjacentHTML("afterbegin", a); else nav.insertAdjacentHTML("beforeend", '<div class="g">Este teléfono</div>' + a); } }catch(e){}
+  /* 3.225 · «Agenda del equipo», su número y el pie del menú se ponen en el mismo instante: antes el menú saltaba en cada refresco */
+  try{ if(vistaLogistica_()){ if(window.EcovsaAgendaPantallas && EcovsaAgendaPantallas.vestir) EcovsaAgendaPantallas.vestir(); if(window.EcovsaAurora && EcovsaAurora.vestir) EcovsaAurora.vestir(); } }catch(e){}
   return r;
 }; })(pintarMenuSup_);
 /* al entrar con el PIN (y una vez por día): pase de avisos y atajos */

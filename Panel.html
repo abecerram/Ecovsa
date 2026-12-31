@@ -7,6 +7,7 @@
 <meta charset="UTF-8">
 <link rel="stylesheet" href="estilos-operaciones.css">
 <script src="puente.js"></script>
+<script src="pantalla-fallo.js?v=3225"></script>
 <style>
 :root{--verde-osc:#1F4A06;--blanco:#FFF}
 
@@ -195,7 +196,7 @@ window.addEventListener("load",()=>{
   $("f-desde").value=iso(new Date(h.getFullYear(),0,1));
   $("f-hasta").value=iso(h);
   try{const v=localStorage.getItem(K_PIN); if(v) PIN=JSON.parse(v);}catch(e){}
-  if(!PIN){pedirPin();return;}
+  if(!PIN){ if(window.EcoFallo) EcoFallo.sesion(); else pedirPin(); return; }   /* 3.225 */
   google.script.run.withSuccessHandler(function(u){URL_APP=u||"";}).api_urlApp();
   cargar();
 });
@@ -337,7 +338,7 @@ function pintarFlota(ind,jor){
 function pintar(d){
   $("cargando").style.display="none";
   graficas.forEach(g=>{try{g.destroy()}catch(e){}}); graficas=[];
-  if(d&&d.requiereLogin){PIN="";try{localStorage.removeItem(K_PIN);}catch(e){} pedirPin(d.error||"Tu PIN ya no es válido"); return;}
+  if(d&&d.requiereLogin){PIN="";try{localStorage.removeItem(K_PIN);}catch(e){} if(window.EcoFallo) EcoFallo.sesion(); else pedirPin(d.error||"Tu PIN ya no es válido"); return;}
   if(!d||!d.ok){
     $("contenido").innerHTML='<div class="error"><b>Acceso restringido.</b><br>'+
       esc((d&&d.error)||'No se recibieron datos.')+'</div>';
