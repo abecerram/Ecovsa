@@ -32,6 +32,11 @@
      esta segunda cortina quedaba como otra pantalla de carga distinta justo después. Allí no se pone. */
   var TABLET = false; try { if (window.EcovsaApp && typeof window.EcovsaApp.miTablet === 'function') { var mt_ = JSON.parse(window.EcovsaApp.miTablet()); TABLET = !!(mt_ && mt_.quiosco); } } catch (e) {}
 
+  /* 3.226 · cargas nuevas: la cortina pasa a ser el Aro (fondo claro, emblema al centro) y NO espera a que termine ninguna animación:
+     en cuanto llegan los datos, el emblema pasa a la barra. Se enciende y se apaga en puente.js (ver CARGAS NUEVAS). */
+  var ARO = false;
+  if (!SOLO && !TABLET) { ARO = !!window.ECO_ESPERAS; if (!ARO && !window.PUENTE) try { var v_ = localStorage.getItem('eco_esperas'); ARO = v_ ? v_ === '1' : localStorage.getItem('eco_esperas_todos') !== '0'; } catch (e) {} }
+
   /* ── estilos: una sola vez ── */
   var css =
     '.eco-lg{position:relative;flex:none;border-radius:50%;background:#fff}' +
@@ -84,7 +89,17 @@
     '.eco-lg.eco-spin{width:64px;height:64px;margin:0 auto 14px;box-shadow:0 0 0 1px #e1e6ee,0 8px 24px rgba(15,33,64,.12);border:0!important;animation:none}' +
     '@media (prefers-reduced-motion:reduce){.eco-lg.arma img,.eco-lg.gira .fl,.eco-lg.vuelta .fl,#eco-cortina .ln i,.eco-sk{animation:none!important}' +
       '#eco-cortina .wm,#eco-cortina .md,#eco-cortina .ms,#eco-cortina .ln{animation:none}}';
-  var st = document.createElement('style'); st.id = 'eco-cargador-css'; st.textContent = css;
+  var cssAro =
+    'html #eco-cortina.aro.aro{background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)!important;color:#0f2a57!important;transition:none;overflow:hidden}html #eco-cortina.aro.aro.rapida{transition:opacity .18s ease}html #eco-cortina.aro.aro.fuera{transform:none}' +
+    '#eco-cortina.aro .ar{position:relative;display:flex;align-items:center;justify-content:center;width:min(292px,64vw,42vh);aspect-ratio:1}' +
+    '#eco-cortina.aro .ar>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#eco-cortina.aro .ar .rc{transform-origin:150px 150px;animation:ecoAro 1.7s cubic-bezier(.5,.12,.5,.88) infinite}@keyframes ecoAro{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}' +
+    '#eco-cortina.aro .eco-lg{width:84%;height:auto;aspect-ratio:1;box-shadow:0 1px 2px rgba(15,42,87,.05),0 18px 48px rgba(15,42,87,.12)}#eco-cortina.aro .eco-lg .p{left:11%;right:11%;top:18%;bottom:18%}' +
+    '#eco-cortina.aro .eco-lg.arma :is(.gl,.bi,.fa,.fb){animation-duration:.5s;animation-delay:0s;animation-timing-function:cubic-bezier(.22,1,.36,1)}#eco-cortina.aro .eco-lg.arma .bi{animation-delay:.1s}#eco-cortina.aro .eco-lg.arma :is(.fa,.fb){animation-delay:.16s}' +
+    '#eco-cortina.aro>.wm{width:min(190px,46vw);margin-top:34px;animation:none}' +
+    'html #eco-cortina.aro.aro>.md{margin-top:16px;font-size:27px;line-height:1.2;font-weight:600;letter-spacing:-.02em;text-transform:none;color:#0f2a57!important;text-align:center;animation:none}' +
+    'html #eco-cortina.aro.aro>.ms{margin-top:5px;min-height:24px;font-size:16px;color:#44546d!important;animation:none}' +
+    '@media(prefers-reduced-motion:reduce){#eco-cortina.aro .ar .rc{animation:none}}';
+  var st = document.createElement('style'); st.id = 'eco-cargador-css'; st.textContent = css + (ARO ? cssAro : '');
   (document.head || document.documentElement).appendChild(st);
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -120,6 +135,7 @@
     C = document.createElement('div'); C.id = 'eco-cortina'; C.setAttribute('role', 'status'); C.setAttribute('aria-live', 'polite');
     /* api 3.39 · claro: la cortina del portal de clientes («Mañana clara»), con las letras en azul marino */
     if (op.claro) C.className = 'claro';
+    if (ARO) { ponerAro(op, mod); return; }
     C.innerHTML = logo(0, { arma: true }) +
       '<img class="wm" src="' + BASE + (op.claro ? 'ecovsa-letras-azul.png' : 'ecovsa-letras.png') + '" alt="ECOVSA">' +
       (mod ? '<div class="md">' + esc(mod) + '</div>' : '') +
@@ -130,8 +146,42 @@
     /* nunca se queda pegada: a los 25 s se levanta igual */
     tMax = setTimeout(function () { listo(); }, 25000);
   }
+  /* 3.226 · el Aro. El módulo de Logística dice «Logística»; el resto, su data-modulo. */
+  var ANILLO = '<svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="ecoAroC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B5394"/><stop offset="1" stop-color="#1E9032"/></linearGradient></defs><circle cx="150" cy="150" r="147" fill="none" stroke="#cfdcea" stroke-width="1.5"/><circle class="rc" cx="150" cy="150" r="147" fill="none" stroke="url(#ecoAroC)" stroke-width="5" stroke-linecap="round" stroke-dasharray="277 924"/></svg>';
+  var tLento = null;
+  function ponerAro(op, mod) {
+    C.className = 'aro';
+    C.innerHTML = '<div class="ar">' + ANILLO + logo(0, { arma: true }) + '</div><img class="wm" src="' + BASE + 'ecovsa-letras-azul.png" alt="ECOVSA">' +
+      (mod ? '<div class="md">' + esc(mod) + '</div>' : '') + '<div class="ms">' + esc(op.mensaje || 'Trayendo los datos') + '</div>';
+    (document.body || document.documentElement).appendChild(C);
+    t0 = Date.now(); tArma = 0; clearTimeout(tGira); clearTimeout(tMax); clearTimeout(tLento);
+    tLento = setTimeout(function () { mensaje('Sigue cargando, gracias por esperar'); }, 5000);
+    tMax = setTimeout(function () { listo(); }, 25000);
+  }
+  /* se va en cuanto llegan los datos: el aro se cierra, el emblema pasa a la barra y el fondo se aclara. Todo en 0.42 s y sin tapar los toques. */
+  function salirAro(c, ya) {
+    clearTimeout(tLento);
+    var fin = function () { if (c.parentNode) c.parentNode.removeChild(c); if (C === c) { C = null; cerrando = false; } };
+    if (ya || QUIETO || typeof c.animate !== 'function') { c.classList.add('rapida'); c.classList.add('fuera'); setTimeout(fin, 220); return; }
+    c.style.pointerEvents = 'none';
+    var e = c.querySelector('.eco-lg'), a = c.querySelector('.rc'), b = document.querySelector('.pg-barra :is(.pg-marca,.lg,.tm-marca), #sysbar .lg, body.es-sup > header .logo-img-header');
+    var d = b && b.getBoundingClientRect(), o = e.getBoundingClientRect(), D = 420;
+    if (a) a.animate([{ strokeDasharray: '277 924' }, { strokeDasharray: '924 924' }], { duration: 170, fill: 'forwards', easing: 'ease-out' });
+    Array.prototype.forEach.call(c.querySelectorAll('.wm,.md,.ms,.ar>svg'), function (x) { x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: x.tagName === 'svg' ? 120 : 0, fill: 'both' }); });
+    if (d && d.width > 0 && o.width > 0) {
+      var k = Math.min(d.width, d.height) / o.width;
+      e.classList.remove('arma', 'espera');
+      e.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .85 }, { transform: 'translate(' + (d.left + d.width / 2 - o.left - o.width / 2) + 'px,' + (d.top + d.height / 2 - o.top - o.height / 2) + 'px) scale(' + k + ')', opacity: 0 }], { duration: D, fill: 'forwards', easing: 'cubic-bezier(.4,0,.12,1)' });
+    } else e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+    /* el fondo va aparte para que el emblema no se borre con él */
+    var f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)';
+    c.style.setProperty('isolation', 'isolate'); c.insertBefore(f, c.firstChild); c.style.setProperty('background', 'none', 'important');
+    f.animate([{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0 }], { duration: D, fill: 'forwards' });
+    setTimeout(fin, D + 10);
+  }
   /* armado el emblema, las flechas siguen girando mientras se espera */
   function armando(l) {
+    if (ARO) return;
     tArma = Date.now(); clearTimeout(tGira);
     tGira = setTimeout(function () { girar(l); }, 1750);
   }
@@ -141,6 +191,7 @@
     if (!C || !C.parentNode || cerrando) return;
     cerrando = true; clearTimeout(tMax);
     var c = C, pasado = Date.now() - t0;
+    if (ARO) { salirAro(c, yaMismo || document.documentElement.hasAttribute('data-pg-iris') || pasado < 300); return; }
     var quitar = function (rapida) {
       clearTimeout(tGira);
       if (rapida) c.classList.add('rapida');
@@ -230,7 +281,7 @@
 
   /* «Cargando…» de las pantallas: el emblema chico girando al lado del texto */
   function decorar(raiz) {
-    if (!raiz || !raiz.querySelectorAll) return;
+    if (!raiz || !raiz.querySelectorAll || window.ECO_ESPERAS) return;   /* 3.226 · lo dibuja esperas.js */
     var l = raiz.querySelectorAll('.cargando:not([data-eco])');
     for (var i = 0; i < l.length; i++) {
       var el = l[i]; el.setAttribute('data-eco', '1');

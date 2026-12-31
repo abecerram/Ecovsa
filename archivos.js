@@ -150,7 +150,19 @@
     '#arc-pildora .eco-lg{width:30px!important;height:30px!important}#arc-pildora .ok{width:30px;height:30px;border-radius:50%;background:#2f9e44;display:flex;align-items:center;justify-content:center;font-weight:900}' +
     '#arc-pildora span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '@media (prefers-reduced-motion:reduce){.arc-t .bar.ind i{animation:none;width:100%}}';
-  function css() { if (document.getElementById('arc-css')) return; var st = document.createElement('style'); st.id = 'arc-css'; st.textContent = CSS; document.head.appendChild(st); }
+  /* 3.226 · con las cargas nuevas: aro que avanza, porcentaje grande y los pasos con su barra */
+  var CSSN =
+    '.arc-t{border-color:#e1e7ef;border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(15,42,87,.05),0 8px 24px rgba(15,42,87,.08)}.arc-t .tx b{font-size:15px;font-weight:600}.arc-t .tx small{font-size:13px;color:#50607a}' +
+    '.arc-t .ic,.arc-t .ic .ok,.arc-t .ic .mal{width:44px;height:44px}.arc-t .ic .eco-lg{width:36px!important;height:36px!important;margin:4px;box-shadow:none}.arc-t .ic .eco-lg .fl{animation:none!important}' +
+    '.arc-t:not(.listo):not(.error) .ic::after{content:"";position:absolute;inset:0;box-sizing:border-box;border:3px solid #dde5ef;border-top-color:#1E9032;border-right-color:#1E9032;border-radius:50%;animation:ecoVuelta 1.1s linear infinite}' +
+    '.arc-t.con:not(.listo):not(.error) .ic::after{border:0;animation:none;background:conic-gradient(#1E9032 calc(var(--pc)*1%),#dde5ef 0);-webkit-mask:radial-gradient(circle,transparent 18.5px,#000 19px);mask:radial-gradient(circle,transparent 18.5px,#000 19px)}' +
+    '.arc-t .pn{flex:none;font-size:21px;font-weight:700;color:#14306b;font-variant-numeric:tabular-nums;white-space:nowrap}.arc-t:not(.con) .pn,.arc-t:is(.listo,.error) .pn{display:none}' +
+    '.arc-t .bar{display:none}.arc-t .ps{flex-wrap:nowrap;margin-top:14px}.arc-t .ps span{position:relative;flex:1;min-width:0;padding:12px 0 0;background:none!important;border-radius:0;font-size:13px;font-weight:400;line-height:1.3;color:#5f6e86}' +
+    '.arc-t .ps span::before,.arc-t .ps span.on::after{content:"";position:absolute;left:0;top:0;height:6px;width:100%;border-radius:6px;background:#e3e9f1}.arc-t .ps span.ok::before{background:#1E9032}.arc-t .ps span.mal::before{background:#d64045}' +
+    '.arc-t .ps span.on::after{width:45%;background:linear-gradient(90deg,#0B5394,#1E9032);transition:width .3s ease}.arc-t.con .ps span.on::after{width:calc(var(--pc)*1%)}' +
+    '.arc-t .ps span.on{color:#0f2a57;font-weight:600}.arc-t .ps span.ok{color:#17652a}.arc-t .re{border-radius:11px;min-height:40px;padding:9px 16px;font-weight:600;font-size:14px}' +
+    '@media (prefers-reduced-motion:reduce){.arc-t .ic::after{animation:none!important}}';
+  function css() { if (document.getElementById('arc-css')) return; var st = document.createElement('style'); st.id = 'arc-css'; st.textContent = CSS + (window.ECO_ESPERAS ? CSSN : ''); document.head.appendChild(st); }
   function e_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function emblema(gira) {
     if (window.ECOCARGA && ECOCARGA.logo) return ECOCARGA.logo(40, { gira: gira, arma: gira });
@@ -189,12 +201,13 @@
     var pasos = op.pasos || ['Preparando', 'Subiendo', 'Guardando', 'Listo'];
     var T = { nombre: op.nombre || 'archivo', estado: 'trabajando', pc: null, texto: '', el: null, fin: 0, fuera: false };
     var el = document.createElement('div'); el.className = 'arc-t'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="h"><div class="ic">' + emblema(true) + '</div><div class="tx"><b>' + e_(T.nombre) + '</b><small>' + e_(op.detalle || '') + '</small></div>' +
+    el.innerHTML = '<div class="h"><div class="ic">' + emblema(true) + '</div><div class="tx"><b>' + e_(T.nombre) + '</b><small>' + e_(op.detalle || '') + '</small></div>' + (window.ECO_ESPERAS ? '<div class="pn"></div>' : '') +
       (op.alCancelar ? '<button type="button" class="x">Cancelar</button>' : '') + '</div>' +
       '<div class="bar"><i></i></div><div class="ps">' + pasos.map(function (p) { return '<span>' + e_(p) + '</span>'; }).join('') + '</div>';
     T.el = el;
     if (host) { if (op.reemplazar) host.innerHTML = ''; host.appendChild(el); }
     var q = function (s) { return el.querySelector(s); };
+    var cifra = function () { if (!q('.pn')) return; var hay = T.pc !== null && T.pc > 0; el.classList.toggle('con', hay); if (hay) { el.style.setProperty('--pc', T.pc); q('.pn').textContent = T.pc + ' %'; } };
     if (op.alCancelar) q('.x').onclick = function () { if (T.estado === 'trabajando') op.alCancelar(); };
     T.paso = function (i, txt) {
       var sp = el.querySelectorAll('.ps span');
@@ -203,10 +216,12 @@
       q('.bar').classList.toggle('ind', i !== 1 || !T.pc);
       if (i === 1) q('.bar i').style.width = (T.pc || 0) + '%';
       T.texto = (sp[i] && sp[i].textContent) || ''; T.pc = i === 1 ? (T.pc || 0) : null;
+      cifra();
     };
     T.avance = function (pc) {
       T.pc = pc; q('.bar').classList.remove('ind'); q('.bar i').style.width = pc + '%';
-      var sp = el.querySelectorAll('.ps span'); if (sp[1]) sp[1].textContent = (pasos[1] || 'Subiendo') + ' ' + pc + ' %';
+      var sp = el.querySelectorAll('.ps span'); if (sp[1]) sp[1].textContent = (pasos[1] || 'Subiendo') + (window.ECO_ESPERAS ? '' : ' ' + pc + ' %');
+      cifra();
     };
     T.detalle = function (t) { q('.tx small').textContent = t || ''; };
     T.listo = function (t) {
@@ -319,5 +334,13 @@
     };
   }
 
-  window.ARCH = { preparar: preparar, subir: subir, kb: kb, MAX: MAX, acepta: '.pdf,application/pdf,image/*', tarjeta: tarjeta, flujo: flujo, anticipar: anticipar };
+  /* 3.226 · las pantallas que suben con su propio texto (Cobros, Inventario, Calidad, Seguridad, Planta, sólidos) enseñan además la tarjeta de abajo */
+  function subirVisto(url, p, alAvanzar, ctrl) {
+    var E = window.ECOESPERAS, t = E && url && !(p && p.callado) ? E.archivo((p && p.meta && p.meta.nombre) || (/^image/.test((p && p.meta && p.meta.mime) || '') ? 'la foto' : 'el archivo')) : null;
+    var s = subir(url, p, function (pc) { if (t) t.avance(pc); if (alAvanzar) alAvanzar(pc); }, ctrl);
+    if (t) s.then(t.fin, t.fin);
+    return s;
+  }
+
+  window.ARCH = { preparar: preparar, subir: subirVisto, kb: kb, MAX: MAX, acepta: '.pdf,application/pdf,image/*', tarjeta: tarjeta, flujo: flujo, anticipar: anticipar };
 })();

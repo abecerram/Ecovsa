@@ -64,7 +64,7 @@
      lugar del «Cargando…» suelto (lo dibuja cargador.js). */
   var yoDoc = document.currentScript, RAIZ = yoDoc && yoDoc.src ? yoDoc.src.replace(/[^\/]*$/, '') : '';
   function esperaDoc() {
-    if (!window.ECOCARGA || !document.body) return;
+    if (!window.ECOCARGA || !document.body || window.ECO_ESPERAS) return;   /* 3.226 · lo dibuja esperas.js */
     var l = document.querySelectorAll('.aviso,.estado,#app>div,#cont>div,body>div');
     for (var i = 0; i < l.length; i++) {
       var el = l[i], t = String(el.textContent || '').trim();
