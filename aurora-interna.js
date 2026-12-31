@@ -251,7 +251,7 @@
   function salirOrbita(eo, fin) {
     const D = 480, caja = eo.parentElement, marca = document.querySelector('.pg-barra :is(.pg-marca, .lg, .aurora-regreso, .tm-marca), #sysbar .lg, body.es-sup > header .logo-img-header');
     caja.style.pointerEvents = 'none';
-    const d = marca?.getBoundingClientRect(), x = eo.querySelector('.eo-x'), disco = eo.querySelector('.eo-d'), o = x.getBoundingClientRect(), fondo = eo.querySelector('.eo-fondo');
+    const d = marca?.getBoundingClientRect(), x = eo.querySelector('.eo-x'), disco = eo.querySelector('.eo-d'), blanco = disco.querySelector('.eo-b'), o = x.getBoundingClientRect(), fondo = eo.querySelector('.eo-fondo');
     const op = (el, kf, ms, extra) => el.animate(kf, { duration: ms, fill: 'both', ...extra });
     if (!animar() || !(d?.width > 0 && o.width > 0)) { op(eo, [{ opacity: 1 }, { opacity: 0 }], 200); setTimeout(fin, 210); return; }
     eo.classList.remove('eo-arma', 'eo-espera');
@@ -259,8 +259,8 @@
     for (const e of eo.querySelectorAll('.eo-l,.eo-m,.eo-v,.eo-3')) op(e, [{ opacity: 1 }, { opacity: 0 }], 140);
     const tx = d.left + d.width / 2, ty = d.top + d.height / 2, vuelo = { easing: 'cubic-bezier(.55,0,.15,1)' };
     op(x, { transform: ['none', `translateX(${tx - o.left - o.width / 2}px)`] }, 260, vuelo);
-    op(disco, { transform: ['none', `translateY(${ty - o.top - o.height / 2}px) scale(${.78 * Math.min(d.width, d.height) / o.width})`] }, 260, { easing: 'cubic-bezier(.3,0,.1,1)' });
-    op(disco.querySelector('.eo-b'), { transform: ['scale(.3)', 'scale(1)'], opacity: [0, 1] }, 180);
+    op(disco, { transform: ['none', `translateY(${ty - o.top - o.height / 2}px) scale(${Math.min(d.width, d.height) / blanco.offsetWidth})`] }, 260, { easing: 'cubic-bezier(.3,0,.1,1)' });
+    if (getComputedStyle(blanco).opacity === '0') op(blanco, { transform: ['scale(.3)', 'scale(1)'], opacity: [0, 1] }, 180);
     marca.animate([{ opacity: 0 }, { opacity: 0 }], 260);   /* un solo logo a la vista: el de la barra sale cuando este llega */
     op(x, [{ opacity: 1 }, { opacity: 0 }], 90, { delay: D - 110 });
     if (window.CSS?.registerProperty) {
