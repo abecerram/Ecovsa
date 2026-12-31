@@ -303,7 +303,13 @@
     document.addEventListener('focusin', adelantar);
   })();
   MK.vacio = function (t) { return '<div class="vacio">' + MK.esc(t) + '</div>'; };
-  MK.error = function (el, t) { if (typeof el === 'string') el = document.getElementById(el); if (el) el.innerHTML = '<div class="aviso rj">' + MK.esc(t || 'No se pudo cargar.') + ' <a href="#" onclick="location.reload();return false">Reintentar</a></div>'; };
+  MK.error = function (el, t) {
+    if (typeof el === 'string') el = document.getElementById(el); if (!el) return;
+    t = String(t || 'No se pudo cargar.').replace(/^Sin conexión: (?=.)/, 'No se pudo abrir. ');
+    var R = window.EcoReintento, solo = R && R.esRed(t);   /* 3.225 · si fue la conexión o el servidor, vuelve a cargar solo */
+    el.innerHTML = '<div class="aviso rj">' + MK.esc(t) + ' <a href="#" onclick="location.reload();return false">Reintentar</a>' + (solo ? ' <small data-eco-reint aria-live="off" style="display:block;margin-top:4px"></small>' : '') + '</div>';
+    if (solo) R.vigila();
+  };
   /* api 3.13: ir al catálogo de «Planes y tarifas» y volver a la propuesta.
      volver = la página de donde se sale (relativa, Mer*.html); de = el nombre que se ve en «← Volver a la propuesta de …».
      Al crear el artículo, «Volver y agregarlo» regresa a «volver» con &agregar=<id>. */

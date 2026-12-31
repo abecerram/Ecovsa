@@ -297,6 +297,7 @@
     else console.error('[puente] ' + fn + ': ' + err.message);
   }
 
+  var guardando = 0;   /* 3.225 · guardados en camino */
   function ejecutar(fn, args, ok, fail, uo) {
     var esMes = fn === 'api_planMes' && (args[2] === 'armar' || args[2] === 'aplicar');
     var esEsc = CONFIG.escritura.test(fn) || (esMes && args[2] === 'aplicar');
@@ -315,13 +316,16 @@
     }
 
     var id = nuevoId();
+    if (esEsc) guardando++;
     llamarServidor(fn, args, { id: id, esc: esEsc }).then(function (r) {
+      if (esEsc) guardando--;
       var j = aTexto(r);
       if (usaCopia) guardarCopia(clave, j);
       reloj.fin(true);
       if (entregado === null) entregar(ok, r, uo, fn);
       else if (entregado !== j && !CONFIG.unaVez.test(fn)) entregar(ok, r, uo, fn);
     }, function (err) {
+      if (esEsc) guardando--;
       reloj.fin(false, err.message, copia ? copia.t : null);
       /* api 3.14: módulo en mantenimiento → se tapa la pantalla; un guardado queda en espera */
       if (err.mantenimiento) {
@@ -646,12 +650,79 @@
     setTimeout(procesarCola, 2000);
   }
 
+  /* ─────────────── 3.225 · volver a cargar solo ───────────────
+     Cuando una pantalla no pudo abrir, ella misma vuelve a intentar. Solo repite la CARGA: nunca un guardado ni un envío.
+     · Pregunta primero con una sola llamada chica; recarga cuando el servidor ya contestó.
+     · Espera 5, 10, 20, 40 y 60 segundos, y de ahí cada minuto, con un poco de azar para que no lleguen todos juntos.
+       La cuenta sigue aunque la página se recargue; a los 30 intentos queda solo el botón.
+     · Sin red o con la pestaña escondida no pregunta: espera a que vuelva.
+     · Si hay algo escrito, un guardado en camino o una ventana abierta, no recarga.
+     Quien la usa pone <small data-eco-reint></small> donde quiera que se lea y llama EcoReintento.vigila({ directo: fn }).
+     Con «directo» no se recarga la página: se vuelve a pedir solo lo que faltó (si además hay «si», solo cuando dé verdadero).
+     Si la persona está en otra parte de la pantalla y el aviso no se ve, espera. */
+  window.EcoReintento = (function () {
+    var ESPERAS = [5, 10, 20, 40, 60], TOPE = 30, CLAVE = 'eco_reint:' + location.pathname;
+    var op = null, reloj_ = null, falta = 0, ult = 0, preguntando = false, escrito = false;
+    function cuenta(n) {
+      try {
+        if (n !== undefined) { sessionStorage.setItem(CLAVE, JSON.stringify({ n: n, t: Date.now() })); return n; }
+        var g = JSON.parse(sessionStorage.getItem(CLAVE) || 'null'); return g && Date.now() - g.t < 10 * 60000 ? g.n : 0;
+      } catch (e) { return n || 0; }
+    }
+    function sitios() { return document.querySelectorAll('[data-eco-reint]'); }
+    function di(t) { Array.prototype.forEach.call(sitios(), function (s) { if (s.textContent !== t) s.textContent = t; }); }
+    function seVe() { return Array.prototype.some.call(sitios(), function (s) { return s.getClientRects().length > 0; }); }
+    function directo() { return op && op.directo && (!op.si || op.si()) ? op.directo : null; }
+    function ocupada() {
+      if (guardando) return 'Hay un guardado en camino. Al terminar vuelvo a intentar.';
+      if (directo()) return '';
+      if (escrito) return 'No recargo solo para no borrar lo que escribiste.';
+      if (document.querySelector('#hoja.si,#mk-lado.si,.velo.abierto,dialog[open],#ent')) return 'Vuelvo a intentar cuando cierres la ventana.';
+      return '';
+    }
+    function para() { clearInterval(reloj_); reloj_ = null; op = null; preguntando = false; }
+    function programa() {
+      var n = cuenta(); if (n >= TOPE) { di('Ya intenté varias veces. Toca Reintentar cuando quieras.'); clearInterval(reloj_); reloj_ = null; return; }
+      var s = ESPERAS[Math.min(n, ESPERAS.length - 1)]; falta = Math.round(s * (1 + Math.random() * 0.2));
+      if (!reloj_) reloj_ = setInterval(paso, 1000);
+      dice();
+    }
+    function dice() { di(navigator.onLine === false ? 'Sin conexión. Vuelvo a intentar solo cuando regrese.' : ocupada() || 'Vuelvo a intentar solo en ' + falta + ' s'); }
+    function paso() {
+      if (!op) return;
+      if (!sitios().length) { para(); return; }   /* la persona ya pasó a otra cosa */
+      if (preguntando || document.hidden || !seVe()) return;
+      if (navigator.onLine !== false && !ocupada()) falta--;
+      if (falta > 0 || navigator.onLine === false || ocupada()) { dice(); return; }
+      intenta();
+    }
+    function intenta() {
+      if (!op || preguntando || Date.now() - ult < 3000) return;
+      preguntando = true; ult = Date.now(); cuenta(cuenta() + 1); di('Reintentando…');
+      var d = directo(); if (d) { try { d(); } catch (e) { preguntando = false; programa(); } return; }
+      var pin = ''; try { pin = JSON.parse(localStorage.getItem('ecovsa_pin') || '""'); } catch (e) {}
+      intento('api_misPermisos', [pin], nuevoId(), false).then(function () {
+        if (!op) return; preguntando = false;
+        if (ocupada() || !seVe()) { dice(); return; }
+        location.reload();
+      }, function () { if (!op) return; preguntando = false; programa(); });
+    }
+    function vigila(o) { preguntando = false; op = o || {}; if (!reloj_ || falta <= 0) programa(); else dice(); }
+    function yaVolvio() { if (op && !preguntando && reloj_ && !document.hidden) { falta = Math.min(falta, 1 + Math.round(Math.random() * 2)); dice(); } }
+    window.addEventListener('online', function () { if (!op) return; cuenta(0); if (!reloj_) programa(); yaVolvio(); });
+    window.addEventListener('offline', function () { if (op) dice(); });
+    document.addEventListener('visibilitychange', yaVolvio);
+    document.addEventListener('input', function (e) { if (e.isTrusted) escrito = true; }, true);
+    return { vigila: vigila, para: para, bien: function () { para(); cuenta(0); },
+      esRed: function (t) { return /sin conexión|no respondió|no contestó|tardó más de|incompleta|servidor respondió 5/i.test(String(t || '')); } };
+  })();
+
   window.PUENTE = {
     config: CONFIG,
     activo: !enAppsScript,
     llamar: function (fn) { return llamarServidor(fn, Array.prototype.slice.call(arguments, 1)); },
     /* 3.147 · Planificar 2.0: guarda una sola vez aunque se reintente, y sin cola: si no sale, la pantalla lo dice y decide. */
-    guardar: function (fn) { return llamarServidor(fn, Array.prototype.slice.call(arguments, 1), { esc: true }); },
+    guardar: function (fn) { guardando++; var p = llamarServidor(fn, Array.prototype.slice.call(arguments, 1), { esc: true }), ya = function () { guardando--; }; p.then(ya, ya); return p; },
     destino: destino,
     reporte: reporteTexto,
     mediciones: resumenMediciones,

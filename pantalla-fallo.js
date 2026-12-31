@@ -4,7 +4,7 @@
    · Si el servidor no contestó, se dice y se puede reintentar. La sesión no se toca.
    · Si la persona no tiene permiso, se dice y se vuelve a Mi día.
    EcoFallo.sesion()                      a la entrada
-   EcoFallo.muestra({ titulo, texto, reintentar:fn|false, otro:{t,fn} })
+   EcoFallo.muestra({ titulo, texto, reintentar:fn|false, otro:{t,fn}, solo:true si vuelve a intentar solo })
    EcoFallo.responde(r, titulo)           decide con lo que contestó el servidor (r) o con nada (no contestó) */
 (function () {
   'use strict';
@@ -15,10 +15,11 @@
     '#eco-fallo h1{all:unset;display:block;font:800 19px/1.3 var(--tm-letra,Archivo,system-ui,sans-serif);color:var(--tm-navy2,#14306b)}' +
     '#eco-fallo p{margin:8px 0 20px;font:500 14px/1.5 var(--tm-letra,Archivo,system-ui,sans-serif);color:var(--tm-gris,#667489)}' +
     '#eco-fallo .eb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}' +
+    '#eco-fallo small{display:block;min-height:18px;margin-top:14px;font:500 12.5px/1.45 var(--tm-letra,Archivo,system-ui,sans-serif);color:var(--tm-gris,#667489);font-variant-numeric:tabular-nums}' +
     '#eco-fallo button{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:11px 18px;border-radius:11px;font:700 14px/1.4 var(--tm-letra,Archivo,system-ui,sans-serif);color:var(--tm-navy2,#14306b);border:1px solid var(--tm-linea,#e1e6ee);background:#fff}' +
     '#eco-fallo button.si{background:var(--tm-navy2,#14306b);border-color:transparent;color:#fff}' +
     '#eco-fallo button:focus-visible{outline:3px solid #8fd46a;outline-offset:2px}';
-  function quitar() { var v = document.getElementById('eco-fallo'); if (v) v.remove(); }
+  function quitar() { var v = document.getElementById('eco-fallo'); if (v) { v.remove(); if (window.EcoReintento) EcoReintento.para(); } }
   function boton(t, fn, clase) { var b = document.createElement('button'); b.type = 'button'; b.textContent = t; if (clase) b.className = clase; b.onclick = fn; return b; }
   function muestra(o) {
     o = o || {}; quitar();
@@ -29,7 +30,12 @@
     if (o.reintentar !== false) e.append(boton('Reintentar', function () { if (o.reintentar) { quitar(); o.reintentar(); } else location.reload(); }, 'si'));
     if (o.otro) e.append(boton(o.otro.t, function () { quitar(); o.otro.fn(); }));
     else e.append(boton('Volver a Mi día', function () { location.href = 'index.html'; }, o.reintentar === false ? 'si' : ''));
-    c.append(i, h, p, e); v.append(c); document.body.appendChild(v);
+    c.append(i, h, p, e);
+    /* si fue la conexión o el servidor, vuelve a cargar solo (puente.js · EcoReintento) y se ve cuándo */
+    var solo = o.solo && window.EcoReintento;
+    if (solo) { var s = document.createElement('small'); s.setAttribute('data-eco-reint', ''); s.setAttribute('aria-live', 'off'); c.append(s); }
+    v.append(c); document.body.appendChild(v);
+    if (solo) EcoReintento.vigila();
     if (window.ECOCARGA) ECOCARGA.listo(true);
     return v;
   }
@@ -41,7 +47,7 @@
       if (r.requiereLogin || op.esLogin) { sesion(); return; }
       muestra({ titulo: titulo, texto: r.error, reintentar: false }); return;
     }
-    muestra({ titulo: titulo, reintentar: op.reintentar });
+    muestra({ titulo: titulo, reintentar: op.reintentar, solo: true });
   }
   window.EcoFallo = { muestra: muestra, sesion: sesion, responde: responde, quitar: quitar };
 })();

@@ -40,6 +40,6 @@ window.DATOS = (function () {
     IND.forEach(function (x) { ['s', 'num', 'den', 'ref', 'refN', 'nRef', 'ok', 'ojo', 'd', 'det', 'dn', 'din', 'mayor', 'pct', 'viejo', 'falta', 'cerr'].forEach(function (k) { delete x[k]; }); Object.assign(x, r.ind[x.id] || {}); x.hay = !!r.ind[x.id]; if (r.falta && r.falta[x.id]) x.falta = r.falta[x.id]; x.cerr = (r.reservado || []).indexOf(x.id) >= 0; x.d = x.d || []; });
     D.listo = true; D.error = '';
   };
-  D.trae = function () { if (D.pide) return; D.pide = true; MK.api('api_dirIndicadores', MK.pinUso()).then(function (r) { D.pide = false; if (!r || !r.ok) D.error = (r && r.error) || 'No se pudo leer.'; else D.llena(r); MK.repintar(); if (window.cuentaModulo) cuentaModulo(); }, function () { D.pide = false; D.error = 'Sin conexión con el servidor.'; MK.repintar(); }); };
+  D.trae = function () { if (D.pide) return; D.pide = true; MK.api('api_dirIndicadores', MK.pinUso()).then(function (r) { D.pide = false; if (!r || !r.ok) D.error = (r && r.error) || 'No se pudo leer.'; else { D.llena(r); if (window.EcoReintento) EcoReintento.bien(); } D.solo = false; MK.repintar(); if (window.cuentaModulo) cuentaModulo(); }, function () { D.pide = false; D.error = 'Sin conexión con el servidor.'; D.solo = true; MK.repintar(); }); };
   return D;
 })();

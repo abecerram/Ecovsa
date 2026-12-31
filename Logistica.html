@@ -3587,6 +3587,13 @@ if(esSupervisor()) avisoFallasHub_(true);
 
 }
 
+/* 3.225 · oficina: si al abrir no llegaron los datos generales, se piden otra vez en cuanto el inicio responda */
+var ARR_FALTA = false;
+function arrancarOtraVez_(){
+  if(!ARR_FALTA || INI_TAB !== "hub") return;
+  ARR_FALTA = false;
+  google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN,hoyISO());
+}
 function errCargar(d){
   if(window.EcovsaApp && d && d.requiereLogin){
     PIN = '';
@@ -3605,6 +3612,7 @@ function errCargar(d){
     cargaLista_(true);
     return;
   }
+  ARR_FALTA = !window.EcovsaApp && esSupervisor();
   cargaLista_(); enLinea=false; pintarSync(); renderTodo();
 }
 
@@ -5300,9 +5308,9 @@ function cargarInicio_(){
         if(j < 0) j = r.atencion.findIndex(function(a){ return a.tipo === antes.tipo; });
         if(j < 0) INI_DET = null; else INI_DET.k = j; }
       if(INI_DET && INI_DET.tipo === "ruta" && !r.vivo[INI_DET.k]) INI_DET = null;
-      pintarInicio_(); pintarMenuSup_();
+      pintarInicio_(); pintarMenuSup_(); arrancarOtraVez_();
     })
-    .withFailureHandler(function(){ INI_VUELO = false; cargaLista_(); if(!INI){ var c = $("ini-sup"); if(c) c.innerHTML = '<div class="vacio">Sin conexión. <button class="ini-lnk" onclick="cargarInicio_()">Reintentar</button></div>'; } })
+    .withFailureHandler(function(){ INI_VUELO = false; cargaLista_(); if(!INI){ var c = $("ini-sup"); if(c) c.innerHTML = '<div class="vacio">Sin conexión. <button class="ini-lnk" onclick="cargarInicio_()">Reintentar</button><small data-eco-reint aria-live="off" style="display:block;margin-top:6px"></small></div>'; if(window.EcoReintento) EcoReintento.vigila({ directo: cargarInicio_, si: function(){ return enLinea; } }); } })
     .api_inicioLogistica(PIN, INI_PER);
   programarIni_();
 }
