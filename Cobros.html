@@ -152,6 +152,9 @@ textarea.pega{width:100%;min-height:150px;border:1px solid var(--line);border-ra
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=5">
 <script src="aurora-interna.js?v=3191" data-modulo="cobros"></script>
+<!-- 3.224 · el menú no se muestra hasta que Cobros lo termina de armar (antes salía el menú viejo y luego cambiaba) -->
+<style>html.cb-ini #mnav>*,html.cb-ini #mtabs>*{visibility:hidden}</style>
+<script>document.documentElement.classList.add('cb-ini'); setTimeout(function () { document.documentElement.classList.remove('cb-ini'); }, 5000);</script>
 </head>
 <body>
 <script src="cargador.js" data-modulo="Cobros"></script>
@@ -2276,5 +2279,18 @@ function iaGuardarAjustes(btn) {
 <!-- 3.169 · las pantallas nuevas de Cobros (maqueta «Cartera de Cobros con Planes de pago», aprobada el 27 dic 2026). Van al final: se montan sobre la pantalla de siempre. -->
 <link rel="stylesheet" href="cobros-nucleo.css?v=31840"><link rel="stylesheet" href="cobros-dia.css?v=31840"><link rel="stylesheet" href="cobros-inicio.css?v=31840"><link rel="stylesheet" href="cobros-cartera.css?v=32070"><link rel="stylesheet" href="cobros-tablero.css?v=31840"><link rel="stylesheet" href="cobros-asis.css?v=31840"><link rel="stylesheet" href="cobros-facturas.css?v=32070"><link rel="stylesheet" href="cobros-planes.css?v=31840"><link rel="stylesheet" href="cobros-herramientas.css?v=31840"><link rel="stylesheet" href="cobros-carga.css?v=31840"><link rel="stylesheet" href="cobros-ficha.css?v=31840"><link rel="stylesheet" href="cobros-facturar.css?v=32070"><link rel="stylesheet" href="cobros-pedir.css?v=3220">
 <script src="cobros-fuente.js?v=31840"></script><script src="cobros-nucleo.js?v=32070"></script><script src="cobros-dia.js?v=31840"></script><script src="cobros-inicio.js?v=32070"></script><script src="cobros-cartera.js?v=32070"></script><script src="cobros-tablero.js?v=31840"></script><script src="cobros-asis.js?v=31840"></script><script src="cobros-facturas.js?v=32070"></script><script src="cobros-planes.js?v=31840"></script><script src="cobros-herramientas.js?v=31840"></script><script src="cobros-carga.js?v=31840"></script><script src="cobros-orden.js?v=32070"></script><script src="cobros-ficha.js?v=31840"></script><script src="cobros-facturar.js?v=32070"></script><script src="archivos.js"></script><script src="cobros-pedir.js?v=3220"></script>
+<script>/* 3.224 · el menú de Cobros sale ya armado y no parpadea:
+   · cuando el menú se vuelve a pintar igual que antes, no se toca;
+   · si cambia, «Agenda del equipo» se queda en su lugar (antes desaparecía y volvía un instante después, y todo el menú saltaba). */
+(function () {
+  var nav = document.getElementById('mnav'), d = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML'), ult = null;
+  if (nav && d && d.set) Object.defineProperty(nav, 'innerHTML', { configurable: true, get: function () { return d.get.call(this); }, set: function (v) {
+    if (v === ult) return; ult = v;
+    var ag = this.querySelector('[data-ag2-agenda]'); d.set.call(this, v);
+    if (ag && !this.querySelector('[data-ag2-agenda]')) { var a = [].filter.call(this.children, function (e) { return e.tagName === 'A'; })[0]; if (a) a.after(ag); else this.prepend(ag); }
+  } });
+  try { if (window.MK && MK.pintarMenu) MK.pintarMenu(); } catch (e) { console.error(e); }
+  document.documentElement.classList.remove('cb-ini');
+})();</script>
 </body>
 </html>
