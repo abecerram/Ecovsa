@@ -427,13 +427,13 @@
       cancelar: 'Seguir aquí', boton: 'Salir sin guardar', peligro: true }, ok => { if (ok) navegar(archivo); });
   }
 
-  /* 3.226 · solo para administradores: encender las cargas nuevas en este equipo, para verlas antes que los demás.
+  /* 3.226 · solo para administradores: las cargas nuevas o las de antes, en este equipo.
      No recarga la pantalla, así no se pierde nada escrito: se ven en la siguiente que se abra. */
   function interruptorCargas(menu) {
     if (menu.querySelector('.pg-cargas') || recursos.usuariosLocal().rol !== 'admin') return;
     const grupo = crear('fieldset', '', { class: 'pg-temas pg-cargas' }), controles = crear('div'), nota = crear('small', '', { role: 'status' });
     let si = memoriaCargas();
-    const pares = [['0', 'Las de hoy'], ['1', 'Nuevas']].map(([v, t]) => boton(t, e => {
+    const pares = [['0', 'Las de antes'], ['1', 'Nuevas']].map(([v, t]) => boton(t, e => {
       e.stopPropagation();
       try { localStorage.setItem('eco_esperas', v); } catch { return; }
       si = v; pinta(); nota.textContent = 'Se ve en la próxima pantalla que abras, solo en este equipo.';
@@ -442,7 +442,7 @@
     pinta(); controles.append(...pares); grupo.append(crear('legend', 'Pantallas de carga'), controles, nota);
     menu.firstElementChild?.after(grupo);
   }
-  function memoriaCargas() { try { return localStorage.getItem('eco_esperas') === '1' ? '1' : '0'; } catch { return '0'; } }
+  function memoriaCargas() { try { return localStorage.getItem('eco_esperas') || (localStorage.getItem('eco_esperas_todos') === '0' ? '0' : '1'); } catch { return '1'; } }
 
   function actualizarMenuUsuario() {
     const menu = document.getElementById('tm-menu-us');

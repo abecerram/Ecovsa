@@ -30,17 +30,29 @@
    Si la página corre dentro de Apps Script (google.script.run real),
    el puente no se instala y todo funciona como siempre.
    ═══════════════════════════════════════════════════════════════ */
-/* 3.226 · CARGAS NUEVAS (el Aro al abrir un módulo y esperas.js para todo lo demás).
-   Salen APAGADAS: el sistema sigue como siempre hasta que alguien las enciende en su propio equipo, desde su menú de usuario
-   o abriendo una vez cualquier página con ?esperas=1 (con ?esperas=0 se apagan). Para ponerlas a todos: PARA_TODOS = true. */
+/* 3.226 · CARGAS NUEVAS (el Aro al abrir un módulo y esperas.js para todo lo demás). Encendidas para todos.
+   APAGADO GENERAL, sin otra versión: en cargas.json cambiar  "todos": true  por  "todos": false.  Cada equipo lo lee solo (a los
+   4 segundos de abrir una pantalla, como mucho cada 2 minutos) y desde la pantalla siguiente vuelve lo de antes. Para volver a encender, true.
+   POR EQUIPO: el administrador, en su menú de usuario; o abriendo una vez con ?esperas=0 (las de antes) o ?esperas=1 (las nuevas). El del equipo manda. */
 (function () {
-  var PARA_TODOS = false;
-  var yo = document.currentScript, v = null;
-  try { var q = /[?&]esperas=([01])(?:&|$)/.exec(location.search); if (q) localStorage.setItem('eco_esperas', q[1]); v = localStorage.getItem('eco_esperas'); } catch (e) {}
-  if (!(v === '1' || (PARA_TODOS && v !== '0')) || window.ECO_ESPERAS || !yo || !yo.src) return;
+  var yo = document.currentScript, v = null, t = null;
+  try { var q = /[?&]esperas=([01])(?:&|$)/.exec(location.search); if (q) localStorage.setItem('eco_esperas', q[1]); v = localStorage.getItem('eco_esperas'); t = localStorage.getItem('eco_esperas_todos'); } catch (e) {}
+  if (!yo || !yo.src || window.__cargas) return;
+  window.__cargas = 1;
+  var base = yo.src.replace(/[^\/]*$/, '');
+  /* el apagado general se mira después, sin frenar nada; sin señal no se pregunta */
+  if (window.top === window && window.fetch) setTimeout(function () {
+    try {
+      var ult = Number(localStorage.getItem('eco_esperas_t')) || 0; if (navigator.onLine === false || Date.now() - ult < 120000) return;
+      localStorage.setItem('eco_esperas_t', String(Date.now()));
+      fetch(base + 'cargas.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && typeof j.todos === 'boolean') localStorage.setItem('eco_esperas_todos', j.todos ? '1' : '0'); }).catch(function () {});
+    } catch (e) {}
+  }, 4000);
+  if (v ? v !== '1' : t === '0') return;
   window.ECO_ESPERAS = 1;
   document.documentElement.setAttribute('data-esperas', '');
-  var s = document.createElement('script'); s.src = yo.src.replace(/[^\/]*$/, '') + 'esperas.js?v=3226'; s.onerror = function () { window.ECO_ESPERAS = 0; };
+  var s = document.createElement('script'); s.src = base + 'esperas.js?v=3226'; s.onerror = function () { window.ECO_ESPERAS = 0; };
   (document.head || document.documentElement).appendChild(s);
 })();
 (function () {
