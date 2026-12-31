@@ -27,7 +27,7 @@ window.DATOS = (function () {
     {"id":"tra","a":"pla","n":"Kilos tratados","u":"kg","t":"sum","b":1,"m":"Planta › Ciclos","c":"Suma de los ciclos terminados."},
     {"id":"mer","a":"pla","n":"Merma","u":"%","dec":1,"t":"avg","b":-1,"m":"Planta › Salida","c":"(Kilos de planta − kilos del destino) ÷ kilos de planta."},
     {"id":"cic","a":"pla","n":"Ciclos no conformes","u":"","t":"sum","b":-1,"m":"Planta › Ciclos","c":"Ciclos por debajo de la temperatura o del tiempo de la receta."},
-    {"id":"act","a":"pla","n":"Kilos sin manifiesto de salida","u":"kg","t":"last","b":-1,"m":"Planta › Salida","c":"Recolecciones sin acta de salida."},
+    {"id":"act","a":"pla","n":"Kilos sin acta de entrega","u":"kg","t":"last","b":-1,"m":"Planta › Salida","c":"Recolecciones que todavía no tienen acta de entrega en la planta."},
     {"id":"mto","a":"pla","n":"Mantenimientos vencidos","u":"","t":"last","b":-1,"m":"Planta › Mantenimiento","c":"Último mantenimiento de cada equipo con su próxima fecha ya pasada."},
     {"id":"sat","a":"cal","n":"Satisfacción de clientes","u":"de 5","dec":1,"t":"avg","b":1,"m":"Mercadeo › Encuestas","c":"Promedio de las respuestas del período."},
     {"id":"nps","a":"cal","n":"Recomendación (NPS)","u":"","t":"avg","b":1,"m":"Mercadeo › Encuestas","c":"% de promotores − % de detractores."},
