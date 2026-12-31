@@ -230,7 +230,7 @@
 
   /* «Cargando…» de las pantallas: el emblema chico girando al lado del texto */
   function decorar(raiz) {
-    if (!raiz || !raiz.querySelectorAll) return;
+    if (!raiz || !raiz.querySelectorAll || window.ECO_ESPERAS) return;   /* 3.226 · lo dibuja esperas.js */
     var l = raiz.querySelectorAll('.cargando:not([data-eco])');
     for (var i = 0; i < l.length; i++) {
       var el = l[i]; el.setAttribute('data-eco', '1');

@@ -30,6 +30,14 @@
    Si la página corre dentro de Apps Script (google.script.run real),
    el puente no se instala y todo funciona como siempre.
    ═══════════════════════════════════════════════════════════════ */
+/* 3.226 · las piezas de espera (esperas.js) van en todas las páginas desde aquí. No frenan nada: se cargan aparte, y si no llegan todo sigue como siempre. */
+(function () {
+  var yo = document.currentScript, no = 0; try { no = localStorage.getItem('eco_esperas') === '0'; } catch (e) {}
+  if (no || window.ECO_ESPERAS || !yo || !yo.src) return;
+  window.ECO_ESPERAS = 1;
+  var s = document.createElement('script'); s.src = yo.src.replace(/[^\/]*$/, '') + 'esperas.js?v=3226'; s.onerror = function () { window.ECO_ESPERAS = 0; };
+  (document.head || document.documentElement).appendChild(s);
+})();
 (function () {
   'use strict';
 
