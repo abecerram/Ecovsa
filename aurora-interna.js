@@ -403,7 +403,7 @@
     if (!control.isConnected || document.querySelector('#ent.bq')) return;
     const escribir = !evento?.detail || matchMedia('(min-width: 768px)').matches;
     if (recursos.abrirSelectorBarra?.(control, abrirModulo, escribir)) return;
-    const permitidos = rutas.filter(x => recursos.permitidos.includes(x.id) && x.id !== recursos.pagina && !['certificados', 'fumigacion'].includes(x.id));
+    const permitidos = rutas.filter(x => recursos.permitidos.includes(x.id) && x.id !== recursos.pagina && !['certificados', 'fumigacion', 'agenda', 'solicitud', 'lobby', 'config'].includes(x.id));
     opciones('Módulos', permitidos.map(x => ({ nombre: x.nombre, accion: e => abrirModulo(x.archivo, e) })), true);
   }
 
@@ -750,15 +750,16 @@
       return { item: grupo, nombre: normalizar(r.nombre + ' ' + hijos.map(h => h.nombre).join(' ')), grupo: { cab, sub, abrir: actualEnGrupo } };
     };
     /* Certificados y Fumigación son de las pantallas viejas: ya no van en la lista de módulos. */
-    const ocultos = new Set(['certificados', 'fumigacion']);
+    /* 3.218: la Agenda del equipo se abre desde el menú de cada módulo y las solicitudes de pago desde Finanzas.
+       «Mi día» es el Lobby y se vuelve tocando el logo; el SOC se abre desde el nombre del usuario. Aquí solo van módulos de trabajo. */
+    const ocultos = new Set(['certificados', 'fumigacion', 'agenda', 'solicitud', 'lobby', 'config']);
     const permitidas = lab.rutas.filter(r => lab.permitidos.includes(r.id) && !ocultos.has(r.id));
     const filas = [];
     for (const r of permitidas) {
       if (esHijo.has(r.id)) continue;
       const hijos = (hijosDe[r.id] || []).filter(h => lab.permitidos.includes(h.id));
       if (!hijos.length) {
-        const m = r.id === 'config' ? { ...r, nombre: 'Configuración (SOC)' } : r;   // 3.188 · antes estaba en el menú de Logística
-        filas.push({ item: crearFila(m, r.id === lab.pagina), nombre: normalizar(m.nombre) });
+        filas.push({ item: crearFila(r, r.id === lab.pagina), nombre: normalizar(r.nombre) });
         continue;
       }
       filas.push(crearGrupo(r, hijos, true));

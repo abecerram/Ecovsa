@@ -42,7 +42,7 @@
   window.irModulo = function (m, sec) { FXM = ''; MK.ir(sec || (m === 'fin' ? 'fin' : 'res')); };
   window.addEventListener('hashchange', function () { var h = (location.hash || '').slice(1); h = VIEJA[h] || h; if (h && h !== MK.seccion && (esFin(h) || esDir(h))) MK.ir(h, true); });
   /* al tocar el menú, la pantalla cambia con la transición del módulo */
-  window.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[onclick^="MK.ir("]'); if (!a || e.ctrlKey || e.metaKey) return; var id = (a.getAttribute('href') || '').slice(1); if (!id) return; e.preventDefault(); e.stopImmediatePropagation(); DT.ir(id); }, true);
+  window.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[onclick^="MK.ir("]'); if (!a || e.ctrlKey || e.metaKey) return; var id = (a.getAttribute('href') || '').slice(1); if (!id) return; e.preventDefault(); e.stopImmediatePropagation(); var ag = window.EcovsaAgendaPantallas; if (ag && ag.cerrar) ag.cerrar(); DT.ir(id); }, true);
   /* abrir en la página que diga la dirección */
   var h = (location.hash || '').slice(1); h = VIEJA[h] || h;
   viste(esFin(h) ? FIN : DIR); MK.seccion = esFin(h) || esDir(h) ? h : 'res'; MK.pintarBarra(); MK.pintarMenu(); if (MK.base) { MK.op.alCargar(MK.base); MK.repintar(); }
