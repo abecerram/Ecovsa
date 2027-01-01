@@ -3474,10 +3474,15 @@ function estadoAccesoLogistica_(mensaje){
   $("logistica-acceso-mensaje").textContent = mensaje || "";
   document.body.classList.toggle("logistica-acceso-pendiente", !!mensaje);
 }
+/* el mismo aviso de las demás pantallas que no se pueden abrir */
+function sinAccesoLogistica_(mensaje){
+  estadoAccesoLogistica_(mensaje);
+  if(window.EcoFallo) EcoFallo.muestra({ titulo: "No se pudo abrir Logística", texto: mensaje, reintentar: false });
+}
 function iniciarConsultaLogistica_(d){
   USUARIO = d.usuario;
   PERMISO_CONSULTA_LOGISTICA = d.permisoCampo === "ve" || d.permisoCampo === "trabaja";
-  if(!PERMISO_CONSULTA_LOGISTICA){ estadoAccesoLogistica_("Tu rol no tiene acceso a Logística."); cargaLista_(true); return; }
+  if(!PERMISO_CONSULTA_LOGISTICA){ sinAccesoLogistica_("Tu rol no tiene acceso a Logística."); cargaLista_(true); return; }
   CLIENTES = [];
   document.body.classList.add("logistica-consulta");
   estadoAccesoLogistica_("");
@@ -3610,7 +3615,7 @@ function errCargar(d){
   if(esMercadeoLogistica_() || (d && d.accesoCampoDenegado)){
     PERMISO_CONSULTA_LOGISTICA = false;
     document.body.classList.remove("logistica-consulta", "cond-nuevo", "es-conductor", "es-sup");
-    estadoAccesoLogistica_((d && d.error) || "No se pudo verificar tu acceso a Logística. Vuelve a intentarlo desde el Lobby.");
+    sinAccesoLogistica_((d && d.error) || "No se pudo verificar tu acceso a Logística. Vuelve a intentarlo desde el Lobby.");
     cargaLista_(true);
     return;
   }
