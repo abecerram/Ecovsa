@@ -32,6 +32,8 @@
   if (window.ECOESPERAS) return;
   var yo = document.currentScript, BASE = yo && yo.src ? yo.src.replace(/[^\/]*$/, '') : '';
   var D = document, LIV = false;
+  /* lo pone puente.js; en el portal de clientes se carga suelto y lo pone él mismo */
+  window.ECO_ESPERAS = 1; if (!D.documentElement.hasAttribute('data-esperas')) D.documentElement.setAttribute('data-esperas', '');
   try { if (window.EcovsaApp && typeof EcovsaApp.miTablet === 'function') { var m_ = JSON.parse(EcovsaApp.miTablet()); LIV = !!(m_ && m_.quiosco); } } catch (e) {}
 
   /* ── estilos ── */
@@ -119,7 +121,7 @@
     '.pg-red[data-en-linea="true"]{background:#eef8ef!important;border-color:#b9dfc0!important;color:#17652a!important}.pg-red[data-en-linea="true"]::before{width:7px!important;height:12px!important;border:solid #17652a;border-width:0 2.4px 2.4px 0;transform:rotate(42deg);vertical-align:0!important;background:none!important;-webkit-mask:none!important;mask:none!important;animation:none!important}' +
     '#eco-fallo{background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)!important}#eco-fallo .ef{border:1px solid #e1e7ef;border-radius:20px!important;box-shadow:0 1px 2px rgba(15,42,87,.05),0 14px 36px rgba(15,42,87,.1)!important}' +
     '#eco-fallo .ef>img{width:64px!important;height:64px!important;padding:11px;box-sizing:border-box;box-shadow:0 6px 22px rgba(15,42,87,.14);border-radius:50%;object-fit:contain}' +
-    '.vr-b .vr-esp{background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)!important}' +
+    '.vr-b .vr-esp{z-index:2;background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)!important}' +
     /* ── lo que ya tenía dibujo propio: una sola regla para todos ── */
     /* 1 · círculos que daban vueltas: las dos flechas del logo */
     todos([':is(.spin,.gira:not(.eco-lg),.cp373.vie i,.t-esp i,.f48-cargando i,.pn-gi,.p9-sp,.hj-s .sp):empty', '.cargando:not(.mk-esp,.esp-z,.esp-li)::before']) + '{' + mini('#1E9032', 1) + '}' +
@@ -129,7 +131,7 @@
     H + '.cf-ok[data-estado=enviando] .ci{animation:none!important;font-size:0!important}' + H + '.cf-ok[data-estado=enviando] .ci::before{' + mini('currentColor') + 'width:30px!important;height:30px!important}' +
     H + '.g47-trazando::after{background:linear-gradient(#fff,#fff) 0 0/100% calc(100% - 4px) no-repeat,' + fran + ' 0 100%/42% 4px no-repeat,#e3e9f1!important;color:#0f2a57!important;padding:9px 16px 12px!important;font-weight:600!important;font-size:13px!important;border-radius:12px!important;box-shadow:0 8px 24px rgba(15,42,87,.2);overflow:hidden;animation:espTr 1.6s cubic-bezier(.6,0,.2,1) infinite!important}@keyframes espTr{from{background-position:0 0,-73% 100%,0 0}to{background-position:0 0,173% 100%,0 0}}' +
     /* 2 · renglones y bloques grises: el brillo azul y verde de las siluetas */
-    H + ':is(#mvr-caja .esp i,.p43-esq i,.c44-esq i,.a5 .ei-b.gu,.ae-fo.esp,.ae-esp i,.ae-cl.esp>div,.av-esq i,.zp-esp,#cl4 .es2 i,.f3-esq i,.i5 .i-b.gu,.i-es0 s,#rc3 .esp i,#en3 .b-es i,.esq i,.eco-sk){background:' + brillo + '!important;animation:espBr 1.5s linear infinite!important}' +
+    H + ':is(#mvr-caja .esp i,.p43-esq i,.c44-esq i,.a5 .ei-b.gu,.ae-fo.esp,.ae-esp i,.ae-cl.esp>div,.av-esq i,.zp-esp,#cl4 .es2 i,.f3-esq i,.i5 .i-b.gu,.i-es0 s,#rc3 .esp i,#en3 .b-es i,.esq i,.z-sk i,.eco-sk){background:' + brillo + '!important;animation:espBr 1.5s linear infinite!important}' +
     todos(['.ae-it.esp::after', '.ae-to.esp::after', '.cx-es::after', '.mx-fo .ca0']) + '{background:linear-gradient(100deg,transparent 36%,rgba(255,255,255,.75) 47%,rgba(216,235,208,.7) 52%,transparent 63%) 0/300% 100%!important;transform:none!important;animation:espBr 1.5s linear infinite!important}@keyframes espBr{from{background-position:100% 0}to{background-position:0 0}}' +
     /* 3 · barras de ida y vuelta: la franja de ECOVSA */
     todos(['#pl42.p43-cargando::before', '#mx.car #mx-z::before', '.ec-barra:not(.fija)::before']) + '{left:0!important;right:0!important;width:auto!important;background:' + fran + ' 0/42% 100% no-repeat!important;transform:none!important;animation:espBa 1.6s cubic-bezier(.6,0,.2,1) infinite!important}@keyframes espBa{from{background-position:-73% 0}to{background-position:173% 0}}' +
@@ -162,7 +164,7 @@
   var CL = ['esp-li', 'esp-z', 'esp-gr', 'esp-fx', 'esp-rel', 'esp-in', 'esp-bt', 'esp-fa', 'esp-si', 'esp-ya'];
 
   /* documentos y páginas del cliente: la espera va al centro de la hoja, nunca en forma de lista */
-  var DOCU = /\/(?:Encuesta|Ubicar|MiCliente|FormularioCliente|Acta\w*|Arqueo|Carta|Certificado\w*|Constancia|Contrato|InformeFinanciero|Propuesta|Recibo|RPlanta|Solidos\w+|\w+Vista)\.html$/.test(location.pathname);
+  var DOCU = /\/(?:politica|Encuesta|Ubicar|MiCliente|FormularioCliente|Acta\w*|Arqueo|Carta|Certificado\w*|Constancia|Contrato|InformeFinanciero|Propuesta|Recibo|RPlanta|Solidos\w+|\w+Vista)\.html$/.test(location.pathname);
   function limpio(el) {
     if (!el.classList) return;
     for (var i = 0; i < CL.length; i++) if (el.classList.contains(CL[i])) el.classList.remove(CL[i]);
@@ -203,7 +205,7 @@
     else {
       /* el texto va junto a un emblema o un círculo suelto: la espera es la caja que los tiene a los dos */
       var p = el.parentElement;
-      if (p && p !== D.body && p.children.length > 1 && p.children.length < 4 && String(p.textContent).trim() === t && !/^(?:MAIN|TR|UL|OL|TABLE)$/.test(p.tagName)) { if (el._esp && el !== p) limpio(el); el = p; clase = String(p.className || ''); juntos = true; }
+      if (p && p !== D.body && p.children.length > 1 && p.children.length < 4 && !p.querySelector(':scope>iframe') && String(p.textContent).trim() === t && !/^(?:MAIN|TR|UL|OL|TABLE)$/.test(p.tagName)) { if (el._esp && el !== p) limpio(el); el = p; clase = String(p.className || ''); juntos = true; }
       var tag = el.tagName, caja = /^(?:DIV|P|MAIN|SECTION)$/.test(tag), solo = el.parentElement && el.parentElement.children.length === 1, pag = entera(el);
       if (!caja || (AVISO.test(clase + ' ' + el.id) && !(pag && el.id !== 'toast')) || !(ZONA.test(clase) || pag || (solo && !juntos && TRAE.test(t)))) tipo = 'esp-in';
       else {
