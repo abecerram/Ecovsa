@@ -113,10 +113,12 @@ html[data-pg-iris] #cargando:not([data-error]){visibility:hidden}
 @media(max-width:860px){.gr{grid-template-columns:minmax(0,1fr)}.mods{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.m{min-height:130px;padding:14px}.m .tx b{font-size:15px}.m .tx small{display:none}.kp{grid-template-columns:1fr 1fr}.lb .mk span,.lb .sep,.lb .us span,.lb .fe{display:none}.lw{padding:16px}.lb{padding:0 16px;padding-top:env(safe-area-inset-top,0px)}}
 </style>
 <link rel="stylesheet" href="lobby-aurora.css">
-<link rel="stylesheet" href="aurora-interna.css?v=6">
-<script src="aurora-interna.js?v=3226" data-modulo="lobby"></script>
+<link rel="stylesheet" href="aurora-interna.css?v=3230">
+<script src="aurora-interna.js?v=3230" data-modulo="lobby"></script>
 </head>
 <body>
+<script src="cargador.js" data-solo></script>
+<script>try{ if(JSON.parse(localStorage.getItem("ecovsa_pin")||'""')) ECOCARGA.cortina({modulo:"Mi día"}); }catch(e){}</script>
 
 <div id="cargando"><p role="status">Cargando Mi día…</p></div>
 <div id="tablero" hidden></div>
@@ -145,7 +147,9 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){retur
 function svg(k){ return '<svg viewBox="0 0 24 24">'+(ICONOS[k]||ICONOS.brujula)+'</svg>'; }
 function pinGuardado(){ try{ return JSON.parse(localStorage.getItem("ecovsa_pin")||'""')||""; }catch(e){ return ""; } }
 
+function yaCargo(){ if(window.ECOCARGA) ECOCARGA.listo(); }
 function noConecta(){
+  yaCargo();
   if(window.EcoFallo){ $("cargando").setAttribute("data-error", ""); EcoFallo.muestra({titulo:"No se pudo conectar",solo:true,otro:{t:"Entrar con mi PIN",fn:entrada}}); return; }
   $("cargando").innerHTML='<p role="alert">No se pudo conectar.</p><button type="button" onclick="location.reload()">Reintentar</button> <button type="button" onclick="entrada()">Entrar con mi PIN</button>';
   $("cargando").setAttribute("data-error", "");
@@ -172,7 +176,7 @@ function cargar(pin, fin){
 window.addEventListener("eco-llave",function(e){ if(PIN_ACTUAL) PIN_ACTUAL=e.detail; });   /* api 3.92: la llave renovada */
 function entrada(){
   window.__LISTO__=true;
-  $("cargando").hidden=true; $("tablero").hidden=true;
+  $("cargando").hidden=true; $("tablero").hidden=true; yaCargo();
   var r0=null;
   EntradaECOVSA.montar({
     intro:true,   /* api 3.83d */
@@ -210,7 +214,7 @@ function abrirTablero(r, pin){
   $("cargando").hidden=true;
   pintar(r);
   $("tablero").hidden=false;
-  EntradaECOVSA.reanudar();
+  EntradaECOVSA.reanudar(); yaCargo();
   clearInterval(REFRESCO);
   REFRESCO=setInterval(function(){
     if(document.hidden || $("tablero").hidden || !PIN_ACTUAL) return;

@@ -1,24 +1,21 @@
 /* ═══════════════════════════════════════════════════════════════════
-   ECOVSA · CARGADOR (cargador.js · api 3.5.2)
-   Cómo espera el sistema, igual en la computadora y en el celular:
+   ECOVSA · CARGADOR (cargador.js)
+   Cómo abre una pantalla, igual en la computadora y en el celular:
 
-   · Al ENTRAR a un módulo: cortina azul con el emblema que se arma (el
-     globo, el símbolo y las dos flechas, como en la entrada del celular),
-     las letras de ECOVSA y el nombre del módulo. Mientras llegan los datos
-     las flechas giran; cuando todo está, la cortina se levanta y aparece
-     la página ya pintada. Si los datos llegan en menos de medio segundo,
-     solo hay un fundido corto (no parpadea).
+   · Al ENTRAR a un módulo: la escena de ECOVSA (el emblema con sus flechas
+     girando, la luz y las hojas, el nombre del módulo). La dibuja
+     aurora-interna.js (ECO_ORBITAL), que también la usa al pasar de un
+     módulo a otro: por eso es una sola. Se va en cuanto llegan los datos.
    · DENTRO del módulo (cambiar de pestaña o de página del mismo módulo):
-     sin cortina. Giran las flechas del emblema de la barra y corre una
-     línea verde fina arriba mientras el servidor contesta.
-   · ECOCARGA.logo(tamaño) da el emblema para las esperas de archivos
-     (subidas, documentos): lo usan archivos.js y documento.js.
+     giran las flechas del emblema de la barra y corre arriba la franja de
+     ECOVSA mientras el servidor contesta.
+   · ECOCARGA.logo(tamaño) da el emblema para las esperas de archivos y
+     documentos. El resto de las esperas lo dibuja esperas.js.
 
    Uso en una página de módulo, al principio del <body>:
      <script src="cargador.js" data-modulo="Mercadeo"></script>
    Se levanta sola cuando el puente termina de traer los datos.
    Con data-manual la página dice cuándo: ECOCARGA.listo().
-   Reemplaza al camión rojo de Logística.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   if (window.ECOCARGA) return;
@@ -31,11 +28,6 @@
   /* App 1.6.6 · en la tablet del conductor (quiosco) la entrada de ECOVSA ya la pone la APK, que se queda hasta que la página abre:
      esta segunda cortina quedaba como otra pantalla de carga distinta justo después. Allí no se pone. */
   var TABLET = false; try { if (window.EcovsaApp && typeof window.EcovsaApp.miTablet === 'function') { var mt_ = JSON.parse(window.EcovsaApp.miTablet()); TABLET = !!(mt_ && mt_.quiosco); } } catch (e) {}
-
-  /* 3.226 · cargas nuevas: la cortina pasa a ser el Aro (fondo claro, emblema al centro) y NO espera a que termine ninguna animación:
-     en cuanto llegan los datos, el emblema pasa a la barra. Se enciende y se apaga en puente.js (ver CARGAS NUEVAS). */
-  var ARO = false;
-  if (!SOLO && !TABLET) { ARO = !!window.ECO_ESPERAS; if (!ARO && !window.PUENTE) try { var v_ = localStorage.getItem('eco_esperas'); ARO = v_ ? v_ === '1' : localStorage.getItem('eco_esperas_todos') !== '0'; } catch (e) {} }
 
   /* ── estilos: una sola vez ── */
   var css =
@@ -51,61 +43,28 @@
     '.eco-lg.arma .fb{animation:ecoFb 1s .7s cubic-bezier(.2,.9,.25,1.08) both}' +
     /* 3.174 · no empieza a armarse hasta tener las cuatro piezas */
     '.eco-lg.arma.espera img{animation-play-state:paused}' +
-    '.eco-lg.gira .fl{animation:ecoVuelta 1.5s linear infinite}' +
-    '.eco-lg.vuelta .fl{animation:ecoVuelta .9s cubic-bezier(.25,.7,.25,1) 1}' +
+    /* media vuelta y descansa: las dos flechas son iguales, así que en cada descanso se ve el logo tal cual es */
+    '.eco-lg.gira .fl{animation:ecoMedia 1.6s cubic-bezier(.6,0,.2,1) infinite}' +
     '@keyframes ecoGl{from{opacity:0;transform:scale(.15) rotate(-120deg)}to{opacity:1;transform:none}}' +
     '@keyframes ecoBi{from{opacity:0;transform:scale(0) rotate(-360deg)}to{opacity:1;transform:none}}' +
     '@keyframes ecoFa{from{opacity:0;transform:rotate(-220deg) scale(.8)}to{opacity:1;transform:none}}' +
     '@keyframes ecoFb{from{opacity:0;transform:rotate(220deg) scale(.8)}to{opacity:1;transform:none}}' +
-    '@keyframes ecoVuelta{to{transform:rotate(360deg)}}' +
-    '@keyframes ecoAp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}' +
-    /* la cortina */
-    '#eco-cortina{position:fixed;inset:0;z-index:2147482000;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
-      'background:radial-gradient(circle at 50% 42%,#1a3f80 0,#0f2a57 55%,#0a1f45 100%);color:#fff;font-family:Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;' +
-      'transition:opacity .42s ease,transform .42s ease;padding:env(safe-area-inset-top,0) 16px env(safe-area-inset-bottom,0)}' +
-    '#eco-cortina.fuera{opacity:0;transform:scale(1.035);pointer-events:none}' +
-    '#eco-cortina.rapida{transition:opacity .18s ease}' +
-    '#eco-cortina .eco-lg{width:128px;height:128px;box-shadow:0 0 0 10px rgba(255,255,255,.07),0 14px 40px rgba(0,0,0,.35)}' +
-    '#eco-cortina>:is(.wm,.md,.ms,.ln),#eco-cortina>.ln i{all:unset}' +
-    '#eco-cortina .wm{display:block;width:118px;height:auto;margin-top:22px;animation:ecoAp .5s 1.25s both;-webkit-user-drag:none}' +
-    '#eco-cortina .md{display:block;font-size:12.5px;letter-spacing:2.2px;text-transform:uppercase;color:#b9c6dd;margin-top:7px;font-weight:700;animation:ecoAp .5s 1.35s both}' +
-    '#eco-cortina .ms{display:block;font-size:13px;color:#dfe7f5;margin-top:18px;min-height:18px;animation:ecoAp .4s 1.6s both;text-align:center}' +
-    '#eco-cortina .ln{display:block;width:180px;max-width:60vw;height:3px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:12px;overflow:hidden;animation:ecoAp .4s 1.6s both}' +
-    '#eco-cortina .ln i{display:block;height:100%;width:34%;background:#8fd46a;border-radius:3px;animation:ecoIda 1.3s ease-in-out infinite}' +
-    '@keyframes ecoIda{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}' +
-    '@media (max-width:600px){#eco-cortina .eco-lg{width:112px;height:112px}}' +
-    /* dentro del módulo: la línea de arriba y las flechas de la barra */
-    '#eco-linea{position:fixed;left:0;top:0;height:3px;width:0;z-index:2147481000;background:linear-gradient(90deg,#8fd46a,#b8ff8a);box-shadow:0 0 8px rgba(143,212,106,.7);' +
+    /* la escena al abrir un módulo: su dibujo está en aurora-interna.css (.eo) */
+    '#eco-cortina{position:fixed;inset:0;z-index:2147482000}#eco-cortina.fuera{opacity:0;pointer-events:none;transition:opacity .18s ease}' +
+    /* dentro del módulo: la franja de arriba y las flechas de la barra */
+    '#eco-linea{position:fixed;left:0;top:0;height:4px;width:0;z-index:2147481000;background:linear-gradient(90deg,#0c5395 0 50%,#00782e 50% 78%,#86b62c 78%);' +
       'transition:width .5s ease,opacity .3s ease;opacity:0;pointer-events:none}' +
-    'html.eco-ocupado .tm-marca .tm-fl{animation:ecoVuelta 1.1s linear infinite!important}' +
-    /* bloques grises con la forma de la página mientras llegan los datos */
-    '.eco-sk{background:linear-gradient(90deg,#e7ecf3 0,#f3f6fa 40%,#e7ecf3 80%);background-size:300% 100%;animation:ecoSk 1.2s linear infinite;border-radius:10px}' +
-    '@keyframes ecoSk{from{background-position:100% 0}to{background-position:0 0}}' +
-    /* «Cargando…» de los módulos: con el emblema chico al lado */
-    '.eco-esp{display:flex;align-items:center;gap:10px;justify-content:center;padding:18px;color:#5d6a80;font-size:13px;font-weight:600}' +
-    '.eco-esp .eco-lg{width:30px;height:30px;box-shadow:0 0 0 1px #e1e6ee}' +
-    '.cargando.eco-esp-in{display:flex;align-items:center;justify-content:center;gap:10px}.cargando.eco-esp-in::before{display:none!important}' +
-    '.cargando.eco-esp-in>.eco-lg{width:26px;height:26px;box-shadow:0 0 0 1px #e1e6ee}' +
-    '.eco-lg.eco-spin{width:64px;height:64px;margin:0 auto 14px;box-shadow:0 0 0 1px #e1e6ee,0 8px 24px rgba(15,33,64,.12);border:0!important;animation:none}' +
-    '@media (prefers-reduced-motion:reduce){.eco-lg.arma img,.eco-lg.gira .fl,.eco-lg.vuelta .fl,#eco-cortina .ln i,.eco-sk{animation:none!important}' +
-      '#eco-cortina .wm,#eco-cortina .md,#eco-cortina .ms,#eco-cortina .ln{animation:none}}';
-  var cssAro =
-    'html #eco-cortina.aro.aro{background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)!important;color:#0f2a57!important;transition:none;overflow:hidden}html #eco-cortina.aro.aro.rapida{transition:opacity .18s ease}html #eco-cortina.aro.aro.fuera{transform:none}' +
-    '#eco-cortina.aro .ar{position:relative;display:flex;align-items:center;justify-content:center;width:min(292px,64vw,42vh);aspect-ratio:1}' +
-    '#eco-cortina.aro .ar>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#eco-cortina.aro .ar .rc{transform-origin:150px 150px;animation:ecoAro 1.7s cubic-bezier(.5,.12,.5,.88) infinite}@keyframes ecoAro{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}' +
-    '#eco-cortina.aro .eco-lg{width:84%;height:auto;aspect-ratio:1;box-shadow:0 1px 2px rgba(15,42,87,.05),0 18px 48px rgba(15,42,87,.12)}#eco-cortina.aro .eco-lg .p{left:11%;right:11%;top:18%;bottom:18%}' +
-    '#eco-cortina.aro .eco-lg.arma :is(.gl,.bi,.fa,.fb){animation-duration:.5s;animation-delay:0s;animation-timing-function:cubic-bezier(.22,1,.36,1)}#eco-cortina.aro .eco-lg.arma .bi{animation-delay:.1s}#eco-cortina.aro .eco-lg.arma :is(.fa,.fb){animation-delay:.16s}' +
-    '#eco-cortina.aro>.wm{width:min(190px,46vw);margin-top:34px;animation:none}' +
-    'html #eco-cortina.aro.aro>.md{margin-top:16px;font-size:27px;line-height:1.2;font-weight:600;letter-spacing:-.02em;text-transform:none;color:#0f2a57!important;text-align:center;animation:none}' +
-    'html #eco-cortina.aro.aro>.ms{margin-top:5px;min-height:24px;font-size:16px;color:#44546d!important;animation:none}' +
-    '@media(prefers-reduced-motion:reduce){#eco-cortina.aro .ar .rc{animation:none}}';
-  var st = document.createElement('style'); st.id = 'eco-cargador-css'; st.textContent = css + (ARO ? cssAro : '');
+    'html.eco-ocupado .tm-marca .tm-fl{animation:ecoMedia 1.6s cubic-bezier(.6,0,.2,1) infinite!important}' +
+    '@keyframes ecoMedia{82%,to{transform:rotate(180deg)}}' +
+    '@media print{#eco-linea{display:none!important}}' +
+    '@media (prefers-reduced-motion:reduce){.eco-lg.arma img,.eco-lg.gira .fl,html.eco-ocupado .tm-marca .tm-fl{animation:none!important}}';
+  var st = document.createElement('style'); st.id = 'eco-cargador-css'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   /* 3.174 · cuando llegan las cuatro piezas empieza a armarse; si alguna tarda más de 1.2 s, se arma igual */
-  function soltar(l) { l.classList.remove('espera'); if (C && C.contains(l)) armando(l); }
+  function soltar(l) { l.classList.remove('espera'); }
   function pieza(e) {
     var l = e.target && e.target.tagName === 'IMG' ? e.target.closest('.eco-lg.espera') : null;
     if (l && Array.prototype.every.call(l.querySelectorAll('img'), function (i) { return i.complete; })) soltar(l);
@@ -123,94 +82,32 @@
       '<div class="fl"><img class="fa" src="' + BASE + 'entrada-flecha-a.png" alt=""><img class="fb" src="' + BASE + 'entrada-flecha-b.png" alt=""></div></div></div>';
   }
 
-  /* ── la cortina ── */
-  var C = null, t0 = 0, tArma = 0, tGira = null, tMax = null, cerrando = false;
+  /* ── la escena al abrir ── */
+  var C = null, t0 = 0, tMax = null, cerrando = false;
   function cortina(op) {
-    if (TABLET) return;
+    if (TABLET || !window.ECO_ORBITAL) return;
     op = op || {};
-    var mod = op.modulo || MOD;
     if (C && C.parentNode && !cerrando) { if (op.mensaje) mensaje(op.mensaje); return; }
     if (C && C.parentNode) C.parentNode.removeChild(C);
     cerrando = false;
-    C = document.createElement('div'); C.id = 'eco-cortina'; C.setAttribute('role', 'status'); C.setAttribute('aria-live', 'polite');
-    /* api 3.39 · claro: la cortina del portal de clientes («Mañana clara»), con las letras en azul marino */
-    if (op.claro) C.className = 'claro';
-    if (ARO) { ponerAro(op, mod); return; }
-    C.innerHTML = logo(0, { arma: true }) +
-      '<img class="wm" src="' + BASE + (op.claro ? 'ecovsa-letras-azul.png' : 'ecovsa-letras.png') + '" alt="ECOVSA">' +
-      (mod ? '<div class="md">' + esc(mod) + '</div>' : '') +
-      '<div class="ms">' + esc(op.mensaje || 'Trayendo los datos…') + '</div><div class="ln"><i></i></div>';
+    C = document.createElement('div'); C.id = 'eco-cortina'; C.className = 'orb'; C.setAttribute('role', 'status'); C.setAttribute('aria-live', 'polite');
+    C.appendChild(ECO_ORBITAL.escena(op.modulo || MOD, true)); if (op.mensaje) mensaje(op.mensaje);
     (document.body || document.documentElement).appendChild(C);
-    t0 = Date.now(); tArma = 0;
-    clearTimeout(tGira); clearTimeout(tMax);
+    t0 = Date.now(); clearTimeout(tMax);
     /* nunca se queda pegada: a los 25 s se levanta igual */
     tMax = setTimeout(function () { listo(); }, 25000);
   }
-  /* 3.226 · el Aro. El módulo de Logística dice «Logística»; el resto, su data-modulo. */
-  var ANILLO = '<svg viewBox="0 0 300 300" aria-hidden="true"><defs><linearGradient id="ecoAroC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B5394"/><stop offset="1" stop-color="#1E9032"/></linearGradient></defs><circle cx="150" cy="150" r="147" fill="none" stroke="#cfdcea" stroke-width="1.5"/><circle class="rc" cx="150" cy="150" r="147" fill="none" stroke="url(#ecoAroC)" stroke-width="5" stroke-linecap="round" stroke-dasharray="277 924"/></svg>';
-  var tLento = null;
-  function ponerAro(op, mod) {
-    C.className = 'aro';
-    C.innerHTML = '<div class="ar">' + ANILLO + logo(0, { arma: true }) + '</div><img class="wm" src="' + BASE + 'ecovsa-letras-azul.png" alt="ECOVSA">' +
-      (mod ? '<div class="md">' + esc(mod) + '</div>' : '') + '<div class="ms">' + esc(op.mensaje || 'Trayendo los datos') + '</div>';
-    (document.body || document.documentElement).appendChild(C);
-    t0 = Date.now(); tArma = 0; clearTimeout(tGira); clearTimeout(tMax); clearTimeout(tLento);
-    tLento = setTimeout(function () { mensaje('Sigue cargando, gracias por esperar'); }, 5000);
-    tMax = setTimeout(function () { listo(); }, 25000);
-  }
-  /* se va en cuanto llegan los datos: el aro se cierra, el emblema pasa a la barra y el fondo se aclara. Todo en 0.42 s y sin tapar los toques. */
-  function salirAro(c, ya) {
-    clearTimeout(tLento);
-    var fin = function () { if (c.parentNode) c.parentNode.removeChild(c); if (C === c) { C = null; cerrando = false; } };
-    if (ya || QUIETO || typeof c.animate !== 'function') { c.classList.add('rapida'); c.classList.add('fuera'); setTimeout(fin, 220); return; }
-    c.style.pointerEvents = 'none';
-    var e = c.querySelector('.eco-lg'), a = c.querySelector('.rc'), b = document.querySelector('.pg-barra :is(.pg-marca,.lg,.tm-marca), #sysbar .lg, body.es-sup > header .logo-img-header');
-    var d = b && b.getBoundingClientRect(), o = e.getBoundingClientRect(), D = 420;
-    if (a) a.animate([{ strokeDasharray: '277 924' }, { strokeDasharray: '924 924' }], { duration: 170, fill: 'forwards', easing: 'ease-out' });
-    Array.prototype.forEach.call(c.querySelectorAll('.wm,.md,.ms,.ar>svg'), function (x) { x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: x.tagName === 'svg' ? 120 : 0, fill: 'both' }); });
-    if (d && d.width > 0 && o.width > 0) {
-      var k = Math.min(d.width, d.height) / o.width;
-      e.classList.remove('arma', 'espera');
-      e.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .85 }, { transform: 'translate(' + (d.left + d.width / 2 - o.left - o.width / 2) + 'px,' + (d.top + d.height / 2 - o.top - o.height / 2) + 'px) scale(' + k + ')', opacity: 0 }], { duration: D, fill: 'forwards', easing: 'cubic-bezier(.4,0,.12,1)' });
-    } else e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
-    /* el fondo va aparte para que el emblema no se borre con él */
-    var f = document.createElement('div'); f.style.cssText = 'position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,#e3f1ff,#f3f5f8 34%,#f3f5f8 72%,#dcf3e2)';
-    c.style.setProperty('isolation', 'isolate'); c.insertBefore(f, c.firstChild); c.style.setProperty('background', 'none', 'important');
-    f.animate([{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0 }], { duration: D, fill: 'forwards' });
-    setTimeout(fin, D + 10);
-  }
-  /* armado el emblema, las flechas siguen girando mientras se espera */
-  function armando(l) {
-    if (ARO) return;
-    tArma = Date.now(); clearTimeout(tGira);
-    tGira = setTimeout(function () { girar(l); }, 1750);
-  }
-  function girar(l) { l.classList.remove('arma'); l.classList.add('gira'); }
-  function mensaje(t) { var m = C && C.querySelector('.ms'); if (m) m.textContent = t; }
+  function mensaje(t) { var m = C && C.querySelector('.eo-m'); if (m) m.textContent = t; }
+  /* No espera a que termine ninguna animación. Si los datos llegaron enseguida, o encima está la entrada, solo se aclara. */
   function listo(yaMismo) {
     if (!C || !C.parentNode || cerrando) return;
     cerrando = true; clearTimeout(tMax);
-    var c = C, pasado = Date.now() - t0;
-    if (ARO) { salirAro(c, yaMismo || document.documentElement.hasAttribute('data-pg-iris') || pasado < 300); return; }
-    var quitar = function (rapida) {
-      clearTimeout(tGira);
-      if (rapida) c.classList.add('rapida');
-      c.classList.add('fuera');
-      setTimeout(function () { if (c.parentNode) c.parentNode.removeChild(c); if (C === c) { C = null; cerrando = false; } }, rapida ? 220 : 480);
-    };
-    if (yaMismo || document.documentElement.hasAttribute("data-pg-iris") || pasado < 450 || QUIETO || !tArma) { quitar(true); return; }
-    /* si el emblema no terminó de armarse, se espera a que termine; las flechas siguen girando mientras la cortina se levanta
-       (3.174: antes volvían de golpe a su sitio y la última vuelta quedaba cortada) */
-    var falta = Math.max(0, 1750 - (Date.now() - tArma));
-    setTimeout(function () {
-      var l = c.querySelector('.eco-lg');
-      if (l && !l.classList.contains('gira')) girar(l);
-      var ln = c.querySelector('.ln i'); if (ln) { ln.style.animation = 'none'; ln.style.width = '100%'; ln.style.transition = 'width .3s'; }
-      setTimeout(function () { quitar(false); }, 230);
-    }, falta);
+    var c = C, fin = function () { if (c.parentNode) c.parentNode.removeChild(c); if (C === c) { C = null; cerrando = false; } };
+    if (yaMismo || Date.now() - t0 < 300 || document.documentElement.hasAttribute('data-pg-iris') || document.getElementById('ent')) { c.classList.add('fuera'); setTimeout(fin, 220); return; }
+    ECO_ORBITAL.salir(c.firstChild, fin);
   }
 
-  /* ── dentro del módulo: línea verde y flechas de la barra ── */
+  /* ── dentro del módulo: la franja y las flechas de la barra ── */
   var L = null, pend = 0, tLinea = null, tocado = 0, lineaVisible = false;
   document.addEventListener('pointerdown', function () { tocado = Date.now(); }, true);
   document.addEventListener('keydown', function () { tocado = Date.now(); }, true);
@@ -245,7 +142,7 @@
     /* la cortina de entrada se levanta sola cuando no queda nada pendiente
        (o cuando ya se pintó la copia guardada) */
     if (!MANUAL && C && C.parentNode && vistoAlgo && (n === 0 || d.estado === 'copia')) listo();
-    if (n > 0 && pend === 0) {
+    if (n > pend && !lineaVisible) {   /* también si ya había un refresco de fondo en camino */
       /* solo si lo pidió alguien: los refrescos de fondo no mueven nada */
       if (Date.now() - tocado < 1500) { clearTimeout(tOcupado); tOcupado = setTimeout(ocupado, 250); }
     }
@@ -278,34 +175,6 @@
     }
   }
   if (MANUAL) try { sessionStorage.setItem('eco_modulo', MOD); } catch (e) {}
-
-  /* «Cargando…» de las pantallas: el emblema chico girando al lado del texto */
-  function decorar(raiz) {
-    if (!raiz || !raiz.querySelectorAll || window.ECO_ESPERAS) return;   /* 3.226 · lo dibuja esperas.js */
-    var l = raiz.querySelectorAll('.cargando:not([data-eco])');
-    for (var i = 0; i < l.length; i++) {
-      var el = l[i]; el.setAttribute('data-eco', '1');
-      if (String(el.textContent || '').length > 80) continue;
-      el.classList.add('eco-esp-in'); el.insertAdjacentHTML('afterbegin', logo(0, { gira: true }));
-    }
-    /* los círculos que giraban (páginas del cliente): el emblema en su lugar */
-    var sp = raiz.querySelectorAll('.carga .spin:not([data-eco]), #cargando .spin:not([data-eco])');
-    for (var j = 0; j < sp.length; j++) {
-      var s0 = sp[j]; s0.setAttribute('data-eco', '1');
-      var t = document.createElement('div'); t.innerHTML = logo(0, { arma: true, gira: false });
-      var lg = t.firstChild; lg.classList.add('eco-spin'); lg.setAttribute('data-eco', '1');
-      s0.parentNode.replaceChild(lg, s0);
-      (function (l) { setTimeout(function () { if (!QUIETO) { l.classList.remove('arma'); l.classList.add('gira'); } }, 1750); })(lg);
-    }
-  }
-  function vigilar() {
-    decorar(document.body);
-    if (!window.MutationObserver) return;
-    var pendiente = 0;
-    new MutationObserver(function () { if (!pendiente) pendiente = requestAnimationFrame(function () { pendiente = 0; decorar(document.body); }); })
-      .observe(document.body, { childList: true, subtree: true });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vigilar); else if (document.body) vigilar();
 
   window.ECOCARGA = { cortina: cortina, listo: listo, mensaje: mensaje, logo: logo, pestana: pestana,
                       ocupado: ocupado, desocupado: desocupado, base: BASE };

@@ -121,7 +121,7 @@
 <link rel="stylesheet" href="clientes-empresa.css">
 <link data-of rel="stylesheet" href="combustible-rutas.css?v=3155">
 <script>window.PUENTE_CONFIG={sinCopia:/./, indicador:'oculto', enSupabase:/^api_(?!optimizarRuta$)/};</script>
-<script src="puente.js?v=3147"></script>
+<script src="puente.js?v=3230"></script>
 <script data-of src="pantalla-fallo.js?v=3225"></script>
 <script src="tema.js"></script>
 <script src="archivos.js"></script>
@@ -2040,8 +2040,8 @@ body.es-sup #pantalla-cierre,body.es-sup #pantalla-flota{max-width:1320px}
 
 </style>
 <link rel="stylesheet" href="recibos-ficha.css?v=3115">
-<link rel="stylesheet" href="aurora-interna.css?v=6">
-<script src="aurora-interna.js?v=3226" data-modulo="campo"></script>
+<link rel="stylesheet" href="aurora-interna.css?v=3230">
+<script src="aurora-interna.js?v=3230" data-modulo="campo"></script>
 
 <link data-of id="estilo-3120" rel="stylesheet" href="calendario3120.css?v=3120">
 <style>
@@ -3474,10 +3474,15 @@ function estadoAccesoLogistica_(mensaje){
   $("logistica-acceso-mensaje").textContent = mensaje || "";
   document.body.classList.toggle("logistica-acceso-pendiente", !!mensaje);
 }
+/* el mismo aviso de las demás pantallas que no se pueden abrir */
+function sinAccesoLogistica_(mensaje){
+  estadoAccesoLogistica_(mensaje);
+  if(window.EcoFallo) EcoFallo.muestra({ titulo: "No se pudo abrir Logística", texto: mensaje, reintentar: false });
+}
 function iniciarConsultaLogistica_(d){
   USUARIO = d.usuario;
   PERMISO_CONSULTA_LOGISTICA = d.permisoCampo === "ve" || d.permisoCampo === "trabaja";
-  if(!PERMISO_CONSULTA_LOGISTICA){ estadoAccesoLogistica_("Tu rol no tiene acceso a Logística."); cargaLista_(true); return; }
+  if(!PERMISO_CONSULTA_LOGISTICA){ sinAccesoLogistica_("Tu rol no tiene acceso a Logística."); cargaLista_(true); return; }
   CLIENTES = [];
   document.body.classList.add("logistica-consulta");
   estadoAccesoLogistica_("");
@@ -3541,6 +3546,7 @@ google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api
 function alCargar(d){
 
 if(!d||!d.ok) return errCargar(d);
+window.RUTA_LLEGO=1;   /* la pantalla del conductor no dice «no tienes ruta» hasta saberlo */
 if(esMercadeoLogistica_(d.usuario)) { iniciarConsultaLogistica_(d); return; }
 estadoAccesoLogistica_("");
 
@@ -3595,6 +3601,7 @@ function arrancarOtraVez_(){
   google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN,hoyISO());
 }
 function errCargar(d){
+  if(!window.RUTA_LLEGO){ window.RUTA_LLEGO=-1; try{ if(window.DIA && DIA.on) DIA.pinta(true); }catch(e){} }
   if(window.EcovsaApp && d && d.requiereLogin){
     PIN = '';
     guardarLocal(K_PIN, PIN);
@@ -3608,7 +3615,7 @@ function errCargar(d){
   if(esMercadeoLogistica_() || (d && d.accesoCampoDenegado)){
     PERMISO_CONSULTA_LOGISTICA = false;
     document.body.classList.remove("logistica-consulta", "cond-nuevo", "es-conductor", "es-sup");
-    estadoAccesoLogistica_((d && d.error) || "No se pudo verificar tu acceso a Logística. Vuelve a intentarlo desde el Lobby.");
+    sinAccesoLogistica_((d && d.error) || "No se pudo verificar tu acceso a Logística. Vuelve a intentarlo desde el Lobby.");
     cargaLista_(true);
     return;
   }
@@ -19220,7 +19227,7 @@ APP38.opcionesMenu = (function(o){ return function(){
 var ENT38 = { r: null, pin: "" };
 ENT38.cargar = function(cb){
   if(window.EntradaECOVSA && (!window.EcovsaApp || EntradaECOVSA.volverClaveTablet)) return cb();
-  var s = document.createElement("script"); s.src = window.EcovsaApp ? "entrada.js?v=3.118" : "entrada.js"; s.id = "ent-js";
+  var s = document.createElement("script"); s.src = window.EcovsaApp ? "entrada.js?v=3230" : "entrada.js"; s.id = "ent-js";
   s.onload = cb; s.onerror = function(){ cb(); };
   document.head.appendChild(s);
 };
@@ -28285,8 +28292,8 @@ window.addEventListener('resize',p399Alto_);
 <link id="estilo-3168" rel="stylesheet" href="visita-conductor.css?v=3168">
 <script id="js-3168c" src="constancia.js?v=3168"></script>
 <script id="js-3168" src="visita-conductor.js?v=3202"></script>
-<link id="css-3199" rel="stylesheet" href="conductor-dia.css?v=3209" media="not all"><link id="css-3212" rel="stylesheet" href="camion.css?v=3212" media="not all"><link id="css-3214" rel="stylesheet" href="conductor-entrega.css?v=3214" media="not all">
-<script id="js-3199" src="conductor-dia.js?v=3214"></script><script src="camion.js?v=3214"></script><script src="conductor-entrega.js?v=3214"></script>
+<link id="css-3199" rel="stylesheet" href="conductor-dia.css?v=3230" media="not all"><link id="css-3212" rel="stylesheet" href="camion.css?v=3212" media="not all"><link id="css-3214" rel="stylesheet" href="conductor-entrega.css?v=3214" media="not all">
+<script id="js-3199" src="conductor-dia.js?v=3230"></script><script src="camion.js?v=3214"></script><script src="conductor-entrega.js?v=3214"></script>
 </body>
 
 </html>

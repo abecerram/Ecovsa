@@ -30,10 +30,10 @@
    Si la página corre dentro de Apps Script (google.script.run real),
    el puente no se instala y todo funciona como siempre.
    ═══════════════════════════════════════════════════════════════ */
-/* 3.226 · CARGAS NUEVAS (el Aro al abrir un módulo y esperas.js para todo lo demás). Encendidas para todos.
-   APAGADO GENERAL, sin otra versión: en cargas.json cambiar  "todos": true  por  "todos": false.  Cada equipo lo lee solo (a los
-   4 segundos de abrir una pantalla, como mucho cada 2 minutos) y desde la pantalla siguiente vuelve lo de antes. Para volver a encender, true.
-   POR EQUIPO: el administrador, en su menú de usuario; o abriendo una vez con ?esperas=0 (las de antes) o ?esperas=1 (las nuevas). El del equipo manda. */
+/* PANTALLAS DE CARGA · esperas.js dibuja todo lo que espera, sube, baja o guarda; la escena al abrir está en aurora-interna.js.
+   APAGADO GENERAL DEL MOVIMIENTO, sin otra versión: en cargas.json cambiar  "todos": true  por  "todos": false.  Cada equipo lo lee solo (a los
+   4 segundos de abrir una pantalla, como mucho cada 2 minutos) y desde la pantalla siguiente las cargas quedan quietas. Para volver, true.
+   POR EQUIPO: el administrador, en su menú de usuario; o abriendo una vez con ?esperas=0 (quietas) o ?esperas=1 (con movimiento). El del equipo manda. */
 (function () {
   var yo = document.currentScript, v = null, t = null;
   try { var q = /[?&]esperas=([01])(?:&|$)/.exec(location.search); if (q) localStorage.setItem('eco_esperas', q[1]); v = localStorage.getItem('eco_esperas'); t = localStorage.getItem('eco_esperas_todos'); } catch (e) {}
@@ -49,11 +49,17 @@
         .then(function (j) { if (j && typeof j.todos === 'boolean') localStorage.setItem('eco_esperas_todos', j.todos ? '1' : '0'); }).catch(function () {});
     } catch (e) {}
   }, 4000);
-  if (v ? v !== '1' : t === '0') return;
   window.ECO_ESPERAS = 1;
-  document.documentElement.setAttribute('data-esperas', '');
-  var s = document.createElement('script'); s.src = base + 'esperas.js?v=3226'; s.onerror = function () { window.ECO_ESPERAS = 0; };
+  document.documentElement.setAttribute('data-esperas', (v ? v !== '1' : t === '0') ? 'quieta' : '');
+  var s = document.createElement('script'); s.src = base + 'esperas.js?v=3230'; s.onerror = function () { window.ECO_ESPERAS = 0; };
   (document.head || document.documentElement).appendChild(s);
+  /* la franja de arriba sale en cualquier página cada vez que alguien pide algo al servidor, también en los documentos */
+  var franja = function () {
+    if (window.ECOCARGA || document.querySelector('script[src*="cargador.js"]')) return;
+    var c = document.createElement('script'); c.src = base + 'cargador.js?v=3230'; c.setAttribute('data-solo', ''); c.setAttribute('data-manual', '');
+    (document.head || document.documentElement).appendChild(c);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', franja); else franja();
 })();
 (function () {
   'use strict';
@@ -550,7 +556,7 @@
     }
     function pin() { var v = lsGet('ecovsa_pin'); if (!v) return ''; try { return JSON.parse(v); } catch (e) { return v; } }
     function e(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-    var LLAVE = '<svg viewBox="0 0 24 24" style="width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3.5-3.5 8-8"/><path d="M14.7 6.3 13 4.6a4 4 0 0 0-5.4 5.4L3 14.6 6.4 18l4.6-4.6"/></svg>';
+    var EMBLEMA = '<img src="ecovsa-emblema.png" alt="" style="display:block;width:56px;height:56px;margin:0 auto 14px">';   /* el mismo emblema de los demás avisos */
     var FUENTE = "font-family:Archivo,system-ui,-apple-system,'Segoe UI',sans-serif;";
     var tapaEl = null, pastEl = null, abiertaYa = false;
 
@@ -572,7 +578,7 @@
       if (msj.toLowerCase().indexOf(pre) === 0) msj = msj.slice(pre.length).replace(/^[\s.:,;-]+/, '');   // no repetir el título
       var cola = lsJSON('pnt:cola', []).length;
       tapaEl.innerHTML = '<div style="background:#fff;color:#0f2140;border-radius:16px;max-width:420px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)">' +
-        '<div style="width:62px;height:62px;border-radius:50%;background:#fff6dc;color:#8a6300;display:grid;place-items:center;margin:0 auto 14px">' + LLAVE + '</div>' +
+        EMBLEMA +
         '<div style="font-size:19px;font-weight:800;line-height:1.25">' + e(titulo) + ' está en mantenimiento</div>' +
         (msj ? '<div style="font-size:14px;color:#3d4a60;margin-top:8px;line-height:1.45">' + e(msj) + '</div>' : '') +
         (info.regreso ? '<div style="font-size:14px;font-weight:700;color:#14306b;margin-top:10px">Vuelve: ' + e(info.regreso) + '</div>' : '') +
@@ -585,10 +591,10 @@
     function abierta(titulo) {
       if (!tapaEl || abiertaYa) return;
       abiertaYa = true;
-      tapaEl.innerHTML = '<div style="background:#fff;color:#0f2140;border-radius:16px;max-width:420px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)">' +
+      tapaEl.innerHTML = '<div style="background:#fff;color:#0f2140;border-radius:16px;max-width:420px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)">' + EMBLEMA +
         '<div style="font-size:19px;font-weight:800">' + e(titulo || 'El módulo') + ' ya está disponible</div>' +
         '<div style="font-size:14px;color:#3d4a60;margin-top:8px">Vuelve a cargar la pantalla para seguir.</div>' +
-        '<button type="button" data-a="cargar" style="margin-top:18px;border:0;border-radius:10px;background:#2f9e44;color:#fff;font:700 14px Archivo,system-ui,sans-serif;padding:11px 18px;cursor:pointer">Volver a cargar</button></div>';
+        '<button type="button" data-a="cargar" style="margin-top:18px;border:0;border-radius:10px;background:#14306b;color:#fff;font:700 14px Archivo,system-ui,sans-serif;padding:11px 18px;cursor:pointer">Volver a cargar</button></div>';
     }
     function pastilla(r) {
       if (!document.body) return;
