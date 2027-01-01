@@ -359,7 +359,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     var html = '<h2>Completar ficha</h2><p class="muted small">' + E(c.nombre) + ' · falta ' + E(fl.join(', ')) + '</p>' +
       campos.map(function (x, i) {
         var v = cr[x[0]] != null ? cr[x[0]] : '';
-        if (x[2] === 'frec') return '<label class="lb" for="cf' + i + '">' + E(x[1]) + '</label><select class="sel" id="cf' + i + '"><option value=""></option>' + ((CAR && CAR.frecuencias) || []).map(function (o) { return '<option>' + E(o) + '</option>'; }).join('') + '</select>';
+        if (x[2] === 'frec') return '<label class="lb" for="cf' + i + '">' + E(x[1]) + '</label><select autocomplete="off" class="sel" id="cf' + i + '"><option value=""></option>' + ((CAR && CAR.frecuencias) || []).map(function (o) { return '<option>' + E(o) + '</option>'; }).join('') + '</select>';
         return '<label class="lb" for="cf' + i + '">' + E(x[1]) + '</label><input class="in" id="cf' + i + '" type="' + (x[2] === 'tel' ? 'text' : x[2]) + '" value="' + E(v) + '">';
       }).join('') +
       '<p class="small muted" style="margin-top:10px">Se guarda en la ficha del cliente. Los cambios de plan y tarifas quedan en su historial.</p>' +
@@ -455,7 +455,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     if (!p.querySelector('#c-lista')) {
       p.innerHTML = '<div class="c-sti"><div class="c-bus">' + IC('buscar', 18) + '<input id="c-q" autocomplete="off" aria-label="Buscar clientes" placeholder="' + (window.innerWidth < 900 ? 'Buscar empresa, sede, RUC…' : 'Buscar empresa, sede, RUC, contacto o teléfono') + '"><span class="k">tecla /</span><button class="x" id="c-x" hidden aria-label="Borrar la búsqueda">×</button></div><div class="c-res" id="c-res"></div></div>' +
         '<div class="c-sum" id="c-sum"></div><div class="c-hoy" id="c-hoy"></div><div id="c-trab"></div>' +
-        '<div class="c-act"><button class="chip" id="c-btf">Filtros ▾</button><span id="c-chips" class="c-chips"></span><div class="c-ley"><span>Kilos al mes contra su plan:</span><span><i style="background:#14306b"></i>dentro del plan</span><span><i style="background:#3b6fd4"></i>sobre el plan (puede crecer)</span><span><i style="background:#a9b3c2"></i>usa menos de la mitad</span><span><u></u>los kilos que incluye su plan</span></div><span class="c-ord">Ordenar <select class="sel" id="c-ord" aria-label="Ordenar">' + ORDS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></span></div>' +
+        '<div class="c-act"><button class="chip" id="c-btf">Filtros ▾</button><span id="c-chips" class="c-chips"></span><div class="c-ley"><span>Kilos al mes contra su plan:</span><span><i style="background:#14306b"></i>dentro del plan</span><span><i style="background:#3b6fd4"></i>sobre el plan (puede crecer)</span><span><i style="background:#a9b3c2"></i>usa menos de la mitad</span><span><u></u>los kilos que incluye su plan</span></div><span class="c-ord">Ordenar <select autocomplete="off" class="sel" id="c-ord" aria-label="Ordenar">' + ORDS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></span></div>' +
         '<div class="c-fx" id="c-fx"></div>' +
         '<div id="c-nue"></div><div class="bulk" id="bulk"></div><div class="c-l" id="c-lista"></div>';
       var q = document.getElementById('c-q');
@@ -528,7 +528,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     var vivos = LISTA.filter(esActivo), cuenta = function (k, v) { return vivos.filter(function (c) { return (k === 'region' || k === 'frecuencia' ? titulo(c[k]) || 'Sin dato' : c[k]) === v; }).length; };
     var uniq = function (k) { var m = {}; vivos.forEach(function (c) { m[titulo(c[k]) || 'Sin dato'] = 1; }); return Object.keys(m).sort(); };
     var est = {}; LISTA.forEach(function (c) { if (c.estado) est[c.estado] = 1; });
-    function sel(k, lab, ops) { return '<div><label class="lb" for="cf-' + k + '">' + E(lab) + '</label><select class="sel" id="cf-' + k + '" data-k="' + k + '"><option value="">Todas</option>' + ops.map(function (o) { return '<option value="' + E(o[0]) + '"' + (norm(F[k]) === norm(o[0]) ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '</select></div>'; }
+    function sel(k, lab, ops) { return '<div><label class="lb" for="cf-' + k + '">' + E(lab) + '</label><select autocomplete="off" class="sel" id="cf-' + k + '" data-k="' + k + '"><option value="">Todas</option>' + ops.map(function (o) { return '<option value="' + E(o[0]) + '"' + (norm(F[k]) === norm(o[0]) ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '</select></div>'; }
     el.innerHTML = sel('region', 'REGIÓN', uniq('region').map(function (v) { return [v, v + ' · ' + cuenta('region', v)]; })) +
       sel('frec', 'FRECUENCIA', uniq('frecuencia').map(function (v) { return [v, v + ' · ' + cuenta('frecuencia', v)]; })) +
       sel('salud', 'SALUD', [['riesgo', 'En riesgo'], ['atencion', 'Atención'], ['crecer', 'Puede crecer'], ['sano', 'Sanos']].map(function (o) { return [o[0], o[1] + ' · ' + vivos.filter(function (c) { return nivel(c) === o[0]; }).length]; })) +
@@ -974,7 +974,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
   }
   function anotarLlamada(a) {
     MK.hoja('<h2>Anotar seguimiento · ' + E(a.empresa) + '</h2><p class="small muted">Queda en la historia del cliente. Si quedaste de volver a llamar, pon la fecha y sale en tu agenda.</p>' +
-      '<label class="lb" for="ll-tipo">CÓMO</label><select class="sel" id="ll-tipo"><option value="llamada">Llamada</option><option value="whatsapp">WhatsApp</option><option value="correo">Correo</option><option value="visita">Visita</option></select>' +
+      '<label class="lb" for="ll-tipo">CÓMO</label><select autocomplete="off" class="sel" id="ll-tipo"><option value="llamada">Llamada</option><option value="whatsapp">WhatsApp</option><option value="correo">Correo</option><option value="visita">Visita</option></select>' +
       '<label class="lb" for="ll-txt">QUÉ DIJO EL CLIENTE</label><textarea class="in" id="ll-txt" placeholder="Ej.: espera el permiso del MINSA; llama el jueves"></textarea>' +
       '<label class="lb" for="ll-prox">PRÓXIMO SEGUIMIENTO (OPCIONAL)</label><input class="in" type="date" id="ll-prox" min="' + E(MK.hoy) + '" style="max-width:180px">' +
       '<div id="ll-msg" class="small" style="margin-top:8px;color:var(--bad)"></div><div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="ll-ok">Guardar</button></div>');
@@ -1011,13 +1011,13 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
         '<div class="fila2">' + inp('telefono', 'TELÉFONO', s.telefono, ' inputmode="tel"') + inp('celular', 'CELULAR <span class="req">*</span>', s.celular, ' inputmode="tel" placeholder="6000-0000"') + '</div>' +
         inp('correo', 'CORREO', s.correo, ' inputmode="email"') +
         '<label class="lb" for="fa-direccion">DIRECCIÓN <span class="req">*</span></label><textarea class="in" id="fa-direccion" placeholder="Calle, edificio, local, punto de referencia">' + E(s.direccion || '') + '</textarea>' +
-        '<div class="fila2"><div><label class="lb" for="fa-zona">ZONA</label><select class="sel" id="fa-zona">' + opc(zonas, s.zona) + '</select></div>' + inp('plus', 'PLUS CODE DE GOOGLE MAPS', s.plusCode, ' placeholder="Ej.: 2F6R+C5"') + '</div>' +
+        '<div class="fila2"><div><label class="lb" for="fa-zona">ZONA</label><select autocomplete="off" class="sel" id="fa-zona">' + opc(zonas, s.zona) + '</select></div>' + inp('plus', 'PLUS CODE DE GOOGLE MAPS', s.plusCode, ' placeholder="Ej.: 2F6R+C5"') + '</div>' +
         '<p class="ayuda">Opcional pero muy útil: en Google Maps, mantén presionado sobre el punto y copia el código corto. Si no lo pones, logística ubica al cliente antes de rutearlo.</p>' +
         (u31 ? '<input type="hidden" id="fa-frec" value="">' + '<div class="fila2">' + inp('kg', 'KILOS ESTIMADOS', s.kgMax, ' inputmode="decimal" placeholder="10"') + '<div></div></div>'
-             : '<div class="fila2"><div><label class="lb" for="fa-frec">FRECUENCIA <span class="req">*</span></label><select class="sel" id="fa-frec">' + opc(frs.filter(function (f) { return !/ESPECIAL|SOLICITUD/i.test(f); }), s.frecuencia) + '</select></div>' + inp('kg', 'KG MÁX. POR VISITA', s.kgMax, ' inputmode="decimal" placeholder="10"') + '</div>') +
+             : '<div class="fila2"><div><label class="lb" for="fa-frec">FRECUENCIA <span class="req">*</span></label><select autocomplete="off" class="sel" id="fa-frec">' + opc(frs.filter(function (f) { return !/ESPECIAL|SOLICITUD/i.test(f); }), s.frecuencia) + '</select></div>' + inp('kg', 'KG MÁX. POR VISITA', s.kgMax, ' inputmode="decimal" placeholder="10"') + '</div>') +
         '<div class="fila2"><div><label class="lb" for="fa-inicio">' + (u31 ? 'FECHA PEDIDA POR EL CLIENTE' : 'INICIO DE RECOLECCIÓN') + '</label><input class="in" type="date" id="fa-inicio" value="' + E((u31 ? s.fechaPedida : s.inicioRecoleccion) || (u31 ? '' : MK.hoy)) + '"><p class="ayuda">' + (u31 ? 'Logística la pone en la ruta de ese día.' : 'Desde cuándo logística puede incluirlo en una ruta.') + '</p></div><div></div></div>' +
         (dev ? '<div class="lb" style="margin-top:14px">PRECIO Y SERVICIO</div>' +
-          '<div class="fila2"><div><label class="lb" for="fa-tipo">TIPO DE SERVICIO</label><select class="sel" id="fa-tipo"><option value="RECURRENTE">Recurrente</option><option value="VISITA UNICA"' + (u31 ? ' selected' : '') + '>Visita única</option></select></div>' +
+          '<div class="fila2"><div><label class="lb" for="fa-tipo">TIPO DE SERVICIO</label><select autocomplete="off" class="sel" id="fa-tipo"><option value="RECURRENTE">Recurrente</option><option value="VISITA UNICA"' + (u31 ? ' selected' : '') + '>Visita única</option></select></div>' +
             inp('costo', u31 ? 'PRECIO DE LA VISITA ($)' : 'PRECIO DEL PLAN ($)', s.planCosto, ' inputmode="decimal"') + '</div>' +
           '<div class="fila2">' + inp('plankg', 'KILOS INCLUIDOS', s.planKg, ' inputmode="decimal"') + inp('kgadic', 'PRECIO DEL KILO ADICIONAL ($)', s.tarifaKgAdic, ' inputmode="decimal"') + '</div>' +
           (u31 ? '' : '<div class="fila2">' + inp('visadic', 'PRECIO DE LA VISITA ADICIONAL ($)', s.tarifaVisitaAdic, ' inputmode="decimal"') + '<div></div></div>') : '') +
