@@ -3541,6 +3541,7 @@ google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api
 function alCargar(d){
 
 if(!d||!d.ok) return errCargar(d);
+window.RUTA_LLEGO=1;   /* la pantalla del conductor no dice «no tienes ruta» hasta saberlo */
 if(esMercadeoLogistica_(d.usuario)) { iniciarConsultaLogistica_(d); return; }
 estadoAccesoLogistica_("");
 
@@ -3595,6 +3596,7 @@ function arrancarOtraVez_(){
   google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN,hoyISO());
 }
 function errCargar(d){
+  if(!window.RUTA_LLEGO){ window.RUTA_LLEGO=-1; try{ if(window.DIA && DIA.on) DIA.pinta(true); }catch(e){} }
   if(window.EcovsaApp && d && d.requiereLogin){
     PIN = '';
     guardarLocal(K_PIN, PIN);

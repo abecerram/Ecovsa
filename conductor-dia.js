@@ -58,6 +58,8 @@ function pon(html,suave){var z=$i('dz');clearTimeout(D.pt);var haz=function(){z.
 function parte(sel,html){var e=$i('dz').querySelector(sel);if(!e)return;$i('dz')._h='';e.style.opacity=0;setTimeout(function(){e.innerHTML=html;entra(e);segs(e);cuenta(e);e.style.opacity=1;},150);}
 D.ir=function(t){if(document.querySelector('.dz-velo'))D.cierraHoja();if(t==='mas'){mostrarTab('hub');D.abre('mas');return;}if(t==='hub')D.lista=false;mostrarTab(t);};
 D.abre=function(v){var antes=D.v;if(antes!==v)document.body.classList.remove('h47-trans','dz-baja','dz-alta');D.v=v;monta();document.body.classList.add('dz-si');document.body.classList.remove('c38-sub','c38-parada');document.body.classList.toggle('dz-map',v==='hub');desliza();VER[v](antes===v);};
+/* sin señal no se recarga la página: solo se vuelven a pedir los datos */
+D.otraVez=function(){window.RUTA_LLEGO=0;D.pinta(true);google.script.run.withSuccessHandler(alCargar).withFailureHandler(errCargar).api_bootstrap(PIN,hoyISO());};
 D.pinta=function(s){if(VER[D.v])VER[D.v](s);};
 D.cierra=function(){D.v='';clearTimeout(D.pt);document.body.classList.remove('dz-si','dz-map','h47-trans','dz-baja','dz-alta');var z=$i('dz');if(z){z.innerHTML='';z._h='';}};
 var VER={};
@@ -106,6 +108,8 @@ function avisos(A,n){return A.slice(0,n).map(function(a){return '<button class="
 function ancho(c){var x=c.firstElementChild;return x?x.offsetWidth+32:1;}
 function panelHoy(seq,sig){
   var P=seq.filter(function(x){return x.tipo==='cli';}),he=P.filter(function(x){return x.hecha&&!x.nr;}).length,nr=P.filter(function(x){return x.nr;}).length,k=P.reduce(function(s,x){return s+kgP(x.p);},0),ab=JORNADA&&!JORNADA.cerrada;
+  if(!seq.length&&!window.RUTA_LLEGO)return '<div class="vacio ruta-esp">Trayendo tu ruta…</div>';
+  if(!seq.length&&window.RUTA_LLEGO<0)return '<div class="dz-cab"><div><h2>Todavía no sabemos tu ruta</h2><p>No llegó la información. Revisa la señal y vuelve a intentar.</p></div></div><button class="dz-b pri" onclick="DIA.otraVez()">Volver a intentar</button>';
   if(!seq.length)return '<div class="dz-cab"><div><h2>Hoy no tienes ruta</h2><p>Cuando Logística la publique aparece aquí.</p></div></div>'+avisos(atender(seq,-1,P),1)+'<button class="dz-b pri" onclick="DIA.ir(\'agenda\')">Ver mi semana</button>';
   var ti=!P.length?'Viaje a planta':RUTA.cierre?'Terminaste la ruta antes':sig<0?'Terminaste tus paradas':'Llevas <span data-n="'+he+'">'+he+'</span> de '+P.length;
   var h='<div class="dz-cab zi"><div><h2>'+ti+'</h2><p>'+(RUTA.cierre?E(RUTA.cierre.motivo||'')+'. '+pl(P.filter(function(x){return !x.hecha;}).length,'parada quedó','paradas quedaron')+' para otro día.':(P.length?kg(k)+' kg recogidos':E(seq[0].d.nombre)))+(RUTA.cierre?'':(nr?', '+pl(nr,'parada no se pudo','paradas no se pudieron'):'')+(ab&&JORNADA.horaInicio?', saliste a las '+hr(JORNADA.horaInicio):'')+(RUTA.vehiculo?' en '+E(RUTA.vehiculo):''))+'</p></div>'+
