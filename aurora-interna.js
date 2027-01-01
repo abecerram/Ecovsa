@@ -450,14 +450,14 @@
     }, { 'data-v': v }));
     const pinta = () => pares.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === si)));
     pinta(); controles.append(...pares); grupo.append(crear('legend', 'Pantallas de carga'), controles, nota);
-    menu.firstElementChild?.after(grupo);
+    (menu.querySelector('.aurora-temas') || menu.firstElementChild)?.after(grupo);
   }
   function memoriaCargas() { try { return localStorage.getItem('eco_esperas') || (localStorage.getItem('eco_esperas_todos') === '0' ? '0' : '1'); } catch { return '1'; } }
 
   function actualizarMenuUsuario() {
     const menu = document.getElementById('tm-menu-us');
     if (menu) interruptorCargas(menu);
-    if (!menu || menu.querySelector('.pg-temas')) return;
+    if (!menu || menu.querySelector('.pg-temas:not(.pg-cargas)')) return;   /* 3.231 · el interruptor de cargas usa el mismo estilo y tapaba este */
     const actual = menu.querySelector('.aurora-temas');
     if (actual) {
       actual.classList.add('pg-temas');
@@ -1023,7 +1023,7 @@
   const estiloUno = estiloBuzon.cloneNode();
   estiloUno.href = 'buzon-uno.css?v=3168';
   document.head.append(estiloUno);
-  const uno = ['buzon-avisos.js?v=3208', ...(window.EcovsaAurora.pagina === 'cobros' ? ['buzon-cobros.js?v=3213'] : []), 'buzon-uno.js?v=3213'].map(src => { const s = document.createElement('script'); s.src = src; s.async = false; return s; });
+  const uno = ['buzon-avisos.js?v=3208', ...(window.EcovsaAurora.pagina === 'cobros' ? ['buzon-cobros.js?v=3231'] : []), 'buzon-uno.js?v=3213'].map(src => { const s = document.createElement('script'); s.src = src; s.async = false; return s; });
   document.head.append(mensajes, ...uno, script);
   if (['inicio', 'alta', 'campo', 'planta', 'cobros'].includes(window.EcovsaAurora.pagina)) {
     /* 3.191: la Agenda del equipo es una sola pantalla para todos los módulos */

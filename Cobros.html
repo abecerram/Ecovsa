@@ -151,7 +151,7 @@ textarea.pega{width:100%;min-height:150px;border:1px solid var(--line);border-ra
 @media(max-width:900px){.e77-k{grid-template-columns:repeat(2,minmax(0,1fr))}.e77-f{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}.e77-f .e77-tx{grid-column:1/-1}.e77-pasos{gap:3px}.e77-pasos b{font-size:10.5px}.e77-pasos small{display:none}.fila2{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3230">
-<script src="aurora-interna.js?v=3230" data-modulo="cobros"></script>
+<script src="aurora-interna.js?v=3231" data-modulo="cobros"></script>
 <!-- 3.224 · el menú no se muestra hasta que Cobros lo termina de armar (antes salía el menú viejo y luego cambiaba) -->
 <style>html.cb-ini #mnav>*,html.cb-ini #mtabs>*{visibility:hidden}</style>
 <script>document.documentElement.classList.add('cb-ini'); setTimeout(function () { document.documentElement.classList.remove('cb-ini'); }, 5000);</script>
@@ -2289,6 +2289,12 @@ function iaGuardarAjustes(btn) {
     var ag = this.querySelector('[data-ag2-agenda]'); d.set.call(this, v);
     if (ag && !this.querySelector('[data-ag2-agenda]')) { var a = [].filter.call(this.children, function (e) { return e.tagName === 'A'; })[0]; if (a) a.after(ag); else this.prepend(ag); }
   } });
+  /* 3.231 · el Buzón nuevo llega un momento después (buzon-cobros.js). Quien lo abría antes veía el de antes y se quedaba en él: ahora espera al nuevo. */
+  vBuzon = window.vBuzon = function () {
+    (function monta() { setTimeout(function () { var z = document.getElementById('bzn-casa'); if (!z) return; if (window.EcovsaBuzonUno) window.EcovsaBuzonUno.enCobros(z); else monta(); }, 60); })();
+    return MK.cabeza('Buzón', 'Lo que los clientes le piden a Cobros desde su portal.') + '<div class="bzp bz-cob" id="bzn-casa"><div class="cargando">Cargando el buzón…</div></div>';
+  };
+  try { if (window.MK && MK.base && MK.seccion === 'buzon') MK.repintar(); } catch (e) { console.error(e); }
   try { if (window.MK && MK.pintarMenu) MK.pintarMenu(); } catch (e) { console.error(e); }
   document.documentElement.classList.remove('cb-ini');
 })();</script>
