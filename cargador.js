@@ -194,8 +194,25 @@
 (function () {
   if (window.VR) return;
   var yo = document.currentScript;
-  try { if (window.top !== window) return; } catch (e) { return; }        /* dentro de otra ventana: nada */
+  try { if (window.top !== window) { if (location.hash === '#carpeta') deLaLista(); return; } } catch (e) { return; }        /* dentro de otra ventana: nada */
   if (yo && yo.hasAttribute('data-solo')) return;                          /* páginas del cliente y documentos */
+  /* una carpeta de Mercadeo vive dentro de su lista (archivador.js): usa la vista rápida de la lista, encima de todo */
+  function deLaLista() {
+    var aparte = window.open, V = function () { try { return window.parent.VR || null; } catch (e) { return null; } };
+    var cual = function (u) { try { var v = V(), a = new URL(u, location.href).href; return u && v && v.esDocumento(a) ? a : ''; } catch (e) { return ''; } };
+    var abre = function (u, t, s) { V().abrir(u, t, s); try { window.parent.document.querySelector('.vr-velo .x').focus(); } catch (e) {} };
+    window.VR = { abrir: function (u, t, s) { var a = cual(u); if (a) abre(a, t, s); else aparte.call(window, u, '_blank'); }, cerrar: function () { if (V()) V().cerrar(); },
+      esDocumento: function (u) { return !!cual(u); }, pestana: function (u) { return aparte.call(window, u, '_blank'); } };
+    window.open = function (u, nombre) {
+      var a = typeof u === 'string' && (!nombre || nombre === '_blank') ? cual(u) : ''; if (!a) return aparte.apply(window, arguments);
+      abre(a); return { closed: false, focus: function () {}, close: window.VR.cerrar, location: { href: a } };
+    };
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      var l = e.target && e.target.closest ? e.target.closest('a[href]') : null; if (!l || l.getAttribute('data-vr') === 'no' || l.hasAttribute('download')) return;
+      var a = cual(l.getAttribute('href')); if (a) { e.preventDefault(); abre(a); }
+    });
+  }
   var DOCS = { 'recibo.html': 'Recibo de visita', 'acta.html': 'Acta de entrega en planta', 'actasalida.html': 'Manifiesto de salida',
     'certificadovista.html': 'Certificado', 'propuesta.html': 'Propuesta', 'contrato.html': 'Contrato', 'solicitudvista.html': 'Solicitud de pago',
     'rplanta.html': 'Reporte de planta', 'carta.html': 'Carta', 'arqueo.html': 'Arqueo de caja menuda', 'inspeccionvista.html': 'Inspección técnica' };
