@@ -139,6 +139,7 @@
     todos(['#pl42.p43-cargando::before', '#mx.car #mx-z::before', '.ec-barra:not(.fija)::before']) + '{left:0!important;right:0!important;width:auto!important;' + fondo(fran, '42% 100%', 'no-repeat') + 'transform:none!important;animation:espBa 1.6s cubic-bezier(.6,0,.2,1) infinite!important}@keyframes espBa{from{background-position:-73% 0}to{background-position:173% 0}}' +
     /* 4 · los tres puntos de quien está pensando: los tres colores de la franja */
     H + ':is(.mr-pe i,.eco-pensando span){animation:espPu 1.6s ease-in-out infinite!important;opacity:1}' + H + '.eco-pensando span{display:inline-block;width:6px;height:6px;margin-left:4px;border-radius:50%;font-size:0}' +
+    H + '#ac-p{background:' + fran + '}' +
     H + '.mr-pe i:nth-child(1){background:#0c5395!important}' + H + '.mr-pe i:nth-child(2){background:#00782e!important;animation-delay:.16s!important}' + H + '.mr-pe i:nth-child(3){background:#86b62c!important;animation-delay:.32s!important}' +
     H + '.eco-pensando span:nth-of-type(1){background:#0c5395}' + H + '.eco-pensando span:nth-of-type(2){background:#00782e;animation-delay:.16s!important}' + H + '.eco-pensando span:nth-of-type(3){background:#86b62c;animation-delay:.32s!important}@keyframes espPu{0%,60%,to{transform:none}28%{transform:translateY(-5px)}}' +
     /* 5 · la entrada y el acceso, al mismo ritmo */
@@ -162,7 +163,7 @@
     TRAE = /^(?:Abriendo|Actualizando|Armando|Buscando|Calculando|Cargando|Consultando|Leyendo|Obteniendo|Ordenando|Preparando|Reuniendo|Revisando|Trayendo|Un momento)/i,   /* solo lo que se trae lleva la forma de lista */
     SINP = /cargando|(?:^|\s)(?:va|vacio|pl-vacio|pl-es|cx-va|i-gris|pv-ce|espera)(?:\s|$)/, GIRA = /gira|spin|giro|pn-gi|(?:^|-)sp$/,
     AVISO = /toast|aviso|pildora|semaforo|chip|badge|pill|(?:^|\s)(?:msg|err|nota|sub|small)(?:\s|$)/i,
-    NUNCA = 'script,style,template,textarea,select,option,input,title,svg,canvas,[contenteditable="true"],.leaflet-container,.arc-t,#arc-pildora,#esp-t,#eco-cortina,#eco-fallo,.pg-iris,.pg-red,.pg-espera,#ent,#ei,#ec,.ec-hilo,.ch-m';
+    NUNCA = 'script,style,template,textarea,select,option,input,title,svg,canvas,[contenteditable="true"],.leaflet-container,.arc-t,#arc-pildora,#esp-t,#eco-cortina,#eco-fallo,.pg-iris,.pg-red,.pg-espera,#ent,#ei,#ec,.ec-hilo,.ch-m,#ac-ul';
   var CL = ['esp-li', 'esp-z', 'esp-gr', 'esp-fx', 'esp-rel', 'esp-in', 'esp-bt', 'esp-fa', 'esp-si', 'esp-ya'];
 
   /* documentos y páginas del cliente: la espera va al centro de la hoja, nunca en forma de lista */
