@@ -60,7 +60,7 @@
   var MARCO = location.hash === '#carpeta' && window.parent !== window;   /* esta página es una carpeta dentro de su lista (archivador.js) */
   /* api 3.3: el tema del sistema (emblema de la barra) lo pone tema.js */
   if (!window.TemaECOVSA && !document.getElementById('tema-js')) {
-    var tj = document.createElement('script'); tj.id = 'tema-js'; tj.src = 'tema.js'; (document.head || document.documentElement).appendChild(tj);
+    var tj = document.createElement('script'); tj.id = 'tema-js'; tj.src = 'tema.js'; tj.setAttribute('blocking', 'render'); (document.head || document.documentElement).appendChild(tj);
   }
 
   var PAGINAS = [
@@ -482,14 +482,17 @@
     }
     var nv = document.getElementById('mnav'); if (nv) nv.innerHTML = menuHtml(pag);
     document.body.classList.toggle('mk-oculto', menuOculto());
+    viste();
   }
+  /* 3.239 · la barra y el menú salen ya vestidos (emblema, botón de módulo, riel): entre una pantalla y otra del módulo no cambia nada a la vista */
+  function viste() { try { if (window.TemaECOVSA) TemaECOVSA.revisar(); if (window.EcovsaAurora && EcovsaAurora.vestir) EcovsaAurora.vestir(); if (window.EcovsaAgendaPantallas) EcovsaAgendaPantallas.vestir(); } catch (e) { console.error(e); } }
   MK.menuCel = function () {
     var m = document.getElementById('mk-menu');
     if (!m) { m = document.createElement('div'); m.id = 'mk-menu'; m.className = 'menu-cel'; m.onclick = function (e) { if (e.target === m) m.classList.remove('si'); }; document.body.appendChild(m); }
     m.innerHTML = '<nav class="mnav">' + menuHtml(MK._pag) + '<div class="pie"><a href="index.html">← Volver a los módulos</a></div></nav>'; m.classList.add('si');
   };
   function refrescarBase() {
-    MK.api('api_crmBase', MK.pin).then(function (b) { if (b && b.ok) { MK.base = b; var nv = document.getElementById('mnav'); if (nv) nv.innerHTML = menuHtml(MK._pag); } }, function () {});
+    MK.api('api_crmBase', MK.pin).then(function (b) { if (b && b.ok) { MK.base = b; var nv = document.getElementById('mnav'); if (nv) { nv.innerHTML = menuHtml(MK._pag); viste(); } } }, function () {});
   }
 
   /* ── búsqueda global ── */
@@ -1050,7 +1053,7 @@
       if (cB && b && b.ok) {
         if (!b.usuario || b.usuario.nombre !== cB.usuario.nombre || b.usuario.rol !== cB.usuario.rol || b.hoy !== cB.hoy) { MK.copia.limpiar(); location.reload(); return; }
         MK.base = b; MK.usuario = b.usuario; MK.copia.guardar(kB, b);
-        var nv0 = document.getElementById('mnav'); if (nv0) nv0.innerHTML = menuHtml(pagina);   // los números del menú, al día
+        var nv0 = document.getElementById('mnav'); if (nv0) { nv0.innerHTML = menuHtml(pagina); viste(); }   // los números del menú, al día
         return;
       }
       if (cB) return;   // ya se ve la pantalla con la copia; si la base no llegó, sus datos sí dicen si falta algo
