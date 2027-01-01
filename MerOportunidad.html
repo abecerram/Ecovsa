@@ -186,7 +186,7 @@
 .bt39{margin-bottom:14px;border-left:4px solid #d99a00}
 .bt39.ok{border-left-color:var(--ok)}.bt39.r{border-left-color:var(--bad)}
 .bt39 .cnt{display:inline-flex;align-items:baseline;gap:4px;background:#fff4d6;color:#7a5600;border-radius:9px;padding:4px 10px;font-weight:700;font-size:13px}
-.bt39 .cnt b{font-size:18px}.bt39.r .cnt{background:#fdecea;color:#a8262b}
+.bt39 .cnt b{font-size:18px}.bt39.r .cnt{background:#fdecea;color:#a8262b}.bt39.ok .cnt{background:var(--ok-bg);color:var(--ok)}
 .bt39 .const{font-size:12.5px;color:var(--muted);margin-top:6px}
 .rv39{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 .rv39 .pv{background:#eef1f5;border-radius:12px;min-height:420px;display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -1413,16 +1413,16 @@
     var dc = D.docsCliente; if (!dc || unica() || !dc.temporal) return '';
     var t = dc.temporal;
     if (!t.n && !t.borrados && !t.expediente) return '';
-    var urg = t.n && t.quedan !== null && t.quedan <= 5;
-    var h = '<div class="card bt39' + (!t.n ? ' ok' : urg ? ' r' : '') + '"><div class="row" style="gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>' + IC('clip', 15) + ' Bandeja temporal de documentos</b>';
+    var gu = t.guardados, urg = !gu && t.n && t.quedan !== null && t.quedan <= 5;   /* 3.228 · guardados: ya no se borran solos */
+    var h = '<div class="card bt39' + (!t.n || gu ? ' ok' : urg ? ' r' : '') + '"><div class="row" style="gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><b>' + IC('clip', 15) + (gu ? ' Documentos del cliente</b>' : ' Bandeja temporal de documentos</b>');
     if (t.n) h += '<div class="small" style="margin-top:4px">' + t.n + (t.n === 1 ? ' documento' : ' documentos') + ' del cliente' + (t.aceptados ? ' · ' + t.aceptados + (t.aceptados === 1 ? ' aceptado' : ' aceptados') : '') + (t.porRevisar ? ' · ' + t.porRevisar + ' por revisar' : '') +
-      '. Sirven para verificar los datos y armar el expediente impreso: <b>no se guardan</b>. Se borran solos a los ' + t.dias + ' días de subidos.</div>';
-    else h += '<div class="small" style="margin-top:4px">La bandeja está vacía.' + (t.borrados ? ' Documentos borrados: ' + E(t.borrados) + '.' : '') + '</div>';
+      (gu ? '. Sirven para verificar los datos y armar el expediente, y <b>quedan guardados</b> en el sistema.</div>' : '. Sirven para verificar los datos y armar el expediente impreso: <b>no se guardan</b>. Se borran solos a los ' + t.dias + ' días de subidos.</div>');
+    else h += '<div class="small" style="margin-top:4px">' + (gu ? 'No hay documentos guardados.' : 'La bandeja está vacía.') + (t.borrados ? ' Documentos borrados: ' + E(t.borrados) + '.' : '') + '</div>';
     h += '<div class="const">' + (t.expediente ? IC('check', 13) + ' Expediente ' + E(t.expediente) : (t.n ? 'Todavía no se ha impreso ni descargado el expediente.' : '')) +
       (t.pagaDesde ? '<br>' + IC('billete', 13) + ' Paga desde ' + E(t.pagaDesde) + ' (lo ve Cobros para reconocer sus pagos)' : '') + '</div></div>';
-    if (t.n) h += '<div style="text-align:right"><span class="cnt">' + (t.quedan ? 'se borran en <b>' + t.quedan + '</b> ' + (t.quedan === 1 ? 'día' : 'días') : '<b>hoy</b> se borran') + '</span>' +
+    if (t.n) h += '<div style="text-align:right"><span class="cnt">' + (gu ? 'guardados' : t.quedan ? 'se borran en <b>' + t.quedan + '</b> ' + (t.quedan === 1 ? 'día' : 'días') : '<b>hoy</b> se borran') + '</span>' +
       (GER ? '' : '<div class="row" style="gap:6px;margin-top:10px;justify-content:flex-end;flex-wrap:wrap"><button class="btn sm' + (t.expediente ? '' : ' pri') + '" data-a="expediente"' + (t.aceptados ? '' : ' disabled title="Primero acepta los documentos"') + '>' + IC('imprimir', 14) + ' Armar el expediente</button>' +
-        '<button class="btn sm' + (t.expediente ? ' pri' : '') + '" data-a="borrar-docs"' + (t.aceptados ? '' : ' disabled') + '>' + IC('basura', 14) + ' Ya lo imprimí · borrar</button></div>') + '</div>';
+        '<button class="btn sm' + (t.expediente && !gu ? ' pri' : '') + '" data-a="borrar-docs"' + (t.aceptados ? '' : ' disabled') + '>' + IC('basura', 14) + (gu ? ' Borrar los documentos' : ' Ya lo imprimí · borrar') + '</button></div>') + '</div>';
     return h + '</div></div>';
   }
   /* Revisar: el documento a la izquierda y los datos del formulario a la derecha */
@@ -1542,7 +1542,7 @@
       if (r.faltan.length) { y -= 4; t('Faltan: ' + r.faltan.join(', '), 56, y, { size: 9.5, color: L.rgb(0.54, 0.39, 0) }); y -= 16; }
       y -= 20; pg.drawLine({ start: { x: 46, y: 120 }, end: { x: 250, y: 120 }, thickness: 0.6, color: TINTA });
       t('Revisó · Mercadeo', 46, 106, { size: 9, color: GRIS }); t(r.por, 46, 94, { size: 9.5, b: true });
-      t('Armado el ' + r.hecho + ' desde el sistema de ECOVSA. Los documentos originales se borran del sistema (bandeja temporal de ' + r.temporal.dias + ' días): este expediente impreso es el que se archiva.', 46, 60, { size: 7.5, color: GRIS, max: 520 });
+      t('Armado el ' + r.hecho + ' desde el sistema de ECOVSA. ' + (r.temporal.guardados ? 'Los documentos originales quedan guardados en el sistema.' : 'Los documentos originales se borran del sistema (bandeja temporal de ' + r.temporal.dias + ' días): este expediente impreso es el que se archiva.'), 46, 60, { size: 7.5, color: GRIS, max: 520 });
       /* los documentos, uno tras otro */
       var cad = Promise.resolve();
       r.docs.forEach(function (x, i) {
