@@ -60,6 +60,7 @@
   var MARCO = location.hash === '#carpeta' && window.parent !== window;   /* esta página es una carpeta dentro de su lista (archivador.js) */
   /* api 3.3: el tema del sistema (emblema de la barra) lo pone tema.js */
   if (!window.TemaECOVSA && !document.getElementById('tema-js')) {
+    ['entrada-globo.png', 'entrada-bio.png', 'entrada-flecha-a.png', 'entrada-flecha-b.png'].forEach(function (u) { var i = document.createElement('link'); i.rel = 'preload'; i.as = 'image'; i.href = u; document.head.appendChild(i); });
     var tj = document.createElement('script'); tj.id = 'tema-js'; tj.src = 'tema.js'; tj.setAttribute('blocking', 'render'); (document.head || document.documentElement).appendChild(tj);
   }
 

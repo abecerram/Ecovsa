@@ -17,8 +17,8 @@
     el.classList.add('tm-marca');
     el.setAttribute('title', esLobby(el) ? 'ECOVSA' : (esConductor() ? 'Mi menú' : 'Volver a los módulos'));
     el.setAttribute('role', 'button');
-    el.innerHTML = '<div class="tm-3d"><img src="entrada-globo.png" alt=""><img src="entrada-bio.png" alt="">' +
-      '<div class="tm-fl"><img src="entrada-flecha-a.png" alt=""><img src="entrada-flecha-b.png" alt=""></div></div>';
+    el.innerHTML = '<div class="tm-3d"><img decoding="sync" src="entrada-globo.png" alt=""><img decoding="sync" src="entrada-bio.png" alt="">' +
+      '<div class="tm-fl"><img decoding="sync" src="entrada-flecha-a.png" alt=""><img decoding="sync" src="entrada-flecha-b.png" alt=""></div></div>';
     el.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); tocar(el); });
     /* una vuelta al abrir la pantalla; los repintados no vuelven a girar */
     if (!girado) { girado = true; setTimeout(function () { girar(el); }, 250); }
