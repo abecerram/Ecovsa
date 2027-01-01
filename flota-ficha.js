@@ -98,7 +98,7 @@ var FL3 = (function () {
     if (va) { otra = 1; return; } va = 1; var pp = E.p || memoria(), f0 = pp ? ficha(pp) : null; if (f0) f0.catch(function () { });
     pide('api_flotaLogistica').then(function (r) {
       if (!r || !r.ok) throw r || {}; FL = flota = r; FL_LIS = null; HOY = r.hoy || HOY; MA = HOY.slice(0, 7); META = r.meta || META; if (!E.mes || !flota) E.mes = MA;
-      if (FL_TAB !== 'cam') { clasica(); return; }
+      if (FL_TAB !== 'cam') { if (FL_TAB === 'inm' && window.inmRepinta_) inmRepinta_(clasica); else clasica(); return; }
       PL = r.camiones.map(function (c) { return c.placa; }); var q = E.pide || pp; E.pide = ''; if (PL.indexOf(q) < 0) q = PL[0] || ''; var mismo = q === E.p; E.p = q; elige();
       PL.forEach(function (p) { if (!T[p] || T[p].leve) T[p] = ligera(cam(p)); }); if (!mismo || !$1('.f6-re')) pintar(); else pintar(1); fotosDe();
       return (f0 && q === pp ? f0 : ficha(q)).then(function (t) { if (!t) return; pon(t); var L = PL.filter(function (p) { return p !== q; }); return L.reduce(function (s, p) { return s.then(function () { return ficha(p).then(function (x) { if (x) pon(x); }); }); }, Promise.resolve()); });
@@ -306,7 +306,7 @@ var FL3 = (function () {
   function exporta() { FL = FL || flota; flExportar_(T[E.p].r.combustible.lista, E.p); }
   function encima(si) { var s = $('pantalla-flota'); s.classList.toggle('f3-on', !!si); s.classList.remove('hv-abierta'); }
   /* lo que es de toda la flota sigue en su pantalla de siempre, con el camino de vuelta */
-  function vieja(k) { sale(); FL_TAB = k; if (k === 'lis') FL_LIS = null; if (k === 'inm') { INM.mes = MA; INM.lista = null; INM.sel = ''; INM.ins = null; } clasica(); scrollTo(0, 0); }
+  function vieja(k) { sale(); FL_TAB = k; if (k === 'lis') FL_LIS = null; if (k === 'inm') inmEntra_(MA); clasica(); scrollTo(0, 0); }
   function clasica() { encima(0); if (window.HV_) HV_.placa = ''; FL = FL || flota; volver('pantalla-flota'); CLA.pinta(); }
   function volver(id) { var c = $(id).querySelector('.cr-tt'); if (!c || c.querySelector('.f3-vuelve')) return; var b = document.createElement('button'); b.type = 'button'; b.className = 'pn-b chico f3-vuelve'; b.innerHTML = ic('ant') + 'Volver a la ficha'; b.onclick = regresa; c.prepend(b); }
   function regresa() { FL_TAB = 'cam'; FL_DC = null; if (INI_TAB !== 'flota') return mostrarTab('flota'); pinta(); carga(); }
@@ -431,7 +431,7 @@ var FL3 = (function () {
     raiz.innerHTML = '<div class="f3-cab"><div class="f3-tit"><h1>Flota y mantenimiento</h1><p>Abriendo la flota…</p></div></div><div class="f6-fr esp"></div><div class="f6-re">' + SE.map(function (s) { return '<section class="f6-lo l-' + s[0] + '"><div class="ca"><span>' + ic(s[2]) + '<b>' + s[1] + '</b></span></div><div class="mi"><div class="f3-esq"><i></i><i></i><i></i></div></div></section>'; }).join('') + '</div>'; encima(1);
   }
   var CLA = {};
-  return { pinta: pinta, carga: carga, recarga: recarga, camion: camion, cambia: cambia, campo: campo, entrega: entrega, recoge: recoge, cerrar: cerrar, abre: abre, cierra: cierra, imprime: imprime, wa: wa, mas: menu, mes: mes, dia: dia, vida: vida, servicio: servicio, decide: decide, doc: doc, exporta: exporta, vieja: vieja, mto: mto, parte: parte, ir: ir, sale: sale, clasica: clasica, volver: volver, conMT: conMT, E: FI, hojaMec: hojaMec, corto: corto, estado: E, clasicas: CLA, camiones: T };
+  return { pinta: pinta, carga: carga, recarga: recarga, camion: camion, cambia: cambia, campo: campo, entrega: entrega, recoge: recoge, cerrar: cerrar, abre: abre, cierra: cierra, imprime: imprime, wa: wa, mas: menu, mes: mes, dia: dia, vida: vida, servicio: servicio, decide: decide, doc: doc, exporta: exporta, vieja: vieja, regresa: regresa, mto: mto, parte: parte, ir: ir, sale: sale, clasica: clasica, volver: volver, conMT: conMT, E: FI, hojaMec: hojaMec, corto: corto, estado: E, clasicas: CLA, camiones: T };
 })();
 
 /* la pantalla: lo que ya llamaba a la de antes ahora llega a la ficha. Si el servidor todavía no manda la ficha, queda la de siempre. */

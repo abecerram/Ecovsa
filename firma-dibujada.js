@@ -19,9 +19,11 @@
     c.onpointerdown = function (e) { if (F.va) return; e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch (x) {} F.a = [pt(e)]; F.s.push(F.a); q('.e').textContent = ''; pinta(); est(); };
     c.onpointermove = function (e) { if (!F || !F.a) return; (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(function (x) { F.a.push(pt(x)); }); pinta(); est(); };
     c.onpointerup = c.onpointercancel = function () { if (F) { F.a = null; est(); } };
+    /* sin esto el teléfono toma el final del trazo como un deslizamiento y se come el primer toque del botón */
+    ['touchstart', 'touchmove', 'touchend'].forEach(function (t) { c.addEventListener(t, function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false }); });
     v.onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b || b.disabled || F.va) return; var a = b.dataset.f; if (a === 'no') return cierra(); if (a === 'des') F.s.pop(); if (a === 'lim') F.s = []; if (a === 'ok') return manda(); pinta(); est(); };
     v.onkeydown = function (e) { if (e.key === 'Escape' && !F.va) { e.stopPropagation(); return cierra(); } if (e.key !== 'Tab') return; var L = [].slice.call(v.querySelectorAll('button:not(:disabled)')), i = L.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); L[L.length - 1].focus(); } else if (!e.shiftKey && i === L.length - 1) { e.preventDefault(); L[0].focus(); } };
-    q('[data-f=no]').focus(); est();
+    F.nv = nivel(function () { if (!F) return; if (F.va) { F.nv = nivel(F.atras); return; } cierra(); }); F.atras = NV[NV.length - 1]; q('[data-f=no]').focus(); est();
   }
   function largo() { var r = F.cv.height / (F.cv.width || 1); return F.s.reduce(function (s, a) { for (var k = 1; k < a.length; k++) s += Math.hypot(a[k][0] - a[k - 1][0], (a[k][1] - a[k - 1][1]) * r); return s; }, 0); }
   function est() { var n = F.s.length, ok = largo() > .25, b = q('[data-f=ok]'); q('[data-f=des]').disabled = q('[data-f=lim]').disabled = !n; q('.fd-p').classList.toggle('si', n > 0); b.disabled = !ok; b.textContent = ok ? F.o.boton || 'Firmar' : 'Falta la firma'; }
@@ -41,7 +43,16 @@
     var yo = F, b = q('[data-f=ok]'); F.va = true; b.disabled = true; b.textContent = 'Firmando…'; q('.e').textContent = '';
     F.fn(png(), function (mal) { if (F !== yo) return; F.va = false; if (!mal) return cierra(); q('.e').textContent = mal; est(); });
   }
-  function cierra() { if (!F) return; var f = F.foco; F.v.remove(); F = null; document.documentElement.classList.remove('fd-si'); if (f && f.isConnected && f.focus) f.focus(); }
+  function cierra() { if (!F) return; var f = F.foco; F.nv(); F.v.remove(); F = null; document.documentElement.classList.remove('fd-si'); if (f && f.isConnected && f.focus) f.focus(); }
   window.addEventListener('resize', function () { if (F) F.mide(); });
-  window.FIRMA = { pide: pide, cierra: cierra, abierta: function () { return !!F; } };
+  /* el botón «atrás» del teléfono cierra lo de encima, no la página. nivel(cerrar) devuelve cómo soltarlo cuando se cierra por otro lado */
+  var NV = [], antes = hondo();
+  function hondo() { return (history.state && history.state.nv) || 0; }
+  function nivel(f) { NV.push(f); if (hondo() < NV.length) try { history.pushState({ nv: NV.length }, ''); } catch (e) {} antes = hondo(); return function () { var i = NV.indexOf(f); if (i >= 0) NV.splice(i, 1); }; }
+  window.addEventListener('popstate', function () {
+    var d = hondo(), baja = d < antes, n = Math.max(NV.length - d, baja && NV.length ? 1 : 0), ajeno = baja && !NV.length; antes = d;
+    while (n-- > 0 && NV.length) ajeno = NV.pop()() === 'ajeno' && !NV.length;
+    if (ajeno) history.back();   // no había nada abierto: ese toque era para salir de la página
+  });
+  window.FIRMA = { nivel: nivel, pide: pide, cierra: cierra, abierta: function () { return !!F; } };
 })();
