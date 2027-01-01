@@ -40,6 +40,24 @@
 (function () {
   var K_PIN = 'ecovsa_pin';
   var MK = window.MK = { pin: '', base: null, usuario: null, hoy: '' };
+  /* ── 3.232 · la vista anterior de Clientes y Prospectos: las primeras semanas se puede volver a ella con un toque.
+     Las páginas de antes quedan enteras como MerClientesAnterior.html, etc. Es un gusto de cada persona (este navegador). ── */
+  var VP = /^Mer(Clientes|Cliente|Oportunidades|Oportunidad)(Anterior)?\.html$/.exec(location.pathname.split('/').pop() || ''), ANTES = false;
+  try { ANTES = localStorage.getItem('mer_vista') === 'anterior'; } catch (e) {}
+  if (VP && window.parent === window && ANTES !== !!VP[2]) {
+    var vx = ANTES ? 'Anterior' : '', vc = ANTES && /s$/.test(VP[1]) && /^#c=([^&]+)/.exec(location.hash);
+    document.documentElement.style.visibility = 'hidden';
+    location.replace(vc ? (VP[1] === 'Clientes' ? 'MerCliente' : 'MerOportunidad') + 'Anterior.html?id=' + vc[1] : 'Mer' + VP[1] + vx + '.html' + location.search + location.hash);
+  }
+  MK.vista = function (antes) {
+    try { if (antes) localStorage.setItem('mer_vista', 'anterior'); else localStorage.removeItem('mer_vista'); } catch (e) { MK.aviso('Este navegador no deja guardar el cambio.'); return; }
+    location.href = (/Oportunidad/.test((VP || [])[1] || '') ? 'MerOportunidades' : 'MerClientes') + (antes ? 'Anterior' : '') + '.html';
+  };
+  function vistaPie() { return VP && !VP[2] ? '<br>Clientes y Prospectos cambiaron. <a href="#" onclick="MK.vista(true);return false">Verlos como antes</a>' : ''; }
+  if (VP && VP[2]) document.addEventListener('DOMContentLoaded', function () {
+    document.body.insertAdjacentHTML('beforeend', '<div class="vis-a" role="status"><span>Está en la vista anterior de Clientes y Prospectos.</span><button type="button" onclick="MK.vista(false)">Volver a la nueva</button></div>');
+  });
+  var MARCO = location.hash === '#carpeta' && window.parent !== window;   /* esta página es una carpeta dentro de su lista (archivador.js) */
   /* api 3.3: el tema del sistema (emblema de la barra) lo pone tema.js */
   if (!window.TemaECOVSA && !document.getElementById('tema-js')) {
     var tj = document.createElement('script'); tj.id = 'tema-js'; tj.src = 'tema.js'; (document.head || document.documentElement).appendChild(tj);
@@ -48,7 +66,7 @@
   var PAGINAS = [
     { g: 'COMERCIAL' },
     { id: 'inicio', n: 'Mi día comercial', i: 'casa', f: 'Mercadeo.html', b: 'suspensiones' },
-    { id: 'oportunidades', n: 'Oportunidades', i: 'embudo', f: 'MerOportunidades.html', b: 'oportunidades', bg: true },
+    { id: 'oportunidades', n: 'Prospectos', i: 'embudo', f: 'MerOportunidades.html', b: 'oportunidades', bg: true },
     { id: 'oportunidad', n: 'Ficha de oportunidad', i: 'documento', f: 'MerOportunidad.html', oculto: true },
     { id: 'cuenta', n: 'Cuenta con sedes', i: 'edificio', f: 'MerCuenta.html', oculto: true },
     /* «Nueva oportunidad» salió del menú (Oportunidades, parte 1): se crea con «Captura», la tecla N, el buscador o el botón de Oportunidades */
@@ -76,6 +94,8 @@
     embudo: '<path d="M3 4h18l-7 8v6l-4 2v-8z"/>',
     persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     personas: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5"/><circle cx="17" cy="7" r="2.8"/><path d="M16 12.8c2.7.2 4.6 2 5.5 5"/>',
+    carpetas: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 6h4M10 12h4M10 18h4"/>',
+    carpeta: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     edificio: '<rect x="4" y="3" width="11" height="18" rx="1"/><path d="M15 9h5v12h-5"/><path d="M8 7h3M8 11h3M8 15h3"/>',
     calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
@@ -161,6 +181,15 @@
     if (n < 0 && n > -8) return 'hace ' + (-n) + ' días'; if (n > 0 && n < 8) return 'en ' + n + ' días';
     return MK.fecha(iso);
   };
+  /* días de trabajo: sin sábados, domingos ni feriados de Panamá (carnaval y Viernes Santo salen de la Pascua) */
+  var FIJOS = ['01-01', '01-09', '05-01', '11-03', '11-04', '11-05', '11-10', '11-28', '12-08', '12-20', '12-25'], MOVIL = {};
+  MK.laborable = function (iso) {
+    var d = d12(iso), y = d.getFullYear(); if (d.getDay() % 6 === 0 || FIJOS.indexOf(iso.slice(5, 10)) >= 0) return false;
+    if (!MOVIL[y]) { var a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), t = h + l - 7 * m + 114,
+      p = y + '-0' + Math.floor(t / 31) + '-' + ('0' + (t % 31 + 1)).slice(-2); MOVIL[y] = [MK.masDias(p, -47), MK.masDias(p, -2)]; }
+    return MOVIL[y].indexOf(iso.slice(0, 10)) < 0;
+  };
+  MK.habiles = function (de, a) { var n = 0; de = String(de || '').slice(0, 10); if (!de) return 0; while (de < a && n < 99) { de = MK.masDias(de, 1); if (MK.laborable(de)) n++; } return n; };   /* cuántos han pasado */
   MK.dias = function (a, b) { return Math.round((d12(b) - d12(a)) / 86400000); };
   MK.masDias = function (iso, n) { var d = d12(iso); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   MK.lunes = function (iso) { var d = d12(iso); var w = (d.getDay() + 6) % 7; return MK.masDias(iso, -w); };
@@ -228,7 +257,7 @@
   MK.ETAPA_TAG = function (e) {
     var m = { 'Registrado': 't-gris', 'Formulario enviado': 't-info', 'Formulario recibido': 't-info', 'Propuesta enviada': 't-info',
       'En negociación': 't-warn', 'Contrato en proceso': 't-warn', 'Firmado': 't-ok', 'Pasado a cartera': 't-ok', 'Rechazado': 't-bad', 'Stand-by': 't-gris' };
-    return '<span class="tag ' + (m[e] || 't-gris') + '">' + MK.esc(e || 'Registrado') + '</span>';
+    return '<span class="tag ' + (m[e] || 't-gris') + '">' + MK.esc(e === 'Pasado a cartera' ? 'Pasó a Clientes' : e || 'Registrado') + '</span>';
   };
 
   /* ── servidor ── */
@@ -267,6 +296,60 @@
     return h.firstChild;
   };
   MK.cerrarHoja = function () { var h = document.getElementById('hoja'); if (h) h.classList.remove('si'); };
+  /* ── el correo que sale: la hoja entra en su sobre, el sobre se cierra y se va cuando el servidor confirma que lo aceptó.
+     Si no sale, el sobre se vuelve a abrir y dice por qué. o: { titulo, para, copia, manda(): promesa, otro(): salida alterna, seguir, queda } ── */
+  MK.NOREPLY = 'noreply@ecovsaapp.com';
+  MK.saleCorreo = function (caja, o) {
+    evCss(); var Q = false; try { Q = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    var S = 'cubic-bezier(.22,1,.36,1)';
+    caja.innerHTML = '<div class="ev-o" role="status" aria-live="polite"><div class="ev-s" aria-hidden="true"><svg class="ev-r" viewBox="0 0 320 190"><path pathLength="1" d="M170 112C205 128 236 92 300 18"/></svg><div class="ev-b"><i class="ev-at"></i><i class="ev-a"></i><div class="ev-p"><img alt="" src="espera-emblema.png"><u></u><u></u><u></u></div><i class="ev-f"></i><i class="ev-f2"></i><img class="ev-l" alt="" src="espera-emblema.png"></div><span class="ev-k">' + MK.ic('check', 30) + '</span></div>' +
+      '<b class="ev-t">' + MK.esc(o.titulo || 'Enviando el correo…') + '</b><p class="ev-d">Para ' + MK.esc(o.para) + (o.copia ? ' · con copia a ti' : '') + '</p><div class="pie ev-pie"></div></div>';
+    var q = function (c) { return caja.querySelector(c); }, b = q('.ev-b'), a = q('.ev-a'), p = q('.ev-p'), l = q('.ev-l'), k = q('.ev-k'), r = q('.ev-r path'), pie = q('.ev-pie');
+    var an = function (el, f, t, e) { if (Q || !el.animate) { var u = f[f.length - 1]; for (var x in u) if (x !== 'offset' && x !== 'easing') el.style[x] = u[x]; return Promise.resolve(); } return el.animate(f, { duration: t, easing: e || S, fill: 'forwards' }).finished.catch(function () {}); };
+    var cierra = function () { return an(p, [{ transform: 'translateY(-76px)' }, { transform: 'translateY(0)' }], 620).then(function () { setTimeout(function () { a.style.zIndex = 5; }, Q ? 0 : 190); return an(a, [{ transform: 'rotateX(180deg)' }, { transform: 'rotateX(0deg)' }], 420, 'ease-in-out'); }).then(function () { return an(l, [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'scale(1)' }], 260); }); };
+    var abre = function () { an(l, [{ opacity: 1 }, { opacity: 0 }], 160); setTimeout(function () { a.style.zIndex = 1; }, Q ? 0 : 170); return an(a, [{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(180deg)' }], 360, 'ease-in-out').then(function () { return an(p, [{ transform: 'translateY(0)' }, { transform: 'translateY(-76px)' }], 420); }); };
+    return new Promise(function (listo) {
+      var ve = function () {
+        pie.innerHTML = ''; var pr = Promise.resolve().then(o.manda).then(function (x) { if (!x || !x.ok) throw new Error((x && x.error) || 'el servidor no lo confirmó'); return x; }); pr.catch(function () {});
+        cierra().then(function () { b.classList.add('es'); return pr; }).then(function (x) {
+          b.classList.remove('es'); an(r, [{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: .4, opacity: 1, offset: .45 }, { strokeDashoffset: 0, opacity: 0 }], 900, 'ease-out');
+          return an(b, [{ transform: 'none', opacity: 1 }, { transform: 'translate(-12px,7px) rotate(-3deg)', opacity: 1, offset: .24, easing: 'cubic-bezier(.5,0,.75,0)' }, { transform: 'translate(136px,-98px) rotate(9deg) scale(.36)', opacity: 0 }], 820, 'ease-out').then(function () {
+            q('.ev-t').textContent = o.hecho || 'Correo enviado'; q('.ev-d').textContent = 'A ' + [].concat(x.para || o.para).join(', ') + (x.copia ? ' · te llegó una copia a ' + x.copia : o.copia ? ' · te llega una copia' : '') + (x.hora ? ' · ' + x.hora : '');
+            return an(k, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1)' }], 340);
+          }).then(function () { if (!o.queda) { pie.innerHTML = '<button type="button" class="btn pri">Listo</button>'; var f = function () { if (caja.contains(pie)) MK.cerrarHoja(); }; pie.firstChild.onclick = f; setTimeout(function () { if (caja.querySelector('.ev-pie') === pie) f(); }, 3600); } listo(x); });
+        }).catch(function (e) {
+          b.classList.remove('es'); abre(); q('.ev-t').textContent = 'El correo no salió'; q('.ev-d').textContent = String(e && e.message || 'Sin conexión') + '. No se perdió nada: puedes intentarlo otra vez.';
+          pie.innerHTML = (o.otro ? '<button type="button" class="btn" data-e="o">Abrir en mi correo</button>' : '') + (o.seguir ? '<button type="button" class="btn" data-e="s">' + MK.esc(o.seguir) + '</button>' : o.queda ? '' : '<button type="button" class="btn" data-e="c">Cerrar</button>') + '<button type="button" class="btn pri" data-e="r">Reintentar</button>';
+          pie.onclick = function (z) { var t = z.target.closest('[data-e]'); t = t && t.getAttribute('data-e'); if (!t) return; pie.onclick = null; if (t === 'r') { q('.ev-t').textContent = o.titulo || 'Enviando el correo…'; q('.ev-d').textContent = 'Para ' + o.para; ve(); } else if (t === 'o') { o.otro(); listo(null); } else if (t === 's') listo(null); else MK.cerrarHoja(); };
+        });
+      };
+      ve();
+    });
+  };
+  function evCss() {
+    if (document.getElementById('ev-css')) return; var s = document.createElement('style'); s.id = 'ev-css';
+    s.textContent = '.ev-o{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding:4px 0 0}.ev-s{position:relative;width:320px;max-width:100%;height:190px;perspective:760px}.ev-b{position:absolute;left:calc(50% - 78px);top:80px;width:156px;height:100px;filter:drop-shadow(0 9px 14px color-mix(in srgb,var(--tm-navy) 20%,transparent))}.ev-b>*{position:absolute}.ev-b.es{animation:ev-es 1.5s ease-in-out infinite alternate}@keyframes ev-es{to{transform:translateY(-5px)}}' +
+      '.ev-at{inset:0;border-radius:9px;background:color-mix(in srgb,var(--tm-azul) 46%,var(--tm-tarjeta))}.ev-a{left:0;right:0;top:0;height:62px;z-index:1;border-radius:9px 9px 0 0;background:color-mix(in srgb,var(--tm-azul) 62%,var(--tm-tarjeta));clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transform:rotateX(180deg)}' +
+      '.ev-p{left:13px;right:13px;bottom:7px;height:88px;z-index:2;display:grid;align-content:start;gap:7px;padding:10px 12px;border-radius:6px;background:var(--tm-tarjeta);box-shadow:0 0 0 1px var(--tm-linea);transform:translateY(-76px)}.ev-p img{width:20px;height:20px;object-fit:contain}.ev-p u{height:5px;border-radius:3px;background:var(--tm-linea2);box-shadow:inset 0 0 0 9px color-mix(in srgb,var(--tm-navy2) 13%,transparent)}.ev-p u:nth-of-type(2){width:82%}.ev-p u:nth-of-type(3){width:56%}' +
+      '.ev-f{inset:0;z-index:3;border-radius:9px;background:color-mix(in srgb,var(--tm-azul) 20%,var(--tm-tarjeta));clip-path:polygon(0 0,50% 56%,100% 0,100% 100%,0 100%)}.ev-f2{inset:0;z-index:4;border-radius:9px;background:color-mix(in srgb,var(--tm-azul) 12%,var(--tm-tarjeta));clip-path:polygon(0 100%,50% 50%,100% 100%)}.ev-l{left:60px;top:42px;width:36px;height:36px;z-index:6;padding:4px;border-radius:50%;background:var(--tm-tarjeta);box-shadow:0 1px 4px color-mix(in srgb,var(--tm-navy) 26%,transparent);opacity:0;object-fit:contain}' +
+      '.ev-r{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.ev-r path{fill:none;stroke:color-mix(in srgb,var(--tm-azul) 55%,var(--tm-tarjeta));stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:0}.ev-k{position:absolute;left:50%;top:84px;margin-left:-34px;width:68px;height:68px;display:grid;place-items:center;border-radius:50%;background:var(--tm-ok-bg);color:var(--tm-verde);opacity:0}.ev-k svg{stroke-width:2.4}' +
+      '.ev-t{margin-top:8px;font-size:18px;font-weight:700;letter-spacing:-.01em;color:var(--tm-navy2)}.ev-d{margin:5px 0 0;max-width:46ch;font-size:14px;line-height:1.45;color:var(--tm-gris);overflow-wrap:anywhere}.ev-o .pie{width:100%;min-height:42px;justify-content:center}.nr{display:grid;gap:7px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--tm-papel);box-shadow:inset 0 0 0 1px var(--tm-linea);font-size:13px;color:var(--tm-gris)}.nr[hidden],.nr [hidden]{display:none}.nr button{border:0;background:none;padding:6px 0;font:700 13px var(--tm-letra);color:var(--tm-navy2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.nr #nr-i{display:grid;gap:4px}.nr #nr-i[hidden]{display:none}.nr small{color:var(--tm-gris)}.nr .chk{font-size:14px;color:var(--tm-tinta)}.nr .chk span{min-width:0;overflow-wrap:anywhere}@media(prefers-reduced-motion:reduce){.ev-b.es{animation:none}}';
+    document.head.appendChild(s);
+  }
+  /* lo que se ofrece al mandar un enlace por correo: sale desde noreply y, de fábrica, con copia para quien lo manda */
+  MK.nrHtml = function () {
+    evCss(); var c = (MK.usuario && MK.usuario.correo) || '';
+    return '<div class="nr" id="nr" hidden><label class="chk"><input type="checkbox" id="nr-c" checked onchange="var i=document.getElementById(\'nr-i\');if(i)i.hidden=!this.checked||i.dataset.ya===\'1\'"><span>Me llega una copia' + (c ? ' a <b id="nr-b">' + MK.esc(c) + '</b> <button type="button" class="h-ln" onclick="var i=document.getElementById(\'nr-i\');i.hidden=false;i.dataset.ya=\'0\';i.firstChild.focus();this.remove()">Cambiar</button>' : '') + '</span></label>' +
+      '<div id="nr-i" data-ya="' + (c ? 1 : 0) + '"' + (c ? ' hidden' : '') + '><input class="in" id="nr-m" type="email" autocomplete="email" value="' + MK.esc(c) + '" placeholder="Tu correo de ECOVSA" aria-label="Tu correo"><small>' + (c ? '' : 'Se escribe una sola vez; ') + 'ahí te llega la copia y lo que responda el cliente.</small></div>' +
+      '<span>Sale desde ' + MK.NOREPLY + ', sin abrir Outlook. Si el cliente responde, su respuesta te llega a ti.</span></div>';
+  };
+  /* lo que se eligió: { copia, mio } o { error } si falta el correo */
+  MK.nrLee = function () {
+    var cp = document.getElementById('nr-c').checked, m = document.getElementById('nr-m').value.trim(), ya = (MK.usuario && MK.usuario.correo) || '';
+    if (cp && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/.test(m || ya)) return { error: 'Escribe tu correo para mandarte la copia, o quita la marca.' };
+    return { copia: cp, mio: m && m !== ya ? m : '' };
+  };
+  MK.nrYa = function (m) { if (!m || !MK.usuario) return; MK.usuario.correo = m; if (MK.base && MK.base.usuario) MK.base.usuario.correo = m; };
   MK.lado = function (html) {
     var l = document.getElementById('mk-lado'); if (!l) { l = document.createElement('aside'); l.id = 'mk-lado'; l.className = 'lado'; document.body.appendChild(l); }
     l.innerHTML = '<button class="btn gh sm cerrar" onclick="MK.cerrarLado()" aria-label="Cerrar">' + MK.ic('x', 16) + '</button>' + html; l.classList.add('si'); l.scrollTop = 0; return l;
@@ -334,8 +417,10 @@
       return '<span class="txt">' + MK.esc(p.t) + '</span>';
     }).join(SEP) + '</nav>';
   };
-  MK.irOportunidad = function (cod) { location.href = 'MerOportunidad.html?id=' + encodeURIComponent(cod); };
-  MK.irCliente = function (id) { location.href = 'MerCliente.html?id=' + encodeURIComponent(id); };
+  /* ir a otra página: desde una carpeta (marco) lo hace la página de afuera */
+  MK.ve = function (u) { if (MARCO) parent.postMessage({ arc: 'ir', u: u }, location.origin === 'null' ? '*' : location.origin); else location.href = u; };
+  MK.irOportunidad = function (cod, h) { MK.ve(ANTES ? 'MerOportunidad.html?id=' + encodeURIComponent(cod) + (h ? '#' + h : '') : 'MerOportunidades.html#c=' + encodeURIComponent(cod) + (h ? '&h=' + h : '')); };
+  MK.irCliente = function (id, h) { MK.ve(ANTES ? 'MerCliente.html?id=' + encodeURIComponent(id) + (h ? '#' + h : '') : 'MerClientes.html#c=' + encodeURIComponent(id) + (h ? '&h=' + h : '')); };
   MK.ocupado = function (btn, si, texto) {
     window.EcovsaAurora?.ocupado?.(btn, si, texto);
     if (!btn) return; if (si) { btn._t = btn.innerHTML; btn._mw = btn.style.minWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.disabled = true; btn.innerHTML = MK.esc(texto || 'Guardando…'); } else { btn.disabled = false; if (btn._mw !== undefined) { btn.style.minWidth = btn._mw; delete btn._mw; } if (btn._t) btn.innerHTML = btn._t; }
@@ -361,7 +446,7 @@
       if (p.accion === 'captura' && MK.usuario && MK.usuario.rol === 'gerente') return '';
       var href = p.f ? ' href="' + p.f + '"' : (p.accion === 'novedades' ? ' onclick="MK.novedades();return false"' : ' onclick="MK.captura();return false"');
       return '<a' + href + ' class="' + (p.id === pag ? 'on' : '') + '">' + MK.ic(p.i, 17) + MK.esc(p.n) + contador(p) + '</a>';
-    }).join('') + '<div class="pie">¿Buscas la pantalla anterior? <a href="Alta.html">Abrir Alta</a></div>' + botonOcultar();
+    }).join('') + '<div class="pie">¿Buscas la pantalla anterior? <a href="Alta.html">Abrir Alta</a>' + vistaPie() + '</div>' + botonOcultar();
   }
   /* api 3.75 · marco quieto, fundido corto y datos que entran suave (ver MK.suave y mercadeo-kit.css) */
   /* api 3.74 · base sin esperar, copias al instante y Cascada (ver MK.copia y cascadaAlEntrar) */
@@ -374,14 +459,20 @@
     var on = !menuOculto(); try { localStorage.setItem(K_OCULTAR, on ? '1' : '0'); } catch (e) {}
     document.body.classList.toggle('mk-oculto', on); if (b) { b.setAttribute('aria-pressed', String(on)); b.blur(); }
   };
+  /* la carpeta de un cliente o de una oportunidad, dentro de su lista (archivador.js) */
+  if (MARCO) document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]'), h = a && a.getAttribute('href'); if (!h || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented || !/^(Mer\w*|Mercadeo)\.html/.test(h)) return;
+    e.preventDefault(); MK.ve(h);
+  });
   function pintarBarra(pag) {
+    if (MARCO) return;
     var sb = document.getElementById('sysbar');
     if (sb) {
       var u = MK.usuario || { nombre: '' };
       sb.className = 'sysbar';
       sb.innerHTML = '<button class="ham" onclick="MK.menuCel()" aria-label="Menú">' + MK.ic('menu', 22) + '</button>' +
         '<div class="lg"></div><div class="mk"><b>ECOVSA</b><span>Sistema de operaciones</span></div><div class="sep"></div><span class="mod">Mercadeo</span>' +
-        '<div class="sp"></div><div class="srch">' + MK.ic('buscar', 15) + '<input id="mk-q" placeholder="Buscar cliente, oportunidad, RUC…" autocomplete="off"><div class="res" id="mk-res" hidden></div></div>' +
+        '<div class="sp"></div><div class="srch">' + MK.ic('buscar', 15) + '<input id="mk-q" placeholder="Buscar cliente, prospecto, RUC…" autocomplete="off"><div class="res" id="mk-res" hidden></div></div>' +
         (u.rol === 'gerente' ? '' : '<button class="cap" onclick="MK.captura()" title="Captura rápida (tecla N)">') + (u.rol === 'gerente' ? '' : MK.ic('mas', 15) + '<span class="tx">Captura</span></button>') +
         '<div class="us" role="button" tabindex="0" title="Tu usuario" onclick="window.TemaECOVSA&&TemaECOVSA.menuUsuario(this,MK.usuario)"><span>' + MK.esc(u.nombre) + '</span><div class="av">' + MK.esc(MK.ini(u.nombre)) + '</div></div>';
       /* api 3.38: sin botón «Módulos»; el emblema ya lleva a los módulos */
@@ -411,11 +502,11 @@
       r.hidden = false; r.innerHTML = '<div class="vac">Buscando…</div>';
       MK.api('api_crmBuscar', MK.pin, q).then(function (x) {
         resBus = (x && x.resultados) || []; selBus = -1;
-        if (!resBus.length) { r.innerHTML = '<div class="vac">Nada con «' + MK.esc(q) + '». <a href="#" onclick="MK.captura({empresa:document.getElementById(\'mk-q\').value});return false">Crear oportunidad</a></div>'; return; }
+        if (!resBus.length) { r.innerHTML = '<div class="vac">Nada con «' + MK.esc(q) + '». <a href="#" onclick="MK.captura({empresa:document.getElementById(\'mk-q\').value});return false">Crear prospecto</a></div>'; return; }
         r.innerHTML = resBus.map(function (z, i) {
           var ic = z.tipo === 'cliente' ? 'edificio' : z.tipo === 'oportunidad' ? 'embudo' : 'persona';
           return '<a href="#" data-i="' + i + '" onclick="MK._abrirRes(' + i + ');return false">' + MK.ic(ic, 16) + '<span><b>' + MK.esc(z.nombre) + '</b><small>' +
-            (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Oportunidad' : 'Contacto') + (z.detalle ? ' · ' + MK.esc(z.detalle) : '') + '</small></span></a>';
+            (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Prospecto' : 'Contacto') + (z.detalle ? ' · ' + MK.esc(z.detalle) : '') + '</small></span></a>';
         }).join('');
       }, function () { r.innerHTML = '<div class="vac">Sin conexión.</div>'; });
     }, 250);
@@ -470,8 +561,8 @@
       ['ahora', MK.ic('lapiz', 14) + ' Completar ahora', 'Ya tengo los datos: abro el mismo formulario.'], ['despues', MK.ic('reloj', 14) + ' Más tarde', 'Se envía desde la ficha.']];
     var S = { tipo: pre.licitacion ? 'lic' : pre.tipoServicio === 'VISITA UNICA' ? 'unica' : 'rec', envio: 'whatsapp', cli: pre.clienteId ? { id: pre.clienteId, nombre: pre.empresa || '' } : null, forzar: false, editado: false };
     var waNum = function (v) { var n = String(v || '').replace(/[^0-9]/g, ''); return /^6\d{7}$/.test(n) ? '507' + n : /^5076\d{7}$/.test(n) ? n : ''; };
-    var h = MK.hoja('<h2>Nueva oportunidad</h2><p class="muted small" id="nv-sub">Registre la empresa y al solicitante. El resto de la información la completa el cliente en su formulario, o usted si ya la tiene.</p>' +
-      '<label class="lb" id="nv-l-tipo">TIPO DE OPORTUNIDAD</label><div class="nv-tipo" data-g="tipo" role="group" aria-labelledby="nv-l-tipo">' + TIPOS.map(function (t) { return '<button type="button" data-v="' + t[0] + '" aria-pressed="' + (t[0] === S.tipo) + '" class="' + (t[0] === S.tipo ? 'on' : '') + '"><b>' + t[1] + '</b><small>' + t[2] + '</small></button>'; }).join('') + '</div>' +
+    var h = MK.hoja('<h2>Nuevo prospecto</h2><p class="muted small" id="nv-sub">Registre la empresa y al solicitante. El resto de la información la completa el cliente en su formulario, o usted si ya la tiene.</p>' +
+      '<label class="lb" id="nv-l-tipo">TIPO DE PROSPECTO</label><div class="nv-tipo" data-g="tipo" role="group" aria-labelledby="nv-l-tipo">' + TIPOS.map(function (t) { return '<button type="button" data-v="' + t[0] + '" aria-pressed="' + (t[0] === S.tipo) + '" class="' + (t[0] === S.tipo ? 'on' : '') + '"><b>' + t[1] + '</b><small>' + t[2] + '</small></button>'; }).join('') + '</div>' +
       '<div class="nv-sec"><h3 id="nv-h-emp">Empresa</h3><label class="lb" for="nv-emp" id="nv-l-emp">NOMBRE DE LA EMPRESA</label><input class="in" id="nv-emp" autofocus value="' + esc(pre.empresa || '') + '" placeholder="Nombre comercial">' +
         '<div id="nv-dup" class="small" style="margin-top:6px"></div>' +
         '<div id="nv-ori"><label class="lb">ORIGEN</label>' + chips('fuente', (aj.fuentes || []), pre.fuente || '') + '</div></div>' +
@@ -518,7 +609,7 @@
     h.addEventListener('input', function (e) { if (e.target === msj) { S.editado = true; return; } refrescar(); });
     refrescar();
     var pintarDup = function () {
-      if (S.cli) { dup.innerHTML = '<div class="aviso az">' + MK.ic('edificio', 15) + ' <b>' + esc(S.cli.nombre) + '</b> ya es cliente: la oportunidad queda vinculada a su ficha. <a href="#" id="nv-suelta">No es este cliente</a></div>'; $('nv-suelta').onclick = function () { S.cli = null; pintarDup(); return false; }; return; }
+      if (S.cli) { dup.innerHTML = '<div class="aviso az">' + MK.ic('edificio', 15) + ' <b>' + esc(S.cli.nombre) + '</b> ya es cliente: el prospecto queda vinculado a su ficha. <a href="#" id="nv-suelta">No es este cliente</a></div>'; $('nv-suelta').onclick = function () { S.cli = null; pintarDup(); return false; }; return; }
       clearTimeout(tD); var q = emp.value.trim(); if (q.length < 3) { dup.innerHTML = ''; return; }
       tD = setTimeout(function () {
         MK.api('api_crmBuscar', MK.pin, q).then(function (x) {
@@ -564,8 +655,8 @@
           aviso += ' · formulario enviado';
         } else if (S.envio === 'ahora') { ir(enlace + '&m=1'); aviso += ' · complete el formulario en la pestaña que se abrió'; }
         MK.cerrarHoja(); MK.cambio({ tipo: 'captura', codigo: cod });
-        MK.hoja('<h2>Oportunidad registrada</h2><p class="muted" style="margin-top:6px">' + esc(aviso) + '.</p>' +
-          '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Seguir aquí</button><button class="btn" onclick="MK.cerrarHoja();MK.captura()">Otra oportunidad</button><button class="btn pri" onclick="MK.irOportunidad(\'' + esc(cod) + '\')">Abrir la ficha</button></div>');
+        MK.hoja('<h2>Prospecto registrado</h2><p class="muted" style="margin-top:6px">' + esc(aviso) + '.</p>' +
+          '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Seguir aquí</button><button class="btn" onclick="MK.cerrarHoja();MK.captura()">Otro prospecto</button><button class="btn pri" onclick="MK.irOportunidad(\'' + esc(cod) + '\')">Abrir la ficha</button></div>');
       }, function (e) { MK.ocupado(b, false); if (abre) abre.close(); m.textContent = e.message; });
     };
     /* la licitación: lo del acto; el servidor deja la entrega en el cronograma con su aviso en la Agenda */
@@ -604,7 +695,7 @@
     activarChips(h);
     var emp = document.getElementById('cg-emp'), box = document.getElementById('cg-cli'), tD = null;
     var pintarCli = function (l) {
-      if (cli) { box.innerHTML = '<div class="aviso az">' + MK.ic('edificio', 15) + ' <b>' + MK.esc(cli.nombre) + '</b> ya es cliente: la oportunidad queda amarrada a su ficha y sus datos vienen de allá. <a href="#" id="cg-suelta">No es este</a></div>';
+      if (cli) { box.innerHTML = '<div class="aviso az">' + MK.ic('edificio', 15) + ' <b>' + MK.esc(cli.nombre) + '</b> ya es cliente: el prospecto queda amarrado a su ficha y sus datos vienen de allá. <a href="#" id="cg-suelta">No es este</a></div>';
         document.getElementById('cg-suelta').onclick = function () { cli = null; pintarCli([]); return false; }; return; }
       box.innerHTML = l.length ? '<div class="small">¿Ya es cliente? ' + l.map(function (z, i) { return '<a href="#" data-i="' + i + '">' + MK.esc(z.nombre) + '</a>'; }).join(' · ') + '</div>' : '';
       [].forEach.call(box.querySelectorAll('[data-i]'), function (a) { a.onclick = function () { var z = l[Number(a.getAttribute('data-i'))]; cli = { id: z.id, nombre: z.nombre }; emp.value = z.nombre; pintarCli([]); return false; }; });
@@ -622,7 +713,7 @@
       MK.ocupado(b, true, 'Creando…');
       MK.api('api_crearCuentaGran', MK.pin, d).then(function (r) {
         if (!r || !r.ok) { MK.ocupado(b, false); msg.textContent = (r && r.error) || 'No se pudo crear.'; return; }
-        location.href = 'MerCuenta.html?id=' + encodeURIComponent(r.codigoPropuesta);
+        MK.ve('MerCuenta.html?id=' + encodeURIComponent(r.codigoPropuesta));
       }, function (e) { MK.ocupado(b, false); msg.textContent = e.message; });
     };
   }
@@ -799,25 +890,33 @@
       var canal = o.canal || (o.telefono ? 'whatsapp' : 'correo');
       var vars = Object.assign({ empresa: o.cuenta || '', contacto: o.contacto || '' }, o.vars || {});
       var util = lista.filter(function (p) { return p.activa !== false; });
-      var pref = util.filter(function (p) { return o.momento && p.momento === o.momento; })[0] || null;
-      var h = MK.hoja('<h2>' + (canal === 'whatsapp' ? 'Mensaje por WhatsApp' : 'Correo') + '</h2><p class="muted small">' + MK.esc(o.cuenta || '') + '</p>' +
+      var pref = o.texto && o.siguiente ? null : util.filter(function (p) { return o.momento && p.momento === o.momento; })[0] || null;
+      var h = MK.hoja('<h2 id="ms-h">' + (canal === 'whatsapp' ? 'Mensaje por WhatsApp' : 'Correo') + '</h2><p class="muted small">' + MK.esc(o.cuenta || '') + '</p>' +
         '<label class="lb">CANAL</label>' + chips('canal', [['whatsapp', MK.ic('whatsapp', 14) + ' WhatsApp'], ['correo', MK.ic('correo', 14) + ' Correo']], canal) +
         '<label class="lb" for="ms-p">PLANTILLA</label><select class="sel" id="ms-p"><option value="">— Escribir desde cero —</option>' + util.map(function (p) { return '<option value="' + MK.esc(p.id) + '"' + (pref && pref.id === p.id ? ' selected' : '') + '>' + MK.esc(p.nombre) + (p.momento ? ' · ' + MK.esc(p.momento) : '') + '</option>'; }).join('') + '</select>' +
         '<label class="lb" for="ms-d">PARA</label><input class="in" id="ms-d" value="' + MK.esc(canal === 'whatsapp' ? (o.telefono || '') : (o.correo || '')) + '">' +
         '<div id="ms-asb"><label class="lb" for="ms-as">ASUNTO</label><input class="in" id="ms-as"></div>' +
         '<label class="lb" for="ms-t">MENSAJE</label><textarea class="in" id="ms-t" rows="8"></textarea>' +
-        '<p class="small muted" style="margin-top:6px">Se abre ' + (canal === 'whatsapp' ? 'WhatsApp' : 'tu correo') + ' con el mensaje listo; tú lo revisas y lo envías. Queda anotado en la actividad.</p>' +
+        '<p class="small muted" id="ms-n" style="margin-top:6px">Se abre ' + (canal === 'whatsapp' ? 'WhatsApp' : 'tu correo') + ' con el mensaje listo; tú lo revisas y lo envías. Queda anotado en la actividad.</p>' + (o.enlace ? MK.nrHtml() : '') +
+        (o.siguiente ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="ms-sg" checked> Recordármelo ' + MK.esc(MK.cuando(o.siguiente.fecha)) + ': ' + MK.esc(o.siguiente.titulo) + '</label>' : '') +
         '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="ms-ok">Abrir y anotar</button></div>');
       activarChips(h);
       var sel = document.getElementById('ms-p'), txt = document.getElementById('ms-t'), as = document.getElementById('ms-as'), dest = document.getElementById('ms-d');
       var poner = function () { var p = util.filter(function (z) { return z.id === sel.value; })[0]; if (p) { txt.value = MK.rellenar(p.texto, vars); as.value = MK.rellenar(p.asunto || '', vars); } };
       sel.onchange = poner; if (pref) poner(); else if (o.texto) txt.value = o.texto;
       var gC = h.querySelector('[data-chips="canal"]');
-      var verCanal = function (c) { canal = c; document.getElementById('ms-asb').style.display = c === 'correo' ? '' : 'none'; dest.value = c === 'whatsapp' ? (o.telefono || '') : (o.correo || ''); };
+      var verCanal = function (c) { canal = c; document.getElementById('ms-h').textContent = c === 'whatsapp' ? 'Mensaje por WhatsApp' : 'Correo'; document.getElementById('ms-asb').style.display = c === 'correo' ? '' : 'none'; dest.value = c === 'whatsapp' ? (o.telefono || '') : (o.correo || ''); if (o.enlace) { var nr = c === 'correo'; document.getElementById('nr').hidden = !nr; document.getElementById('ms-n').hidden = nr; document.getElementById('ms-ok').textContent = nr ? 'Enviar correo' : 'Abrir y anotar'; if (nr && !as.value) as.value = o.asunto || 'Su enlace de ECOVSA'; } };
       gC._cambio = verCanal; verCanal(canal);
       document.getElementById('ms-ok').onclick = function () {
         var d = dest.value.trim(), t = txt.value.trim();
         if (!t) { MK.aviso('Escribe el mensaje.'); return; }
+        if (canal === 'correo' && o.enlace) {
+          if (!/@/.test(d)) { MK.aviso('Escribe un correo válido.'); return; } if (t.indexOf(o.enlace) < 0) { MK.aviso('El mensaje tiene que llevar el enlace.'); return; }
+          var nr = MK.nrLee(); if (nr.error) { MK.aviso(nr.error); return; } var cop = nr.copia, sig = o.siguiente && (document.getElementById('ms-sg') || {}).checked ? o.siguiente : undefined, asu = as.value;
+          MK.saleCorreo(h, { titulo: 'Enviando el enlace…', hecho: 'El enlace ya salió', para: d, copia: cop, manda: function () { return MK.api('api_enlaceCorreo', MK.pin, { ref: o.ref, refTipo: o.refTipo || 'op', para: d, contacto: o.contacto || '', asunto: asu, cuerpo: t, copia: cop, miCorreo: nr.mio, plantilla: sel.value, siguiente: sig }); },
+            otro: function () { location.href = 'mailto:' + encodeURIComponent(d) + '?subject=' + encodeURIComponent(asu) + '&body=' + encodeURIComponent(t); } }).then(function (x) { if (!x) return; MK.nrYa(nr.mio); MK.cambio({ tipo: 'actividad', ref: o.ref }); if (typeof o.alEnviar === 'function') o.alEnviar('correo', d); });
+          return;
+        }
         if (canal === 'whatsapp') {
           var n = MK.telWa(d); if (!n) { MK.aviso('Escribe un número de WhatsApp.'); return; }
           window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(t), '_blank');
@@ -827,7 +926,7 @@
         }
         if (sel.value) MK.api('api_crmUsarPlantilla', MK.pin, sel.value).catch(function () {});
         if (o.ref) MK.api('api_crmGuardarActividad', MK.pin, { tipo: canal, ref: o.ref, refTipo: o.refTipo || 'op', cuenta: o.cuenta || '', contacto: o.contacto || '',
-          texto: (canal === 'correo' && as.value ? as.value + ' — ' : '') + t.slice(0, 400), resultado: 'Enviado', plantilla: sel.value }).then(function () { MK.cambio({ tipo: 'actividad', ref: o.ref }); }, function () {});
+          texto: (canal === 'correo' && as.value ? as.value + ' — ' : '') + t.slice(0, 400), resultado: 'Enviado', plantilla: sel.value, siguiente: o.siguiente && (document.getElementById('ms-sg') || {}).checked ? o.siguiente : undefined }).then(function () { MK.cambio({ tipo: 'actividad', ref: o.ref }); }, function () {});
         MK.cerrarHoja(); MK.aviso('Mensaje listo · quedó anotado');
         if (typeof o.alEnviar === 'function') { try { o.alEnviar(canal, d); } catch (e) { console.error(e); } }
       };
@@ -885,7 +984,7 @@
     });
   };
   function cascadaAlEntrar(pagina) {
-    if (pagina === 'inicio' || cascadaAlEntrar._ya) return; cascadaAlEntrar._ya = true;
+    if (pagina === 'inicio' || MARCO || cascadaAlEntrar._ya) return; cascadaAlEntrar._ya = true;
     var m = document.getElementById('main'); if (!m || !window.MutationObserver) return;
     try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; } catch (e) {}
     m.classList.add('mk-espera');
@@ -926,7 +1025,7 @@
     novCargar().then(function () { ECO_NOV.abrir('mercadeo', MK.usuario && MK.usuario.nombre); }, function () { MK.aviso('No se pudieron abrir las novedades. Revisa la conexión.'); });
   };
   function novRevisar() {
-    if (novRevisar._ya) return; novRevisar._ya = 1;
+    if (novRevisar._ya || MARCO) return; novRevisar._ya = 1;
     setTimeout(function () { if (!MK.usuario) return; novCargar().then(function () { ECO_NOV.revisar('mercadeo', MK.usuario.nombre); }, function () {}); }, 4000);
   }
   MK.iniciar = function (pagina, alListo) {
