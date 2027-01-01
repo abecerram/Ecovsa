@@ -86,7 +86,7 @@
   '#ent .e-marca img{display:block;width:108px;height:auto;filter:drop-shadow(0 2px 10px rgba(0,0,0,.45));animation:eCae .6s 1.9s cubic-bezier(.3,1.5,.5,1) both;-webkit-user-drag:none;user-select:none}' +
   '#ent .e-lema{font-size:12.5px;letter-spacing:2.5px;margin-top:4px;text-shadow:0 2px 10px rgba(0,0,0,.6);animation:eAp .6s 2.6s both}' +
   '#ent .e-toca{margin-top:28px;font-weight:800;font-size:15px;padding:13px 26px;border-radius:30px;background:rgba(10,30,60,.38);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:eResp 2.4s ease-in-out infinite;cursor:pointer;text-align:center}' +
-  '#ent .e-toca b{color:#F5B301}#ent .e-toca small{display:block;font-weight:600;font-size:12px;opacity:.85;margin-top:3px}' +
+  '#ent .e-toca b{color:#8fd46a}#ent .e-toca small{display:block;font-weight:600;font-size:12px;opacity:.85;margin-top:3px}' +
   '@keyframes eResp{50%{background:rgba(10,30,60,.55);transform:scale(1.04)}}@keyframes eCae{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:none}}@keyframes eAp{from{opacity:0}to{opacity:1}}' +
   '#ent .in-gl{animation:eGl .9s .1s cubic-bezier(.3,1.35,.5,1) both}#ent .in-bi{animation:eBi .9s .7s cubic-bezier(.3,1.2,.5,1) both}' +
   '#ent .in-fa{animation:eFa 1.1s 1s cubic-bezier(.2,.9,.25,1.08) both}#ent .in-fb{animation:eFb 1.1s 1s cubic-bezier(.2,.9,.25,1.08) both}#ent .in-di{animation:eGl .7s cubic-bezier(.3,1.3,.5,1) both}' +
@@ -115,7 +115,7 @@
   '#ent .e-teclas{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}' +
   '#ent .e-teclas button{height:58px;border:0;border-radius:16px;background:rgba(255,255,255,.09);color:#fff;font:800 24px Archivo,system-ui,sans-serif;cursor:pointer;transition:background .1s,transform .1s}' +
   '#ent .e-teclas button:active{background:rgba(255,255,255,.22);transform:scale(.95)}' +
-  '#ent .e-teclas .e-bs{font-size:18px;background:transparent}#ent .e-teclas .e-ok{background:#F5B301;color:#3d2a00;font-size:15px}' +
+  '#ent .e-teclas .e-bs{font-size:18px;background:transparent}#ent .e-teclas .e-ok{background:linear-gradient(135deg,#14306b,#1f4b9c);box-shadow:inset 0 0 0 1px rgba(143,212,106,.6);color:#fff;font-size:15px}' +
   '#ent .e-teclas .e-ok[disabled]{opacity:.35}' +
   '#ent .e-msg{text-align:center;min-height:20px;font-size:13px;margin-top:10px;color:#ffc9c4;font-weight:700}' +
   /* api 3.12: crear tu PIN y «¿Olvidaste tu PIN?» */
@@ -126,9 +126,9 @@
   '#ent .e-olvp .fl{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}' +
   '#ent .e-olvp button{border:0;border-radius:10px;padding:10px 14px;font:800 13.5px Archivo,system-ui,sans-serif;cursor:pointer;background:#eef2f8;color:#14306b}' +
   '#ent .e-olvp button.si{background:#14306b;color:#fff}#ent .e-olvp .ok{font-size:13.5px;color:#2d6a0b;font-weight:700;margin-top:10px}' +
-  '#ent.creando .e-tt{color:#F5B301}' +
+  '#ent.creando .e-tt{color:#8fd46a}' +
   '#ent .e-pc-tit{display:none;font-weight:800;font-size:17px;text-align:center}#ent .e-pc-tit small{display:block;font-weight:600;font-size:12.5px;opacity:.85;margin-top:3px;color:#fff}' +
-  '#ent.creando .e-pc-tit{display:block;color:#F5B301}' +
+  '#ent.creando .e-pc-tit{display:block;color:#8fd46a}' +
   '#ent .e-bienv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:18vh;pointer-events:none;opacity:0;transition:opacity .4s;text-shadow:0 2px 14px rgba(0,0,0,.6)}' +
   '#ent .e-bienv.si{opacity:1}#ent .e-bienv b{font-size:26px}#ent .e-bienv span{opacity:.85;margin-top:6px}' +
   '#ent .e-fnd-b{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));border:0;border-radius:18px;padding:7px 11px;background:rgba(10,30,50,.4);color:rgba(255,255,255,.85);font:700 12.5px Archivo,system-ui,sans-serif;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);cursor:pointer}' +
@@ -179,7 +179,7 @@
   '#ent .e-pc-pin{display:flex;gap:8px}' +
   '#ent .e-pc-pin i{width:44px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.42);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:.15s}' +
   '#ent .e-pc-pin i.on::after{content:"";width:12px;height:12px;border-radius:50%;background:#fff}' +
-  '#ent .e-pc-pin i.cur{box-shadow:0 0 0 2px #F5B301}#ent .e-pc-pin i.ext{opacity:.45}' +
+  '#ent .e-pc-pin i.cur{box-shadow:0 0 0 2px #8fd46a}#ent .e-pc-pin i.ext{opacity:.45}' +
   '#ent .e-pc-pin.mal{animation:eSac .45s}#ent .e-pc-pin.mal i{border-color:#ff6b5e;background:rgba(255,107,94,.3)}' +
   '#ent .e-pc-pin.ok i{border-color:#7cc242;background:rgba(124,194,66,.35)}' +
   '#ent .e-pc-ir{width:52px;height:52px;border-radius:10px;border:0;background:#fff;color:#14306b;font-size:22px;font-weight:800;cursor:pointer}#ent .e-pc-ir[disabled]{opacity:.4;cursor:default}' +
@@ -604,7 +604,7 @@
       y.innerHTML = '<div class="e-pc-emb" title="ECOVSA"><div class="e-pc-3d">' +
           '<img' + c1 + ' src="' + BASE + 'entrada-globo.png" alt="" draggable="false"><img' + c2 + ' src="' + BASE + 'entrada-bio.png" alt="" draggable="false">' +
           '<div class="e-pc-fl"><img' + c3 + ' src="' + BASE + 'entrada-flecha-a.png" alt="" draggable="false"><img' + c4 + ' src="' + BASE + 'entrada-flecha-b.png" alt="" draggable="false"></div></div></div>' +
-        '<img class="e-pc-wm' + (ar ? ' in-wm' : '') + '" src="' + BASE + 'ecovsa-letras.png" alt="ECOVSA" draggable="false"><div class="e-pc-so' + (ar ? ' in-wm' : '') + '">Sistema de operaciones</div>' +
+        '<img class="e-pc-wm' + (ar ? ' in-wm' : '') + '" src="' + BASE + 'ecovsa-letras.png" alt="ECOVSA" draggable="false"><div class="e-pc-so' + (ar ? ' in-wm' : '') + '">Ecología · Vida · Salud</div>' +
         '<div class="e-pc-sub">' + sal + ' · escribe tu PIN</div>';
       pcGiro(0);
       if (!E.pcVuelta) {                     /* una sola vuelta al abrir; luego quieto */
@@ -622,6 +622,8 @@
     f.style.transition = seg ? 'transform ' + seg + 's cubic-bezier(.25,.75,.25,1)' : 'none';
     f.style.transform = 'rotate(' + a + 'deg)';
   }
+  /* mientras se verifica, las flechas del emblema giran con el mismo ritmo de las demás esperas */
+  function girando(si) { var b = E && E.q('.e-pc-emb'); if (E) E.verifica = si; if (b) b.classList.toggle('aurora-verifica', !!si); }
   function msg(t, color) {
     if (!E) return;
     var a = E.q('.e-msg'), b = E.q('.e-pc-msg');
@@ -655,6 +657,7 @@
     if (!E) return;
     if (document.hidden) { E.raf = 0; return; }
     var base = E.fondo === 'vivo' ? .12 : 0;
+    if (E.verifica) E.vel = 1.9;
     if (!E.arr) { E.vel += (base - E.vel) * .02; E.ang += E.vel; }
     E.q('.e-gira').style.transform = 'rotate(' + E.ang + 'deg)';
     if (E.fondo === 'vivo') {
@@ -706,12 +709,12 @@
     var pin = E.pin;
     var hasta = bloqueadoHasta();
     if (hasta) { msg('Demasiados intentos. Espera ' + Math.ceil((hasta - Date.now()) / 60000) + ' min.'); E.pin = ''; pts(); return; }
-    E.ocupado = true; msg('Verificando…', '#cfe0ff');
+    E.ocupado = true; msg('Verificando…', '#cfe0ff'); girando(true);
     var validar = E.op.validar || function (p, fin) { fin({ ok: false, error: 'Sin validación' }); };
     var porHuella = !!E.porHuella; E.porHuella = false;
     validar(pin, function (r) {
       if (!E) return;
-      msg('');
+      msg(''); girando(false);
       if (r && r.ok) {
         acierto();
         /* app 1.6: el PIN de la cuenta también desbloquea la tablet (se guarda solo su huella cifrada, así abre sin señal) */
@@ -752,7 +755,7 @@
   function portal() {
     if (!E || E.trans) return; var quieto = false; try { quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (x) {}
     if (quieto) return;
-    var em = E.q(E.d.classList.contains('ancho') ? '.e-pc-emb' : '.e-esc') || E.d, rc = em.getBoundingClientRect(), p = document.createElement('i');
+    var em = E.q(E.d.classList.contains('ancho') ? '.e-pc-emb' : '.e-disco') || E.d, rc = em.getBoundingClientRect(), p = document.createElement('i');
     p.className = 'e-portal'; p.style.left = (rc.left + rc.width / 2) + 'px'; p.style.top = (rc.top + rc.height / 2) + 'px'; E.d.appendChild(p);
     var k = Math.hypot(innerWidth, innerHeight) / 5; void p.offsetWidth; p.style.transform = 'translate(-50%,-50%) scale(' + k + ')';
     E.vel = 30;
@@ -1032,7 +1035,7 @@
 
   /* tres aros alrededor del logo: hacia adentro al bloquear (in), hacia afuera al desbloquear (out) */
   function aros(sentido) {
-    if (!E) return; var em = E.q(E.d.classList.contains('ancho') ? '.e-pc-emb' : '.e-esc'); if (!em) return; var r = em.getBoundingClientRect(); if (!r.width) return;
+    if (!E) return; var em = E.q(E.d.classList.contains('ancho') ? '.e-pc-emb' : '.e-disco'); if (!em) return; var r = em.getBoundingClientRect(); if (!r.width) return;
     for (var i = 0; i < 3; i++) { var a = document.createElement('span'); a.className = 'eb-ar ' + sentido; a.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;animation-delay:' + (i * .22).toFixed(2) + 's';
       document.body.appendChild(a); (function (x) { setTimeout(function () { if (x.parentNode) x.parentNode.removeChild(x); }, 2000); })(a); }
   }
@@ -1184,6 +1187,7 @@
   function emblemaDe(t) { var z = t && t.el && t.el.closest('#ei, #ent.bq, #ec'); return z ? (z.querySelector('.eco-lg') || z.querySelector('.e-pc-emb')) : null; }
   /* estados del emblema (simulador Aurora): verifica (gira) · ok (gira rápido + aro verde) · err (contragiro + aro rojo) · aviso (aro ámbar) */
   function estadoEmblema(t, est, ms) {
+    if (E) E.verifica = est === 'verifica';   /* en el celular el emblema grande gira por su cuenta */
     var lg = emblemaDe(t); if (!lg) return;
     ['verifica', 'ok', 'err', 'aviso', 'giro'].forEach(function (k) { lg.classList.remove('aurora-' + k); });
     if (est === 'verifica') { var gb = t.el.querySelector('.go'); if (gb && t._etq == null) { t._etq = gb.textContent; gb.innerHTML = '<span class="spinner"></span> Verificando…'; } }
