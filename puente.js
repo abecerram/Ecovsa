@@ -56,7 +56,7 @@
   /* la franja de arriba sale en cualquier página cada vez que alguien pide algo al servidor, también en los documentos */
   var franja = function () {
     if (window.ECOCARGA || document.querySelector('script[src*="cargador.js"]')) return;
-    var c = document.createElement('script'); c.src = base + 'cargador.js?v=3230'; c.setAttribute('data-solo', ''); c.setAttribute('data-manual', '');
+    var c = document.createElement('script'); c.src = base + 'cargador.js?v=3239'; c.setAttribute('data-solo', ''); c.setAttribute('data-manual', '');
     (document.head || document.documentElement).appendChild(c);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', franja); else franja();
