@@ -89,6 +89,7 @@ body{font-family:'Archivo',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;b
 <div class="barra" id="barra" style="display:none">
   <div class="ti" id="ti">Inspección mensual del vehículo</div>
   <button id="b-ins" onclick="ver('ins')">Inspección F-LOG-08</button>
+  <button id="b-res" onclick="ver('res')">De dónde sale cada punto</button>
   <button id="b-mec" onclick="ver('mec')">Hoja para el mecánico</button>
   <button onclick="window.print()">Imprimir o guardar en PDF</button>
   <button id="b-word" onclick="bajarWord()">Descargar en Word</button>
@@ -126,6 +127,7 @@ function tablaDatos(d){
     '<tr><td class="l">Último mantenimiento preventivo (fecha y taller)</td><td>'+pre+'</td><td class="l">Último cambio de aceite (fecha y km)</td><td>'+ace+'</td></tr></table>';
 }
 function obsPunto(p, d){
+  if(d.v===2) return p.estado==='p'?'SIN REVISAR'+(p.obs?'. '+p.obs:''):p.obs?String(p.obs):p.mano?'Lo marcó '+p.mano.por+', '+fch(p.mano.en).slice(0,5):p.src&&p.src.f?'Reporte '+fch(p.src.f).slice(0,5)+' '+p.src.h:p.src&&p.src.doc||'';
   var o=String(p.obs||"");
   if(!o && p.fuentes && p.fuentes.indexOf("s08")>=0 && d.extintorVence) o="Vence "+fch(d.extintorVence);
   return o;
@@ -141,23 +143,43 @@ function tablaPuntos(d){
   });
   return h+'</table>';
 }
+function pendI(d){ return d.v===2?d.puntos.filter(function(p){ return p.estado==='p'; }).length:0; }
+/* cada firma es un dibujo hecho para esta hoja, con su hora */
+function firmaDe(nom,x){ var h=x?x.h.split(':'):0; return '<td style="width:50%">Nombre: '+esc((x&&x.nombre)||nom||'')+'<div style="height:38px;text-align:center">'+(x&&x.img?'<img src="'+esc(x.img)+'" alt="" style="height:38px">':'')+'</div><div style="text-align:center;line-height:1.3;color:#5e6b7e">'+(x?'Firmó con su usuario el '+fch(x.f)+', '+(h[0]%12||12)+':'+h[1]+(h[0]<12?' a. m.':' p. m.'):'Firma pendiente')+'</div></td>'; }
 function cierre(I){
   var d=I.datos;
-  return '<div class="sec">Observaciones generales <em>(fallas encontradas, qué se hizo y si el vehículo puede salir)</em></div><div class="obs">'+esc(d.observaciones||'').replace(/\n/g,'<br>')+'</div>'+
+  return '<div class="sec">Observaciones generales <em>(fallas encontradas, qué se hizo y si el vehículo puede salir)</em></div><div class="obs">'+esc(d.obsHoja||d.observaciones||'').replace(/\n/g,'<br>')+'</div>'+
     '<div style="margin:7px 0 4px;font-size:9.5px;line-height:1.4">Hago constar que la información de esta inspección es cierta. Toda condición insegura o defecto se reporta a la Coordinación de Logística (Reporte de falla F-LOG-05) y, si es crítico, el vehículo no sale hasta repararlo.</div>'+
-    '<table class="firt"><tr><th>CONDUCTOR</th><th>COORDINADOR DE LOGÍSTICA</th></tr><tr><td>Nombre: '+esc(d.conductor||'')+'<br>Cédula: ______________ &nbsp; Firma: ______________</td><td>Nombre: '+esc(I.firmadaPor||'')+'<br>Fecha: '+(I.firmadaEn?fch(I.firmadaEn):'____ / ____ / ______')+' &nbsp; Firma: ______________</td></tr></table>';
+    '<table class="firt"><tr><th>CONDUCTOR</th><th>COORDINADOR DE LOGÍSTICA</th></tr><tr>'+firmaDe(d.conductor,(I.firmas||{}).conductor)+firmaDe(I.firmadaPor,(I.firmas||{}).coordinador)+'</tr></table>';
 }
 function extraTxt(I){
   var d=I.datos, r=d.resumen||{};
+  if(d.v===2) return (r.revisiones?'Llenada con '+r.revisiones+(r.revisiones===1?' reporte':' reportes')+' del conductor (F-LOG-04), del '+fch(r.desde)+' al '+fch(r.hasta):'Sin reportes del conductor en el mes')+'. El respaldo de cada punto va en la hoja anexa.';
   if(d.copiaDe) return 'Sin salidas en el mes: se repite la inspección de '+mesTxt(d.copiaDe).toLowerCase()+' (mismos estados y kilometraje)';
   return 'Armada con '+(r.revisiones||0)+(r.revisiones===1?' revisión':' revisiones')+' del conductor (F-LOG-04) de '+mesTxt(d.mes).toLowerCase();
 }
 function hojaIns(I){
   var d=I.datos, zonas=d.zonas||[];
-  return '<div class="carta apr">'+membrete('INSPECCIÓN MENSUAL DEL VEHÍCULO','','F-LOG-08 · VERSIÓN 1 / MAY-26','1 de 1')+
+  return '<div class="carta apr">'+membrete('INSPECCIÓN MENSUAL DEL VEHÍCULO',[pendI(d)?'PARCIAL, '+pendI(d)+(pendI(d)===1?' punto':' puntos')+' sin revisar':'',I.estado==='firmada'?'':'Borrador, sin firmar'].filter(Boolean).join(' · '),'F-LOG-08 · VERSIÓN 1 / MAY-26','1 de 1')+
     '<div class="topf"><div>'+tablaDatos(d)+'</div><div class="dibq"><em>Marque con un círculo dónde el vehículo tiene algún defecto</em>'+CAMION.dibujo(zonas)+
     (zonas.length?'<div class="zl">Zonas marcadas: '+esc(CAMION.nombres(zonas))+'</div>':'')+'</div></div>'+
     tablaPuntos(d)+cierre(I)+pie(extraTxt(I),'F-LOG-08')+'</div>';
+}
+/* el respaldo: de qué reporte (o de qué persona) sale cada punto, para quien audite la hoja */
+function hojaRes(I){
+  var d=I.datos, r=d.resumen||{}, E={b:'Bien',m:'Mal',x:'N/A',p:'Por confirmar'}, c=function(h){ return 'padding:1.5px 5px;font-size:8.6px;line-height:1.25'+(h||''); };
+  var de=function(p){ var s=p.src;
+    if(p.mano) return ['Persona', esc(p.mano.por), fch(p.mano.en)+' '+esc(String(p.mano.en).slice(11)), p.mano.igual?'Confirmó lo del '+fch(p.mano.igual):'Lo marcó a mano'];
+    if(p.estado==='p') return ['', '', '', p.ref?'Lo último: '+E[p.ref.estado]+' el '+fch(p.ref.f):'Sin reporte'];
+    if(s&&s.doc) return ['Documento','','',esc(s.doc)];
+    return s?['Reporte '+s.mom, esc(s.c), fch(s.f)+' '+esc(s.h), esc(s.id)+(s.veces>1?' · '+s.veces+' veces en el mes':'')]:['','','','']; };
+  var f=d.puntos.map(function(p){ var x=de(p); return '<tr><td style="'+c(';text-align:right;width:20px')+'">'+p.n+'</td><td style="'+c()+'">'+esc(p.texto)+'</td><td style="'+c(';font-weight:800')+'">'+E[p.estado]+'</td><td style="'+c()+'">'+x[0]+'</td><td style="'+c()+'">'+x[1]+'</td><td style="'+c(';white-space:nowrap')+'">'+x[2]+'</td><td style="'+c()+'">'+x[3]+'</td></tr>'; }).join('');
+  var k=d.kmDe, km='<tr><td style="'+c(';font-weight:800')+'">Se usó</td><td style="'+c()+'">'+nm(d.km)+' km</td><td style="'+c()+'">'+(k?esc(k.de)+' · '+fch(k.f)+(k.h?' '+esc(k.h):'')+(k.c?' · '+esc(k.c):''):'')+'</td></tr>'+(d.kmMalas||[]).map(function(x){ return '<tr><td style="'+c(';font-weight:800')+'">No se usó</td><td style="'+c()+'">'+nm(x.km)+' km</td><td style="'+c()+'">'+esc(x.de)+' · '+fch(x.f)+' '+esc(x.h)+' · '+esc(x.porque)+'</td></tr>'; }).join('');
+  var T='RESPALDO DE LA INSPECCIÓN MENSUAL', C='Anexo del F-LOG-08', th=function(L){ return '<tr>'+L.map(function(t){ return '<th style="padding:2px 5px;font-size:8.6px">'+t+'</th>'; }).join('')+'</tr>'; }, R=d.reportes||[], q=Math.ceil(R.length/2)||1, hay=R.length>0;
+  var tr=function(L){ return '<table>'+th(['Fecha','Reporte','Conductor','km','Bien'])+L.map(function(x){ return '<tr><td style="'+c(';white-space:nowrap')+'">'+fch(x.f)+' '+esc(x.h)+'</td><td style="'+c()+'">'+esc(x.tipo)+'<br><span style="color:#5e6b7e">'+esc(x.id)+'</span></td><td style="'+c()+'">'+esc(x.c)+'</td><td style="'+c()+'">'+(x.km?nm(x.km):'')+'</td><td style="'+c(';white-space:nowrap')+'">'+(x.n-x.mal)+' de '+x.n+'</td></tr>'; }).join('')+'</table>'; };
+  var cab='<div style="margin:8px 0;font-size:11px"><b>'+esc(d.placa)+'</b> · '+esc(mesTxt(d.mes))+' · '+(I.estado==='firmada'?'Firmada por '+esc(I.firmadaPor)+' el '+fch(I.firmadaEn):'Borrador, sin firmar')+(r.sinReporte&&r.sinReporte.length?' · Salió sin reporte el '+r.sinReporte.map(fch).join(', '):'')+'</div>';
+  return '<div class="carta apr">'+membrete(T,'',C,'1 de '+(hay?2:1))+cab+'<table>'+th(['','Punto','Resultado','Sale de','Quién','Cuándo','Número o nota'])+f+'</table><div class="sec">Kilometraje</div><table>'+km+'</table>'+pie('','F-LOG-08')+'</div>'+
+    (hay?'<div class="carta apr">'+membrete(T,'',C,'2 de 2')+cab+'<div class="sec">Los '+R.length+' reportes del mes (F-LOG-04)</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start">'+tr(R.slice(0,q))+(R.length>q?tr(R.slice(q)):'')+'</div>'+pie('','F-LOG-08')+'</div>':'');
 }
 function planTxt(t){
   if(t.porQue==='km' && t.faltanKm!==null && t.faltanKm<0) return 'Pasado '+nm(-t.faltanKm)+' km del servicio';
@@ -201,7 +223,7 @@ function hojaViva(m){
     '<div class="sec">Del taller</div><table class="dat"><tr><td class="l">Taller o mecánico</td>'+(ed?cel('tal',m.tal||''):'<td>'+esc(m.tal)+'</td>')+'<td class="l">Fecha de entrega</td><td>'+fch(m.viva?m.ent:m.f)+'</td></tr><tr><td class="l">Repuestos</td>'+cel('rep',m.rep||'')+'<td class="l">Costo total B/.</td>'+cel('costo',costo)+'</tr></table>'+
     '<div class="firm"><div>Entregó · coordinador de logística<small>'+esc(m.por||'')+'</small></div><div>Recibió · mecánico<small>Nombre, firma y fecha</small></div></div>'+pie('Se arma sola con lo que reporta el conductor','F-LOG-08')+'</div>';
 }
-function pintaViva(m){ HOJA=m; $("aviso").style.display="none"; $("barra").style.display="flex"; $("b-ins").style.display=$("b-mec").style.display=$("b-word").style.display="none"; $("ti").textContent="Hoja para el mecánico · "+m.placa; $("hojas").innerHTML=hojaViva(m); document.title="Hoja para el mecánico · "+m.placa; }
+function pintaViva(m){ HOJA=m; $("aviso").style.display="none"; $("barra").style.display="flex"; $("b-ins").style.display=$("b-res").style.display=$("b-mec").style.display=$("b-word").style.display="none"; $("ti").textContent="Hoja para el mecánico · "+m.placa; $("hojas").innerHTML=hojaViva(m); document.title="Hoja para el mecánico · "+m.placa; }
 function seguirViva(pin,placa){
   if(FICHA&&FICHA.camiones[placa]&&param("e")) return pintaViva(FICHA.hojaMec(placa,param("hoja")));
   google.script.run.withSuccessHandler(function(r){ if(!r||!r.ok){ aviso(esc((r&&r.error)||"No se pudo abrir la hoja.")); return; } var h=r.hoja; h.f=h.f||h.hoy; h.li=h.li.filter(function(l){ return h.viva?l.va:true; }); if(FICHA) h.li.forEach(function(l){ l.punto=FICHA.corto(l.punto); }); h.km=h.viva?h.kmHoy:h.km; pintaViva(h); })
@@ -219,9 +241,10 @@ function bajarWord(){
 }
 function ver(v){
   VISTA=v; if(!INS) return;
-  $("hojas").innerHTML = v==="mec" ? hojaMec(INS) : hojaIns(INS);
+  $("hojas").innerHTML = v==="mec" ? hojaMec(INS) : v==="res" ? hojaRes(INS) : hojaIns(INS);
+  $("b-res").className = v==="res" ? "on" : ""; $("b-res").style.display = INS.datos.v===2 ? "" : "none"; $("b-word").style.display = v==="res" ? "none" : "";
   $("b-ins").className = v==="ins" ? "on" : ""; $("b-mec").className = v==="mec" ? "on" : "";
-  document.title = (v==="mec" ? "Hoja para el mecánico · " : "F-LOG-08 · ")+INS.placa+" · "+mesTxt(INS.mes);
+  document.title = (v==="mec" ? "Hoja para el mecánico · " : v==="res" ? "Respaldo F-LOG-08 · " : "F-LOG-08 · ")+INS.placa+" · "+mesTxt(INS.mes);
 }
 function seguir(){
   var placa=param("placa"), mes=param("mes");
@@ -235,7 +258,7 @@ function seguir(){
       if(!r||!r.ok){ aviso(esc((r&&r.error)||"No se pudo abrir la inspección.")); return; }
       INS=r.inspeccion; $("aviso").style.display="none"; $("barra").style.display="flex";
       $("ti").textContent="Inspección mensual · "+INS.placa+" · "+mesTxt(INS.mes);
-      ver(param("h")==="mec"?"mec":"ins");
+      ver(param("h")==="mec"?"mec":param("h")==="res"&&INS.datos.v===2?"res":"ins");
     })
     .withFailureHandler(function(){ aviso("Sin conexión con el servidor."); })
     .api_inspeccionMensual(pin,"ver",{placa:placa,mes:mes});

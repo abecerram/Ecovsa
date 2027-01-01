@@ -34,7 +34,7 @@ function datos(d, w) {
     f('Conductor', d.conductor || '', 'Tipo de vehículo', d.tipo || ''), f('Vence la póliza', fch(d.polizaVence), 'Kilometraje actual', d.km ? nm(d.km) + ' km' : ''),
     f('Último mantenimiento preventivo (fecha y taller)', pre, 'Último cambio de aceite (fecha y km)', ace)], { mar: [14, 50, 14, 50] });
 }
-function obsPunto(p, d) { var o = String(p.obs || ''); if (!o && p.fuentes && p.fuentes.indexOf('s08') >= 0 && d.extintorVence) o = 'Vence ' + fch(d.extintorVence); return o; }
+function obsPunto(p, d) { if (d.v === 2) return p.estado === 'p' ? 'SIN REVISAR' + (p.obs ? '. ' + p.obs : '') : String(p.obs || ''); var o = String(p.obs || ''); if (!o && p.fuentes && p.fuentes.indexOf('s08') >= 0 && d.extintorVence) o = 'Vence ' + fch(d.extintorVence); return o; }
 function lista(d) {
   var W = [1250, 380, 4300, 740, 740, 520, ANCHO - 1250 - 380 - 4300 - 740 - 740 - 520];
   var th = function (t, w, al) { return D.cell(t, { w: w, fill: NAVY, color: 'FFFFFF', b: 1, sz: 13, align: al || 'center', valign: 'center', borders: B, mar: [6, 20, 6, 20] }); };
@@ -55,11 +55,11 @@ function lista(d) {
 function cierre(I) {
   var d = I.datos;
   return D.para([['OBSERVACIONES GENERALES  ', { b: 1, color: NAVY }], ['(fallas encontradas, qué se hizo y si el vehículo puede salir)', { i: 1, sz: 13, color: GRIS }]], { sz: 15, before: 70, after: 20, keepNext: true }) +
-    D.table([ANCHO], [{ h: 420, cells: [D.cell(String(d.observaciones || ''), { w: ANCHO, sz: 15, borders: B, mar: [40, 70, 40, 70] })] }], { mar: [40, 70, 40, 70] }) +
+    D.table([ANCHO], [{ h: 420, cells: [D.cell(String((d.obsHoja || d.observaciones) || ''), { w: ANCHO, sz: 15, borders: B, mar: [40, 70, 40, 70] })] }], { mar: [40, 70, 40, 70] }) +
     D.para('Hago constar que la información de esta inspección es cierta. Toda condición insegura o defecto se reporta a la Coordinación de Logística (Reporte de falla F-LOG-05) y, si es crítico, el vehículo no sale hasta repararlo.', { sz: 14, before: 50, after: 40 }) +
     D.table([ANCHO / 2, ANCHO / 2], [{ cells: [D.cell('CONDUCTOR', { w: ANCHO / 2, fill: NAVY, color: 'FFFFFF', b: 1, sz: 14, borders: B }), D.cell('COORDINADOR DE LOGÍSTICA', { w: ANCHO / 2, fill: NAVY, color: 'FFFFFF', b: 1, sz: 14, borders: B })] },
       { h: 600, cells: [D.cell([D.para('Nombre: ' + (d.conductor || ''), { sz: 15, after: 120 }), D.para('Cédula: ______________     Firma: ______________', { sz: 15 })], { w: ANCHO / 2, borders: B, mar: [50, 70, 40, 70] }),
-        D.cell([D.para('Nombre: ' + (I.firmadaPor || ''), { sz: 15, after: 120 }), D.para('Fecha: ' + (I.firmadaEn ? fch(I.firmadaEn) : '____ / ____ / ______') + '     Firma: ______________', { sz: 15 })], { w: ANCHO / 2, borders: B, mar: [50, 70, 40, 70] })] }], { mar: [20, 70, 20, 70] });
+        D.cell([D.para('Nombre: ' + (I.firmadaPor || ''), { sz: 15, after: 120 }), D.para('Fecha: ' + (I.firmadaEn ? fch(I.firmadaEn) : '____ / ____ / ______') + '     ' + (I.firmas && I.firmas.coordinador ? 'Firmada en el sistema' : 'Firma: ______________'), { sz: 15 })], { w: ANCHO / 2, borders: B, mar: [50, 70, 40, 70] })] }], { mar: [20, 70, 20, 70] });
 }
 function extraTxt(I) {
   var d = I.datos, r = d.resumen || {};
