@@ -475,8 +475,9 @@
     '#et{position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Archivo,system-ui,sans-serif;transition:opacity .6s ease;' +
       'background:radial-gradient(920px 620px at 14% 8%,rgba(59,111,212,.14) 0%,transparent 60%),radial-gradient(840px 580px at 88% 92%,rgba(47,158,68,.13) 0%,transparent 60%),var(--tm-papel,#f7fafc)}' +
     '#et.noche{background:radial-gradient(980px 620px at 18% 14%,rgba(37,99,214,.44) 0%,transparent 60%),radial-gradient(820px 560px at 84% 86%,rgba(28,138,88,.30) 0%,transparent 62%),linear-gradient(165deg,var(--tm-navy,#0f2a57) 0%,var(--tm-noche-a,#0b1f42) 52%,var(--tm-noche-b,#07142b) 100%)}' +
-    '#et.fuera{opacity:0;pointer-events:none}#et.llega{background:none!important}#et.llega::before,#et.llega::after{opacity:0!important}' +
-    '#ei.sale .em,#ei.sale .eco-lg,#ec.sale .eco-lg{visibility:hidden}#et.llega h1{opacity:0;animation:none}#ei.sale::before,#ei.sale>*,#ec.sale>*{opacity:0!important;transition:opacity .22s ease!important}' +
+    '#et.fuera{opacity:0;pointer-events:none}#et.llega{background:none!important}#et.llega::before,#et.llega::after{opacity:0!important}#et canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
+    '#et.cielo.noche::before{content:"";position:absolute;inset:-20%;pointer-events:none;background:radial-gradient(circle at 50% 45%,transparent 18%,rgba(143,212,106,.09) 18.2%,transparent 18.6% 32%,rgba(120,175,255,.08) 32.2%,transparent 32.6% 48%,rgba(120,175,255,.05) 48.2%,transparent 48.6%)}' +
+    '#ei.sale .em,#ei.sale .eco-lg,#ec.sale .eco-lg{visibility:hidden}#et.llega h1{opacity:0;animation:none}#ei.sale>*,#ec.sale>*{opacity:0!important;transition:opacity .22s ease!important}' +
     '#et .em{position:relative;width:146px;height:146px;transition:transform .85s cubic-bezier(.3,.8,.3,1)}' +
     '#et .em .d{position:absolute;inset:0;border-radius:50%;background:#fff;box-shadow:0 0 0 8px #fff,0 0 0 9px var(--tm-linea,#e1e6ee)}' +
     '#et.noche .em .d{box-shadow:0 0 0 8px rgba(255,255,255,.07),0 0 0 1px rgba(143,212,106,.28),0 0 40px rgba(42,104,216,.35)}' +
@@ -552,7 +553,8 @@
     var host = document.querySelector('#ec') || document.querySelector('#ei'), lg = host && host.querySelector('.eco-lg'), em = z.querySelector('.em');
     if (!lg || !lg.offsetWidth || !em.animate || document.documentElement.dataset.esperas === 'quieta' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var a = lg.getBoundingClientRect(), b = em.getBoundingClientRect();
-    z.classList.add('llega'); host.classList.add('sale');
+    var cv = host.querySelector(':scope > canvas'); if (cv) z.insertBefore(cv, z.firstChild);   /* las luces siguen flotando: el cielo es el mismo de principio a fin */
+    z.classList.add('llega', 'cielo'); host.classList.add('sale');
     em.animate([{ transform: 'translate(' + (a.left + a.width / 2 - b.left - b.width / 2) + 'px,' + (a.top + a.height / 2 - b.top - b.height / 2) + 'px) scale(' + (a.width / b.width) + ')' }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.3,.8,.3,1)' });
     setTimeout(function () { z.classList.remove('llega'); }, 260);
   }
