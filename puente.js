@@ -128,6 +128,16 @@
 
   /* ─────────────── copia local de lecturas ─────────────── */
   function claveCopia(fn, args) { return 'pnt:c:' + fn + ':' + hash(aTexto(args)); }
+  /* 3.231 · lo que una pantalla va a pedir, pedido antes de que termine de cargar. Quien lo pida después recibe esa misma respuesta. */
+  var ADE = {};
+  function adelanta(fn, args) {
+    if (enAppsScript || CONFIG.escritura.test(fn)) return;
+    var p = llamarServidor(fn, args); p.then(null, function () {}); ADE[fn + aTexto(args)] = { t: Date.now(), p: p };
+  }
+  function pide(fn, args, opc) {
+    var k = fn + aTexto(args), a = ADE[k]; delete ADE[k];
+    return a && !opc.esc && Date.now() - a.t < 20000 ? a.p : llamarServidor(fn, args, opc);
+  }
   function leerCopia(clave) {
     var c = lsJSON(clave, null);
     if (!c || !c.t) return null;
@@ -348,7 +358,7 @@
 
     var id = nuevoId();
     if (esEsc) guardando++;
-    llamarServidor(fn, args, { id: id, esc: esEsc }).then(function (r) {
+    pide(fn, args, { id: id, esc: esEsc }).then(function (r) {
       if (esEsc) guardando--;
       var j = aTexto(r);
       if (usaCopia) guardarCopia(clave, j);
@@ -754,6 +764,7 @@
     llamar: function (fn) { return llamarServidor(fn, Array.prototype.slice.call(arguments, 1)); },
     /* 3.147 · Planificar 2.0: guarda una sola vez aunque se reintente, y sin cola: si no sale, la pantalla lo dice y decide. */
     guardar: function (fn) { guardando++; var p = llamarServidor(fn, Array.prototype.slice.call(arguments, 1), { esc: true }), ya = function () { guardando--; }; p.then(ya, ya); return p; },
+    adelanta: adelanta,
     destino: destino,
     reporte: reporteTexto,
     mediciones: resumenMediciones,

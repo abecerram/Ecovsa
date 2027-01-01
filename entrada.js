@@ -1219,7 +1219,7 @@
         t.lock(true); t.msg('Validando credenciales…', true); estadoEmblema(t, 'verifica');
         llamarSrv('api_loginClave', [u, c], function (r) {
           if ((!E && !opt.sinE) || (opt.claveTablet && !t.el.isConnected)) return;
-          if (r && r.ok && r.llave) { exitoAurora(t, function () { opt.alLlave(r.llave, r, t); }); return; }
+          if (r && r.ok && r.llave) { if (E && E.op && E.op.alVerificar) E.op.alVerificar(r.llave); exitoAurora(t, function () { opt.alLlave(r.llave, r, t); }); return; }
           t.lock(false);
           if (r && r.crearClave) { estadoEmblema(t, null); tarjetaTemporal(t, r.usuario || u, r.nombre || '', opt); return; }
           try { fallo(r); } catch (x) {}

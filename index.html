@@ -180,6 +180,7 @@ function entrada(){
   var r0=null;
   EntradaECOVSA.montar({
     intro:true,   /* api 3.83d */
+    alVerificar:function(llave){ if(window.PUENTE && PUENTE.adelanta) PUENTE.adelanta("api_tablero",[llave,{agendaEquipo:true}]); },   /* 3.231 · Mi día se pide apenas la contraseña es correcta */
     validar:function(p,fin){
       cargar(p,function(r){
         if(!r||!r.ok){ fin({ok:false,error:(r&&r.error)||"PIN no válido",crearPin:r&&r.crearPin,nombre:r&&r.nombre,bloqueo:r&&r.bloqueo}); return; }
@@ -199,6 +200,15 @@ function recordarUsuario(u){
   if(!u || !u.rol) return;
   try{ var a=JSON.parse(localStorage.getItem("ecovsa_usuario")||"null"); if(!a || a.nombre!==u.nombre || a.rol!==u.rol) localStorage.setItem("ecovsa_usuario",JSON.stringify(u)); }catch(e){}
 }
+/* 3.231 · Logística es la página más pesada: se va bajando mientras la persona mira Mi día */
+var ACERCO=false;
+function acercar(r){
+  var c=navigator.connection||{}; if(ACERCO || c.saveData || /2g/.test(c.effectiveType||"")) return; ACERCO=true;
+  if(!(r.modulos||[]).some(function(m){ return m.id==="campo" && m.permitido; })) return;
+  setTimeout(function(){ fetch("Logistica.html").then(function(x){ return x.ok ? x.text() : ""; }).then(function(h){
+    (h.match(/<(script|link)[^>]* (src|href)="[\w.-]+\.(js|css)[^"]*"/g)||[]).forEach(function(s){ var l=document.createElement("link"); l.rel="prefetch"; l.as=s[1]==="s"?"script":"style"; l.href=s.match(/ (?:src|href)="([^"]+)"/)[1]; document.head.appendChild(l); });
+  }).catch(function(){}); },600);
+}
 function abrirTablero(r, pin){
   PIN_ACTUAL=pin; TAB=r; URL_APP=r.url||"";
   recordarUsuario(r.usuario);
@@ -214,7 +224,7 @@ function abrirTablero(r, pin){
   $("cargando").hidden=true;
   pintar(r);
   $("tablero").hidden=false;
-  EntradaECOVSA.reanudar(); yaCargo();
+  EntradaECOVSA.reanudar(); yaCargo(); acercar(r);
   clearInterval(REFRESCO);
   REFRESCO=setInterval(function(){
     if(document.hidden || $("tablero").hidden || !PIN_ACTUAL) return;
