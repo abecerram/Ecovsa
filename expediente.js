@@ -145,7 +145,7 @@
   /* cada documento, como la hoja que es: se toca para verlo; imprimir y descargar están debajo */
   function papel(d) {
     var b = function (a, t, ic) { return '<button class="h-mi" data-a="' + a + '" data-d="' + E(d.id) + '" title="' + t + '" aria-label="' + t + ': ' + E(d.nombre) + '">' + IC(ic, 17) + '</button>'; }, v = (d.versiones || []).length;
-    return '<article><button type="button" class="pg" data-a="ver" data-d="' + E(d.id) + '" aria-label="Ver ' + E(d.nombre) + '">' + (MINI[llave(d)] ? real(MINI[llave(d)]) : '<span class="ho ' + E(d.carpeta) + '"' + (puedeMini(d) ? ' data-m="' + E(d.id) + '"' : '') + '><u></u><s></s><s></s><s></s><s></s><s></s><i>' + IC(ICO[d.carpeta] || 'clip', 22) + '</i></span>') + (v > 1 ? '<em>' + v + ' versiones</em>' : '') + '</button>' +
+    return '<article><button type="button" class="pg" data-a="ver" data-d="' + E(d.id) + '" aria-label="Ver ' + E(d.nombre) + '">' + (reservado(d) ? ejemplo(d) : MINI[llave(d)] ? real(MINI[llave(d)]) : '<span class="ho ' + E(d.carpeta) + '"' + (puedeMini(d) ? ' data-m="' + E(d.id) + '"' : '') + '><u></u><s></s><s></s><s></s><s></s><s></s><i>' + IC(ICO[d.carpeta] || 'clip', 22) + '</i></span>') + (v > 1 ? '<em>' + v + ' versiones</em>' : '') + '</button>' +
       '<div class="tx"><b>' + E(d.nombre) + '</b><small>' + E(d.estado === 'vivo' ? 'Siempre al día' : [fch(d.fecha), d.etiqueta].filter(Boolean).join(' · ') || d.detalle || '') + '</small>' + (/El cliente/.test(((d.versiones || [])[0] || [])[2] || '') ? '<small>Lo subió el cliente</small>' : '') + '</div><div class="ac">' + (d.pagina ? b('ver', 'Ver e imprimir', 'imprimir') : d.enlace ? b('ver', 'Abrir', 'enlace') : b('imprimir', 'Imprimir', 'imprimir') + b('bajar', 'Descargar', 'bajar')) + '</div></article>';
   }
   function clic(e) {
@@ -204,7 +204,16 @@
   var MINI = {}, MAL = {}, FILA = [], VAN = 0, OJO = null, AN = 816;
   function llave(d) { return [CLI.id, d.pagina || d.pieza || d.id, d.fecha || '', d.etiqueta || '', d.id === 'perfil' ? JSON.stringify(X.perfil) : ''].join('|'); }
   /* abrir un contrato sin número se lo asigna: ese no se dibuja solo */
-  function puedeMini(d) { return !MAL[llave(d)] && !d.enlace && (d.id === 'perfil' || !!d.pieza || (!!d.pagina && !(d.tipo === 'contrato' && d.nombre === 'Contrato ' + d.id.slice(5)))); }
+  function puedeMini(d) { return !reservado(d) && !MAL[llave(d)] && !d.enlace && (d.id === 'perfil' || !!d.pieza || (!!d.pagina && !(d.tipo === 'contrato' && d.nombre === 'Contrato ' + d.id.slice(5)))); }
+  /* los documentos legales traen datos personales: la tarjeta lleva un dibujo de ejemplo y el archivo no se pide hasta que alguien lo abre */
+  function reservado(d) { return d.carpeta === 'legales'; }
+  function ejemplo(d) {
+    var r = function (x, y, w, h, c) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + Math.min(h / 2, 4) + '" class="' + (c || 'l') + '"/>'; }, ced = /cedula/.test(d.tipo), s;
+    if (ced) s = r(0, 0, 300, 34, 'n') + r(18, 13, 120, 8, 'b') + '<rect x="18" y="54" width="84" height="104" rx="8" class="c"/><circle cx="60" cy="92" r="19" class="a"/><path d="M26 158c0-26 15-38 34-38s34 12 34 38z" class="a"/>' + r(122, 58, 60, 6, 's') + r(122, 72, 150, 10) + r(122, 96, 48, 6, 's') + r(122, 110, 118, 10) + r(122, 134, 54, 6, 's') + r(122, 148, 92, 10);
+    else s = '<circle cx="150" cy="44" r="19" class="c"/><circle cx="150" cy="44" r="10" class="a"/>' + r(75, 76, 150, 11, 'n') + r(105, 96, 90, 7, 's') +
+      (d.tipo === 'registro publico' ? [124, 142, 160, 178, 196, 214, 232, 250].map(function (y, i) { return r(34, y, i % 4 === 3 ? 150 : 232, 7); }).join('') : [126, 158, 190, 222].map(function (y) { return r(34, y, 70, 6, 's') + r(34, y + 12, 232, 9); }).join(''));
+    return '<span class="ho ej' + (ced ? ' ced' : '') + '"><svg viewBox="0 0 300 ' + (ced ? 178 : 388) + '" aria-hidden="true">' + s + '</svg><i>' + IC('candado', 19) + '</i></span>';
+  }
   function real(m) { return '<span class="ho real">' + (m.u ? '<img alt=""' + (m.a ? ' class="ac"' : '') + ' src="' + m.u + '">' : '<iframe sandbox="" tabindex="-1" aria-hidden="true" scrolling="no" srcdoc="' + E(m.h) + '"></iframe>') + '</span>'; }
   function miniaturas(el) {
     FILA = []; if (OJO) OJO.disconnect(); escala(el);
