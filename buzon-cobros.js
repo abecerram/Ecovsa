@@ -103,7 +103,7 @@
 
   /* ── enganches con las pantallas de Cobros que ya existen ── */
   function enganchar() {
-    vBuzon = window.vBuzon = () => { setTimeout(() => { const z = document.getElementById('bzn-casa'); if (z && window.EcovsaBuzonUno) window.EcovsaBuzonUno.enCobros(z); }); return MK.cabeza('Buzón', 'Lo que los clientes le piden a Cobros desde su portal.') + '<div class="bzp bz-cob" id="bzn-casa"><div class="cargando">Cargando el buzón…</div></div>'; };
+    vBuzon = window.vBuzon = () => { const monta = () => { const z = document.getElementById('bzn-casa'); if (!z) return; if (window.EcovsaBuzonUno) window.EcovsaBuzonUno.enCobros(z); else setTimeout(monta, 60); }; setTimeout(monta); return MK.cabeza('Buzón', 'Lo que los clientes le piden a Cobros desde su portal.') + '<div class="bzp bz-cob" id="bzn-casa"><div class="cargando">Cargando el buzón…</div></div>'; };
     window.cargarBuzon = () => { };
     window.contarBuzon = () => { const U = window.EcovsaBuzonUno, n = U && U.listo() ? U.clientes() : 0; (MK.contadores = MK.contadores || {}).buzon = n ? { n, t: 'am' } : null; };
     /* el pago que se registra cierra el aviso solo si se abrió desde ese aviso */

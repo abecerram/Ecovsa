@@ -474,8 +474,10 @@
   
     '#et{position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Archivo,system-ui,sans-serif;transition:opacity .6s ease;' +
       'background:radial-gradient(920px 620px at 14% 8%,rgba(59,111,212,.14) 0%,transparent 60%),radial-gradient(840px 580px at 88% 92%,rgba(47,158,68,.13) 0%,transparent 60%),var(--tm-papel,#f7fafc)}' +
-    '#et.noche{background:radial-gradient(980px 620px at 18% 14%,rgba(37,99,214,.42) 0%,transparent 60%),linear-gradient(165deg,var(--tm-navy,#0f2a57) 0%,var(--tm-noche-a,#0b1f42) 52%,var(--tm-noche-b,#07142b) 100%)}' +
-    '#et.fuera{opacity:0;pointer-events:none}' +
+    '#et.noche{background:radial-gradient(980px 620px at 18% 14%,rgba(37,99,214,.44) 0%,transparent 60%),radial-gradient(820px 560px at 84% 86%,rgba(28,138,88,.30) 0%,transparent 62%),linear-gradient(165deg,var(--tm-navy,#0f2a57) 0%,var(--tm-noche-a,#0b1f42) 52%,var(--tm-noche-b,#07142b) 100%)}' +
+    '#et.fuera{opacity:0;pointer-events:none}#et.llega{background:none!important}#et.llega::before,#et.llega::after{opacity:0!important}#et canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}' +
+    '#et.cielo.noche::before{content:"";position:absolute;inset:-20%;pointer-events:none;background:radial-gradient(circle at 50% 45%,transparent 18%,rgba(143,212,106,.09) 18.2%,transparent 18.6% 32%,rgba(120,175,255,.08) 32.2%,transparent 32.6% 48%,rgba(120,175,255,.05) 48.2%,transparent 48.6%)}' +
+    '#ei.sale .em,#ei.sale .eco-lg,#ec.sale .eco-lg{visibility:hidden}#et.llega h1{opacity:0;animation:none}#ei.sale>*,#ec.sale>*{opacity:0!important;transition:opacity .22s ease!important}' +
     '#et .em{position:relative;width:146px;height:146px;transition:transform .85s cubic-bezier(.3,.8,.3,1)}' +
     '#et .em .d{position:absolute;inset:0;border-radius:50%;background:#fff;box-shadow:0 0 0 8px #fff,0 0 0 9px var(--tm-linea,#e1e6ee)}' +
     '#et.noche .em .d{box-shadow:0 0 0 8px rgba(255,255,255,.07),0 0 0 1px rgba(143,212,106,.28),0 0 40px rgba(42,104,216,.35)}' +
@@ -546,6 +548,16 @@
       entradaClave(z, seguir);   /* api 3.92: «Entrar al sistema» abre usuario y contraseña */
     });
   }
+  /* 3.231 · un solo logo: el del ingreso viaja al centro mientras el formulario se va; antes la pantalla saltaba de golpe y se alcanzaban a ver dos */
+  function llega(z) {
+    var host = document.querySelector('#ec') || document.querySelector('#ei'), lg = host && host.querySelector('.eco-lg'), em = z.querySelector('.em');
+    if (!lg || !lg.offsetWidth || !em.animate || document.documentElement.dataset.esperas === 'quieta' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var a = lg.getBoundingClientRect(), b = em.getBoundingClientRect();
+    var cv = host.querySelector(':scope > canvas'); if (cv) z.insertBefore(cv, z.firstChild);   /* las luces siguen flotando: el cielo es el mismo de principio a fin */
+    z.classList.add('llega', 'cielo'); host.classList.add('sale');
+    em.animate([{ transform: 'translate(' + (a.left + a.width / 2 - b.left - b.width / 2) + 'px,' + (a.top + a.height / 2 - b.top - b.height / 2) + 'px) scale(' + (a.width / b.width) + ')' }, { transform: 'none' }], { duration: 560, easing: 'cubic-bezier(.3,.8,.3,1)' });
+    setTimeout(function () { z.classList.remove('llega'); }, 260);
+  }
   /* después de la clave: sin esperas; el saludo y el logo viaja a la barra del lobby mientras el lobby se descubre */
   function trans(r) {
     var noche = piel() === 'noche', nom = String((r && r.nombre) || '').trim().split(' ')[0], hh = new Date().getHours(), sal = hh < 12 ? 'Buenos días' : hh < 19 ? 'Buenas tardes' : 'Buenas noches';
@@ -553,7 +565,7 @@
     z.innerHTML = '<div class="em"><span class="r"></span><span class="r" style="animation-delay:.3s"></span><div class="d"></div>' +
       '<img src="' + BASE + 'entrada-globo.png" alt=""><img src="' + BASE + 'entrada-bio.png" alt=""><img src="' + BASE + 'entrada-flecha-a.png" alt=""><img src="' + BASE + 'entrada-flecha-b.png" alt=""></div>' +
       '<h1>' + esc(sal + (nom ? ', ' + nom : '')) + '</h1><p>ECOLOGÍA · VIDA · SALUD</p>';
-    document.body.appendChild(z);
+    document.body.appendChild(z); llega(z);
     var t0 = Date.now(), fin = function () { if (z.parentNode) z.parentNode.removeChild(z); document.querySelectorAll('.ei-cae').forEach(function (e) { e.classList.remove('ei-cae'); }); };
     var vuela = function (l) {
       var em = z.querySelector('.em');
@@ -1191,6 +1203,7 @@
     var lg = emblemaDe(t); if (!lg) return;
     ['verifica', 'ok', 'err', 'aviso', 'giro'].forEach(function (k) { lg.classList.remove('aurora-' + k); });
     if (est === 'verifica') { var gb = t.el.querySelector('.go'); if (gb && t._etq == null) { t._etq = gb.textContent; gb.innerHTML = '<span class="spinner"></span> Verificando…'; } }
+    if (est === 'ok') { var ge = t.el.querySelector('.go'); if (ge && t._etq != null) ge.innerHTML = '<span class="spinner"></span> Entrando…'; }   /* 3.231 · ya no dice «Verificando» cuando el acceso está verificado */
     if (est === 'verifica' || est === 'ok') { var z = lg.closest('#ei, #ent.bq, #ec'); if (z) z.classList.remove('aurora-error'); t.el.classList.remove('aurora-error'); }
     if (!est) return;
     void lg.offsetWidth; lg.classList.add('aurora-' + est);
@@ -1219,7 +1232,7 @@
         t.lock(true); t.msg('Validando credenciales…', true); estadoEmblema(t, 'verifica');
         llamarSrv('api_loginClave', [u, c], function (r) {
           if ((!E && !opt.sinE) || (opt.claveTablet && !t.el.isConnected)) return;
-          if (r && r.ok && r.llave) { exitoAurora(t, function () { opt.alLlave(r.llave, r, t); }); return; }
+          if (r && r.ok && r.llave) { if (E && E.op && E.op.alVerificar) E.op.alVerificar(r.llave); exitoAurora(t, function () { opt.alLlave(r.llave, r, t); }); return; }
           t.lock(false);
           if (r && r.crearClave) { estadoEmblema(t, null); tarjetaTemporal(t, r.usuario || u, r.nombre || '', opt); return; }
           try { fallo(r); } catch (x) {}

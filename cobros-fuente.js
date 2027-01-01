@@ -70,7 +70,11 @@
     if (H) H.quieto = true; b.classList.add('cb-quieto');
     try { f(); } catch (e) { console.error(e); }
     if (Math.abs((window.scrollY || 0) - y) > 2) try { scrollTo(0, y); } catch (e) {}
-    var fin = function () { if (H) H.quieto = q; b.classList.remove('cb-quieto'); };
+    /* 3.231 · al quitar la clase, las animaciones de entrada volvían a empezar y toda la pantalla se aclaraba otra vez: se dan por terminadas */
+    var fin = function () {
+      if (H) H.quieto = q; b.classList.remove('cb-quieto');
+      var m = document.getElementById('main'); if (m && m.getAnimations) m.getAnimations({ subtree: true }).forEach(function (a) { try { if (a.animationName) a.finish(); } catch (e) { /* las que no terminan siguen */ } });
+    };
     if (window.requestAnimationFrame) requestAnimationFrame(function () { requestAnimationFrame(fin); }); else setTimeout(fin, 40);
   }
   function repintaFondo(t) {
@@ -129,7 +133,7 @@
     return null;
   }
   /* lo recolectado de un mes, por cliente: { clienteId: { v, kg, sub, itb, t, d, recibos, n } } */
-  var colaLI = [], pidiendoLI = 0, nLI = 0;
+  var colaLI = [], pidiendoLI = 0;
   /* 3.169.1: los meses cerrados se guardan en la sesión del navegador, por hoy, para no pedirlos otra vez */
   function guardaLI(ym) {
     if (!MK.hoy || ym >= MK.hoy.slice(0, 7) || !LI[ym] || LI[ym]._error) return;
@@ -145,11 +149,11 @@
     if (!pedidos['l' + ym]) { pedidos['l' + ym] = 1; colaLI.unshift(ym); sigueLI(); }
     return null;
   }
-  /* un mes a la vez, el más reciente primero: el reporte del mes pesa */
+  /* tres meses a la vez, el más reciente primero. 3.231: se repinta una sola vez, cuando ya están todos */
   function sigueLI() {
-    if (pidiendoLI || !colaLI.length) return; var ym = colaLI.shift(); pidiendoLI = 1;
+    if (pidiendoLI > 2 || !colaLI.length) return; var ym = colaLI.shift(); pidiendoLI++;
     var d1 = ym + '-01', d2 = MK.masDias(MK.masMeses(d1, 1), -1);
-    var fin = function () { pidiendoLI = 0; delete pedidos['l' + ym]; guardaLI(ym); if ((MK.seccion === 'pfac' || MK.seccion === 'inicio') && (!colaLI.length || ++nLI % 4 === 0)) repinta(); sigueLI(); };
+    var fin = function () { pidiendoLI--; delete pedidos['l' + ym]; guardaLI(ym); if ((MK.seccion === 'pfac' || MK.seccion === 'inicio') && !colaLI.length && !pidiendoLI) repinta(); sigueLI(); };
     MK.api('api_paraFacturar', MK.pinUso(), d1, d2).then(function (r) {
       var o = {}; if (r && r.ok) (r.lineas || []).forEach(function (l) {
         var id = Number(l.clienteId); if (!id) return;
@@ -194,5 +198,5 @@
   }
 
   window.CobF = { mesServicio: mesServicio, encola: encola, enCola: enCola, quita: quita, marca: marca, deshaceDesde: deshaceDesde, pendientes: pendientes, vacia: vacia, pideBase: pideBase,
-    mensaje: mensaje, mesLI: mesLI, recibos: recibos, nombreIA: nombreIA, abreMsj: abreMsj, syncMan: syncMan, quieto: quieto, ocupado: ocupado, _Q: Q, _LI: LI, _RC: RC, _M: M };
+    mensaje: mensaje, mesLI: mesLI, leyendo: function () { return pidiendoLI > 0 || colaLI.length > 0; }, recibos: recibos, nombreIA: nombreIA, abreMsj: abreMsj, syncMan: syncMan, quieto: quieto, ocupado: ocupado, _Q: Q, _LI: LI, _RC: RC, _M: M };
 })();
