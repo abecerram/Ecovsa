@@ -7,11 +7,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
 <script>window.PUENTE_CONFIG={sinCopia:/./,indicador:'oculto',enSupabase:/^api_(?!optimizarRuta$)/,
-  escritura:/^api_(crm(Guardar|Completar|Anular|Captura|Mover|Reasignar|Borrar|Subir|Usar)|guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|reabrir|emitir|pasar|pedir)/i};</script>
+  sinCola:/^api_(guardarLote|asignarFolios|reportarIncidencia|subirFotoIncidencia|registrarFotoIncidencia|enlaceCorreo|altaCorreo|expediente\w+)$/,
+  escritura:/^api_(enlaceCorreo$|altaCorreo$|expediente(Pedir|Pedido|Revisar|Armar)$|crm(Guardar|Completar|Anular|Captura|Mover|Reasignar|Borrar|Subir|Usar)|guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|reabrir|emitir|pasar|pedir)/i};</script>
+<script>/* la carpeta vive dentro de Clientes (archivador.js): un enlace directo a esta página abre allá su carpeta */
+if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search).get('id');location.replace(q_?'MerClientes.html#c='+encodeURIComponent(q_)+(location.hash?'&h='+location.hash.slice(1):''):'MerClientes.html')}</script>
 <script src="puente.js"></script>
 <link rel="stylesheet" href="mercadeo-kit.css">
 <script src="mercadeo-kit.js"></script>
 <script src="archivos.js"></script>
+<script src="expediente.js"></script>
+<script src="empresa.js?v=3228"></script>
+<script src="ficha-rapida.js"></script>
+<script src="hojas.js"></script>
+<link rel="stylesheet" href="hojas.css">
 <style>
 /* ── Ficha del cliente · api 3.54: la hoja de la sede con índice (antes «Encabezado y pestañas») ── */
 .sysbar .srch{min-width:0}
@@ -198,14 +206,14 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
 <link rel="stylesheet" href="aurora-interna.css?v=3231">
 <script src="aurora-interna.js?v=3231" data-modulo="alta"></script>
 </head>
-<body class="mk">
-<script src="cargador.js" data-modulo="Mercadeo"></script>
+<body class="mk marco">
+<script src="cargador.js" data-modulo="Mercadeo" data-solo></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
 <script>
 (function () {
   var E = MK.esc, D = MK.dinero, N = MK.num, IC = MK.ic;
-  var ID = MK.param('id'), R = null, TAB = 'resumen', TLF = 'todo', ROL = '', LISTAS = null;
+  var ID = '', R = null, CRUDO = '', EN = 0, TAB = 'resumen', TLF = 'todo', ROL = '', LISTAS = null;
   var VISTA = 'sede', FOTO = null, IR = '';   // api 3.54: la hoja de la sede o «Toda la empresa»
   var TABS = ['resumen', 'servicio', 'propuestas', 'cobros', 'contrato', 'contactos', 'actividad', 'documentos'];
   var NIV = { sano: ['Sano', 'ok'], atencion: ['Atención', 'warn'], riesgo: ['En riesgo', 'bad'], crecer: ['Puede crecer', 'info'] };
@@ -239,33 +247,37 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   MK.iniciar('cliente', function (base) {
     ROL = (base.usuario && base.usuario.rol) || '';
     if (ROL === 'gerente') document.body.classList.add('solo-ver');
-    var h = (location.hash || '').replace('#', ''); if (h === 'empresa') VISTA = 'empresa'; else if (h === 'cobro') { VISTA = 'empresa'; IR = 'cc'; } /* api 3.56 */ else if ((TABS.indexOf(h) >= 0 && h !== 'resumen') || /^s-[a-z]+$/.test(h)) IR = h;   // enlaces viejos con #pestaña bajan a su sección
-    if (!ID) { document.getElementById('main').innerHTML = '<div class="aviso rj">Falta el cliente en el enlace. <a href="MerClientes.html">Ir a Clientes</a></div>'; return; }
-    cargar();
-    window.addEventListener('mk:cambio', function () { cargar(true); });
+    HOJAS.liga(document.getElementById('main'));
+    window.addEventListener('mk:cambio', function (e) { arc('cambio', { d: e.detail || {} }); cargar(true); });
+    window.addEventListener('message', function (e) {
+      var d = e.data; if (!d || !d.ar || e.source !== parent) return;
+      if (d.ar === 'abre') { ID = d.id; parteDe(d.h); HOJAS.espera(d.n, secs()); cargar(); }
+      else if (d.ar === 'hoja') { if (R) irA(d.h, true); else parteDe(d.h); }
+      else if (d.ar === 'refresca') cargar(true);
+      else if (d.ar === 'visto' && Date.now() - EN > 120000) cargar(true);   /* al volver a una carpeta de hace rato, se pone al día callada */
+    });
+    arc('listo');
   });
+  /* hablar con el archivador (la página de Clientes, donde vive esta carpeta) */
+  function arc(q, d) { parent.postMessage(Object.assign({ arc: q }, d || {}), location.origin === 'null' ? '*' : location.origin); }
+  function parteDe(h) { if (!h) return; if (h === 'empresa') { VISTA = 'empresa'; ACT = 'e-hoy'; } else if (/^e-/.test(h)) { VISTA = 'empresa'; ACT = h; } else if (h === 'cobro') { VISTA = 'empresa'; ACT = 'e-cobro'; IR = 'cc'; } else if (DE_TAB[h]) ACT = DE_TAB[h]; else if (SECC.some(function (x) { return x[0] === h; })) ACT = h; }
+  MK.irCliente = function (id, h) { var S = R ? sedes() : [], x = S.filter(function (z) { return String(z.id) === String(id); })[0]; arc('cliente', { id: String(id), h: h || '', n: x ? corto(x.nombre) : '', g: x ? R.cliente.cuenta : '' }); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !VEL && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) arc('lista'); });
+  /* una ventana abierta aquí oscurece también lo de afuera */
+  var VEL = false; new MutationObserver(function () { var s = !!document.querySelector('.hoja.si'); if (s !== VEL) { VEL = s; arc('velo', { si: s }); } }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 
-  function cargar(silencio) {
-    if (!silencio) MK.cargando('main', 'Cargando la ficha…');
+  function cargar(callado) {
+    EN = Date.now(); var id = ID;
     MK.api('api_crmCliente', MK.pin, ID).then(function (r) {
-      if (!r || !r.ok) { document.getElementById('main').innerHTML = '<div class="aviso rj">' + E((r && r.error) || 'No se pudo abrir la ficha.') + ' <a href="MerClientes.html">Volver a Clientes</a></div>'; return; }
-      R = r; document.title = r.cliente.nombre + ' · Mercadeo · ECOVSA'; pintar();
-    }, function (e) { MK.error('main', 'Sin conexión: ' + e.message); });
+      if (id !== ID) return;
+      if (!r || !r.ok) { if (!callado) HOJAS.falla((r && r.error) || 'No se pudo abrir la ficha.', cargar); return; }
+      var s = JSON.stringify(r); if (callado && s === CRUDO) { EXPE.refresca(); return; }   /* nada cambió: no se toca la pantalla; los documentos se miran aparte */
+      var nueva = !R; CRUDO = s; R = r; document.title = r.cliente.nombre + ' · Mercadeo · ECOVSA'; avisaNombre(); pintar(nueva);
+    }, function (e) { if (!callado) HOJAS.falla('Sin conexión: ' + e.message, cargar); });
   }
 
   /* ── encabezado ── */
-  function tagSal() {
-    var s = R.cliente.salud || {}, n = NIV[s.nivel] || NIV.sano;
-    if (sit() === 'cierre' || sit() === 'retiro') return '';
-    return '<span class="tag t-' + n[1] + '"><span class="dot d-' + n[1] + '"></span>' + n[0] + ' · ' + s.puntos + '</span>';
-  }
-  function tagSit() { var s = SIT[sit()] || [titulo(sit()), 'gris']; return '<span class="tag t-' + s[1] + '">' + E(s[0]) + '</span>'; }
-  function contratoTxt(c) {
-    if (c.diasVence === null || c.diasVence === undefined) return { b: c.contrato || 'Sin número', s: 'sin fecha de vencimiento', t: '' };
-    if (c.diasVence < 0) return { b: MK.fechaCorta(c.vencimiento), s: '<span class="tag t-bad">vencido hace ' + (-c.diasVence) + ' días</span>', t: 'bad' };
-    if (c.diasVence <= 60) return { b: MK.fechaCorta(c.vencimiento), s: '<span class="tag t-warn">vence en ' + c.diasVence + ' días</span>', t: 'warn' };
-    return { b: MK.fechaCorta(c.vencimiento), s: 'vigente · ' + c.diasVence + ' días', t: 'ok' };
-  }
+  function tagSit() { if (R.cliente.gob && sit() === 'activo') return ''; var s = SIT[sit()] || [titulo(sit()), 'gris']; return '<span class="tag t-' + s[1] + '">' + E(s[0]) + '</span>'; }
   /* ═══ api 3.54 · la hoja de la sede (Maqueta_clientes_mercadeo v2, opción A «una hoja con índice») ═══
      La sede se llama por su nombre (lo que va después del guion en la ficha). Arriba: la empresa en una línea,
      la foto de la entrada (la misma de Logística), «Cambiar nombre» y el selector «Toda la empresa · sedes». */
@@ -291,38 +303,12 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     return '<div class="hj-emp">' + IC('edificio', 14) + '<span>Empresa ·</span><b>' + E(nomEmpresa()) + '</b><span>· ' + E(c.ruc ? 'RUC ' + c.ruc + dvTx() : 'Sin RUC') + (S.length ? ' · ' + S.length + ' sedes' : '') + '</span>' +
       (conEnlace && S.length ? '<a href="#" data-emp>Ver la empresa</a>' : '') + '</div>';
   }
-  function acciones() {
-    var tel = telDe();
-    return '<div class="qa">' +
-      '<button class="btn pri sm" id="q-act">' + IC('mas', 15) + 'Registrar actividad</button>' +
-      (puedeEditar() ? '<button class="btn sm" id="q-prop">' + IC('documento', 15) + 'Nueva propuesta</button>' : '') +
-      '<button class="btn sm" id="q-tar">' + IC('tarea', 15) + 'Nueva tarea</button>' +
-      (tel ? '<a class="btn sm" id="q-tel" href="tel:' + E(tel.replace(/[^\d+]/g, '')) + '">' + IC('telefono', 15) + 'Llamar</a><button class="btn wa sm" id="q-wa">' + IC('whatsapp', 15) + 'WhatsApp</button>' : '') +
-      '<button class="btn sm" id="q-mail">' + IC('correo', 15) + 'Correo</button>' +
-      (puedeEditar() ? '<button class="btn sm" id="q-edit">' + IC('lapiz', 15) + 'Editar ficha</button>' : '') + '</div>';
-  }
-  function cabecera() {
-    var c = R.cliente, d = R.datos, nom = corto(c.nombre), S = sedes();
-    return '<div class="a-head hj-h">' + lineaEmpresa(true) +
-      '<div class="hj-top"><div class="hj-foto" id="hj-foto"><div class="ph">' + IC('edificio', 28) + '</div><small>Buscando la foto de la entrada…</small></div>' +
-      '<div style="flex:1;min-width:0"><div class="hj-tit"><div class="hname">' + E(nom) + '</div>' + (puedeEditar() ? '<button class="btn sm" id="q-nom">' + IC('lapiz', 14) + 'Cambiar nombre</button>' : '') + '</div>' +
-      (d.direccion || c.region ? '<div class="hj-dir">' + IC('ruta', 14) + E([d.direccion, titulo(c.region)].filter(Boolean).join(' · ')) + '</div>' : '') +
-      '<div class="row w" style="margin-top:8px;gap:6px">' + tagSit() + tagSal() + (c.frecuencia ? '<span class="tag t-info">' + E(titulo(c.frecuencia)) + '</span>' : '') + tagTarde() + '</div>' +
-      (S.length ? '<div class="hj-ver">' + selector(false) + '</div>' : '') + acciones() + '</div></div></div>';
-  }
   /* las 4 cifras de la sede (la de «Lo contratado» la llena MC49 al cargar) */
-  function cifras() {
-    var c = R.cliente, pc = planCompartido(), ra = c.planKg ? Math.round(c.kgMes / c.planKg * 100) : 0;
-    var prox = /^\d{4}-/.test(c.proximaVisita || '') ? 'próxima ' + MK.fechaCorta(c.proximaVisita) : 'sin próxima visita';
-    return '<div class="hj-f"><div id="hj-f-con"><span>LO CONTRATADO</span><b>…</b><small>cargando</small></div>' +
-      '<div><span>KILOS AL MES</span><b class="num">' + kgN(c.kgMes) + ' kg</b><small>' + (pc ? 'plan compartido de la empresa' : c.planKg ? 'plan ' + N(c.planKg) + ' kg · ' + ra + ' % del plan' : 'sin plan') + '</small></div>' +
-      '<div><span>VISITAS</span><b>' + E(titulo(c.frecuencia) || '—') + '</b><small>última ' + E(fc(c.ultimaVisita)) + ' · ' + E(prox) + '</small></div>' +
-      '<div><span>SALDO DE LA SEDE</span><b class="num">' + D(c.saldo) + '</b><small>' + (c.vencido > 0 ? '<b style="display:inline;font-size:12px;color:var(--bad)">' + D(c.vencido) + ' vencido</b>' : 'nada vencido') + '</small></div></div>';
-  }
   function alerta() {
     var c = R.cliente, s = c.salud || {};
     if (sit() === 'cierre' || sit() === 'retiro') return '<div class="alerta">' + IC('alerta', 20) + '<div class="tx"><b>' + E(SIT[sit()][0]) + (R.datos['fecha baja'] ? ' desde el ' + E(MK.fechaLarga(R.datos['fecha baja'])) : '') + '</b>' + E(R.datos['motivo baja'] || 'Sin motivo anotado') + '. Su historial sigue completo y se puede consultar.</div></div>';
     if (sit() === 'mora' || sit() === 'pausa') return '<div class="alerta rj">' + IC('alerta', 20) + '<div class="tx"><b>' + E(SIT[sit()][0]) + ': no aparece en las rutas</b>' + E(R.datos['motivo baja'] || R.datos.motivoEstado || 'Sin motivo anotado') + (R.datos.estadoPor ? ' · ' + E(R.datos.estadoPor) : '') + '</div><div class="ac"><button class="btn sm" data-ir="contrato">Ver situación</button></div></div>';
+    return '';   /* lo demás sale en «Resumen» (ficha-rapida.js) */
     if (c.diasVence !== null && c.diasVence <= 90) {
       return '<div class="alerta">' + IC('renovar', 20) + '<div class="tx"><b>' + (c.diasVence < 0 ? 'Contrato vencido hace ' + (-c.diasVence) + ' días' : 'Renovar antes del ' + E(MK.fechaLarga(c.vencimiento))) + ' con el volumen real</b>' + (c.visitas90 ? 'Genera ' + kgN(c.kgMes) + ' kg al mes y su plan es de ' + N(c.planKg) + ' kg. ' : 'Todavía no tiene recolecciones en los últimos 90 días para medir su volumen. ') + 'Sugerido: ' + E(sugerencia().toLowerCase()) + '.</div>' +
         '<div class="ac"><button class="btn pri sm" data-ir="contrato">Preparar renovación</button></div></div>';
@@ -334,6 +320,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     }
     return '';
   }
+  function sugPlan() { var c = R.cliente, s = c.salud || {}; return s.kilos === 'crecer' ? Math.ceil(c.kgMes * 1.1 / 5) * 5 : (s.kilos === 'ojo' && c.kgMes > 0 && !planCompartido() ? Math.max(5, Math.ceil(c.kgMes * 1.2 / 5) * 5) : c.planKg); }
   function sugerencia() {
     var c = R.cliente, s = c.salud || {}, kg = c.kgMes || 0;
     if (s.pago && s.pago !== 'ok') return 'Poner al día el saldo vencido antes de renovar';
@@ -343,7 +330,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   }
 
   /* ── api 3.5 · Cobros pide suspender: Mercadeo decide ── */
-  function tagTarde() { var p = R.cobros && R.cobros.puntualidad; return p && p.pagaTarde ? '<span class="tag t-warn" title="De ' + p.pagadas + ' facturas pagadas en el último año, ' + p.tarde + ' llegaron después de vencer">Paga tarde</span>' : ''; }
+  function tagTarde() { if (R.cliente.gob) return ''; var p = R.cobros && R.cobros.puntualidad; return p && p.pagaTarde ? '<span class="tag t-warn" title="De ' + p.pagadas + ' facturas pagadas en el último año, ' + p.tarde + ' llegaron después de vencer">Paga tarde</span>' : ''; }
   function bannerSusp() {
     var s = R.suspension; if (!s) return '';
     var c = s.cuenta || {}, pz = s.estado === 'PLAZO';
@@ -402,71 +389,97 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   }
 
   /* ── pintar: una hoja con índice; el encabezado se queda arriba (barra compacta) al bajar ── */
-  var SECC = [['s-sede', 'La sede', 'ruta'], ['s-cobro', 'Cobro y certificados', 'moneda'], ['s-contratado', 'Lo contratado', 'caja'], ['s-rec', 'Recolecciones', 'camion'], ['s-cuenta', 'Cuenta y contrato', 'billete'], ['s-contactos', 'Contactos y actividad', 'persona'], ['s-docs', 'Propuestas y documentos', 'documento']];
-  var DE_TAB = { resumen: 's-sede', servicio: 's-rec', propuestas: 's-docs', cobros: 's-cuenta', contrato: 's-cuenta', contactos: 's-contactos', actividad: 's-contactos', documentos: 's-docs' };
-  var ARRIBA = 124;   /* barra del sistema (58) + barra compacta + aire */
-  function pintar() {
+  var SECC = [['s-hoy', 'Resumen'], ['s-sede', 'La sede'], ['s-contactos', 'Contactos y actividad'], ['s-contratado', 'Lo contratado'], ['s-rec', 'Recolecciones'], ['s-cuenta', 'Facturas y pagos'], ['s-plan', 'Contrato y plan'], ['s-cobro', 'Reglas de cobro'], ['s-docs', 'Documentos'], ['s-prop', 'Propuestas']];
+  var SECE = [['e-hoy', 'Resumen'], ['e-sedes', 'Las sedes'], ['e-cobro', 'Cobro y certificados'], ['e-emp', 'La empresa']], LIC = [['s-lic', 'Licitación']];
+  /* las hojas de lo que se ve: la empresa o una de sus sedes. «Licitación» va una sola vez: en la empresa, o en la sede si es la única */
+  function secs() { var g = !!(R && R.cliente.gob), e = VISTA === 'empresa'; return e ? SECE.concat(g ? LIC : []) : g && !sedes().length ? SECC.slice(0, 6).concat(LIC, SECC.slice(6)) : SECC; }
+  var DE_TAB = { resumen: 's-sede', servicio: 's-rec', propuestas: 's-prop', cobros: 's-cuenta', contrato: 's-plan', contactos: 's-contactos', actividad: 's-contactos', documentos: 's-docs' };
+  /* una parte a la vez (el índice cambia lo que se ve al lado) o toda la hoja seguida, como antes: cada quien elige */
+  var ACT = 's-hoy', UNA = true; try { UNA = localStorage.getItem('mk_ficha_seguida') !== '1'; } catch (e) {}
+  function celular() { return window.matchMedia('(max-width:860px)').matches; }
+  function abrirParte(id) {
+    if (id === ACT) return; var o = secs().map(function (x) { return x[0]; }), atras = o.indexOf(id) < o.indexOf(ACT), va = document.getElementById(ACT), n = document.getElementById(id), y = window.scrollY;
+    ACT = id; marcarIx();
+    if (!va || !n) return;
+    [].forEach.call(document.querySelectorAll('.hj-s.sale'), function (x) { x.classList.remove('sale'); x.style.top = ''; });
+    var ix = document.getElementById('hj-ix'), tope = celular() && ix ? document.querySelector('.fx-h').offsetHeight : 0, nuevo = Math.min(y, tope), arr = va.offsetTop, pes = ix && ix.querySelector('a.on');
+    /* la hoja de antes se queda quieta debajo mientras la nueva sale desde su pestaña */
+    if (UNA) { va.classList.add('sale'); va.style.top = (arr - (y - nuevo)) + 'px'; }
+    va.classList.remove('ab', 'en', 'at'); n.classList.remove('en', 'at');
+    n.style.setProperty('--y', pes ? Math.round(pes.getBoundingClientRect().top + pes.offsetHeight / 2 - n.parentNode.getBoundingClientRect().top) + 'px' : '0px');
+    n.classList.add('ab'); void n.offsetWidth; n.classList.add('en'); n.classList.toggle('at', atras);
+    if (y !== nuevo) window.scrollTo(0, nuevo);
+    setTimeout(function () { va.classList.remove('sale'); va.style.top = ''; }, 520);
+  }
+  var ARRIBA = 118;   /* barra del sistema (58) + barra compacta + aire */
+  function pintar(nueva) {
     var c = R.cliente, m = document.getElementById('main'), y = window.scrollY;
     if (VISTA === 'empresa' && !sedes().length) VISTA = 'sede';
+    if (!secs().some(function (x) { return x[0] === ACT; })) ACT = ACT === 'e-cobro' ? 's-cobro' : secs()[0][0];
+    EMPRESA.datos(R, FF);
     if (VISTA === 'empresa') {
-      m.innerHTML = MK.ruta([{ t: 'Clientes', href: 'MerClientes.html' }, { t: nomEmpresa() }]) + pEmpresa();
+      HOJAS.datos(R, FF);
+      m.innerHTML = '<div class="fx' + (UNA ? ' una' : '') + (nueva ? ' llega' : '') + '">' + EMPRESA.cabeza() + '<div class="fx-c"><div class="fx-p"><div hidden>' + (window.MC49 ? MC49.card(c, corto(c.nombre)) : '') + '</div>' + secs().map(function (x) { return sec(x[0], EMPRESA.hoja(x[0])); }).join('') + '</div>' + HOJAS.indice(secs()) + '</div></div>';
+      EMPRESA.pinta();
     } else {
-      m.innerHTML = MK.ruta([{ t: 'Clientes', href: 'MerClientes.html' }].concat(c.cuenta ? [sedes().length ? { t: c.cuenta, attr: 'data-emp' } : { t: c.cuenta }] : [], [{ t: corto(c.nombre) }])) +
-        cabecera() + bannerSusp() + '<div id="hj-avc"></div>' + alerta() + cifras() +
-        '<div class="hj"><nav class="hj-ix" id="hj-ix" aria-label="Índice de la hoja">' + SECC.map(function (s) { return '<a href="#' + s[0] + '" data-ix="' + s[0] + '">' + IC(s[2], 15) + s[1] + '</a>'; }).join('') + '</nav>' +
-        '<div class="hj-c">' + sSede() + sec('s-cobro', pCobro(false)) + sContratado() + sRecolecciones() + sCuenta() + sContactos() + sDocs() + '</div></div>';
+      HOJAS.datos(R, FF);
+      m.innerHTML = '<div class="fx' + (UNA ? ' una' : '') + (nueva ? ' llega' : '') + '">' + HOJAS.cabeza() + '<div class="fx-c"><div class="fx-p"><div class="fx-av">' + bannerSusp() + alerta() + '</div>' +
+        sec('s-hoy', FR.seguimiento()) + sec('s-sede', HOJAS.sede()) + sec('s-contactos', HOJAS.contactos()) + sec('s-contratado', HOJAS.contratado()) + sec('s-rec', HOJAS.recolecciones()) + sec('s-cuenta', HOJAS.cuenta()) + (secs().indexOf(LIC[0]) >= 0 ? sec('s-lic', EMPRESA.hoja('s-lic')) : '') + sec('s-plan', HOJAS.plan()) + sec('s-cobro', HOJAS.cobro()) + sec('s-docs', '<div id="hj-exp"></div>') + sec('s-prop', '<div id="hj-prop"></div>') +
+        '</div>' + HOJAS.indice(secs()) + '</div></div>';
+      if (window.MC49) MC49.pon(c, corto(c.nombre));
     }
+    if (nueva) setTimeout(function () { var x = document.querySelector('.fx.llega'); if (x) x.classList.remove('llega'); }, 900);
     enlazarCabecera(); enlazarPanel(m); enlazarHoja(m);
     if (VISTA === 'empresa') cargarEmpresa();
-    else { pReponer(); encFicha(); pPropuestas(document.getElementById('hj-prop')); foto(); }
-    pintarBarra();
-    window.scrollTo(0, y);
+    else { pReponer(); encFicha(); pPropuestas(document.getElementById('hj-prop')); EXPE.cargar(c, { subir: hojaDocumento }); foto(); FR.pinta(R, accionesFR()); }
+    window.scrollTo(0, nueva ? 0 : y);
     /* un enlace viejo con #pestaña: baja a su sección, y otra vez cuando termina de cargar lo de arriba (foto, lo contratado) */
     if (IR) { var t = IR; IR = ''; setTimeout(function () { irA(t, true); }, 80); setTimeout(function () { if (Math.abs(window.scrollY - y0) < 4) irA(t, true); }, 1500); var y0 = 0; setTimeout(function () { y0 = window.scrollY; }, 120); }
     marcarIx();
   }
   function pintarPanel() { pintar(); }
+  /* lo que las hojas (hojas.js) usan de la ficha */
+  var FF = { repinta: function () { pintar(); }, corto: corto, titulo: titulo, puedeEditar: puedeEditar, telDe: telDe, selector: selector, tagSit: tagSit, tagTarde: tagTarde, sedes: sedes, una: function () { return UNA; }, nomEmpresa: nomEmpresa, dvTx: dvTx, pilares: pilares, planCompartido: planCompartido, regla: ccRegla, irA: function (t) { irA(t); }, cobrar: function () { MK.mensaje(ctx({ cuenta: nomEmpresa(), canal: telDe() ? 'whatsapp' : 'correo', telefono: telDe(), correo: correoDe(), momento: 'Recordatorio de pago', siguiente: { titulo: 'Revisar si pagó ' + MK.dinero(EMPRESA.vencido()), tipo: 'tarea', fecha: MK.masDias(MK.hoy, 3) } })); }, pCobroEmp: function () { return pCobro(true); },
+    lado: function (q) { ({ rec: ladoRec, cob: ladoCobros, act: ladoActividad, his: ladoHistorial })[q](); }, sugPlan: sugPlan, sugerencia: sugerencia, sit: sit, SIT: SIT, fuera: fuera, histItem: histItem, pCobro: function () { return pCobro(false); }, ccMulti: ccMulti, ccCobroLi: ccCobroLi, ccModTx: ccModTx, ccItbms: ccItbms,
+    linea: function () { return linea(6) + ((R.linea || []).length > 6 ? '<p class="h-pie"><button class="h-ln" data-lado="act">Ver toda la actividad</button></p>' : ''); }, tareas: tareas, nuevaPropuesta: function () { nuevaPropuesta(); } };
+  /* lo que el buscador del cliente y «Resumen» pueden hacer en la ficha */
+  function accionesFR() {
+    var clic = function (sel, parte) { return function () { if (parte) irA(parte); setTimeout(function () { var b = document.querySelector(sel); if (b) b.click(); }, parte ? 80 : 0); }; };
+    var L = [['Registrar actividad', 'anotar llamada conversacion visita nota seguimiento', 'mas', function () { MK.actividad(ctx({})); }], ['Nueva tarea', 'recordatorio pendiente agenda seguimiento', 'tarea', function () { MK.tarea(ctx({})); }]];
+    if (puedeEditar()) L = L.concat([['Nueva propuesta', 'cotizacion cotizar precio', 'documento', nuevaPropuesta], ['Editar ficha', 'cambiar telefono correo direccion ruc datos', 'lapiz', editarFicha], ['Cambiar plan o tarifas', 'precio costo kilos plan tarifa', 'moneda', editarFicha],
+      ['Cambiar nombre', 'nombre sede', 'lapiz', cambiarNombre], ['Subir documento', 'archivo cedula aviso registro contrato expediente', 'subir', function () { hojaDocumento(); }], ['Agregar contacto', 'persona telefono', 'persona', clic('[data-nc]', 's-contactos')],
+      ['Suspender por mora', 'suspension cortar situacion', 'candado', clic('[data-sit="mora"]', 's-plan')], ['Pausa a solicitud', 'pausar situacion', 'candado', clic('[data-sit="pausa"]', 's-plan')], ['Reglas de cobro', 'facturacion itbms certificado', 'moneda', clic('[data-cobro]', 's-cobro')]]);
+    L.push(['Imprimir o descargar el expediente', 'documentos pdf imprimir', 'imprimir', clic('[data-x="bajar"]', 's-docs')], ['Mensaje de renovación', 'renovar contrato vence', 'renovar', clic('[data-rm]', 's-plan')], ['WhatsApp', 'escribir mensaje', 'whatsapp', clic('#q-wa')], ['Correo', 'escribir mensaje email', 'correo', clic('#q-mail')]);
+    return { ir: irA, edita: puedeEditar, ctx: ctx, tel: telDe, correo: correoDe, cobros: ladoCobros, subir: hojaDocumento, arriba: function () { window.scrollTo(0, 0); }, contratado: clic('#s-contratado [data-mc49="editar"]'), distintivo: clic('[data-dist="1"]'), lista: function () { return L; } };
+  }
   function irA(t, ya) {
-    if (VISTA !== 'sede' && t !== 'cc') { VISTA = 'sede'; IR = t; pintar(); return; }
+    var dE = /^e-/.test(t) || t === 'empresa'; if (t === 'empresa') t = 'e-hoy';
+    if (dE && VISTA === 'sede' && sedes().length) { ACT = t; verEmpresa(true); return; }
+    if (t === 's-lic' && VISTA === 'sede' && sedes().length && R.cliente.gob) { ACT = t; verEmpresa(true); return; }
+    if (!dE && VISTA !== 'sede' && t !== 'cc' && t !== 's-lic') { VISTA = 'sede'; ACT = 's-hoy'; avisaNombre(); IR = t; pintar(); return; }
     var e = document.getElementById(DE_TAB[t] || t); if (!e) return;
+    if (UNA) { var ps = e.closest('.hj-s'); if (ps) abrirParte(ps.id); }
+    if (UNA && e.classList.contains('hj-s')) return;
     window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY - ARRIBA, behavior: ya ? 'auto' : 'smooth' });
   }
-  function verEmpresa(si) {
-    VISTA = si ? 'empresa' : 'sede';
-    try { history.replaceState(null, '', location.pathname.split('/').pop() + location.search + (si ? '#empresa' : '')); } catch (e) {}
-    window.scrollTo(0, 0); pintar();
-  }
+  function verEmpresa(si) { VISTA = si ? 'empresa' : 'sede'; if (/^e-|^s-lic$/.test(ACT) !== !!si) ACT = si ? 'e-hoy' : 's-hoy'; avisaNombre(); pintar(true); }
+  /* el archivador escribe en la pestaña la empresa y la sede: una sola pestaña por empresa */
+  function avisaNombre() { var S = sedes(); arc('nombre', { n: corto(R.cliente.nombre), g: S.length ? R.cliente.cuenta : '', v: VISTA === 'empresa' && S.length ? 'empresa' : 'sede' }); }
   /* la barra compacta: aparece cuando el encabezado sale de la pantalla */
-  function pintarBarra() {
-    var b = document.getElementById('hj-bar');
-    if (!b) { b = document.createElement('div'); b.id = 'hj-bar'; document.body.appendChild(b); }
-    var emp = VISTA === 'empresa';
-    b.innerHTML = '<div class="hj-bar-in"><span class="hj-bar-f" id="hj-bar-f">' + (FOTO && FOTO.url && !emp ? '<img alt="" src="' + E(FOTO.url) + '">' : IC('edificio', 16)) + '</span><b>' + E(emp ? nomEmpresa() : corto(R.cliente.nombre)) + '</b>' +
-      (sedes().length ? '<span class="hj-bar-s">' + selector(true) + '</span>' : '') + '<span class="sp"></span>' +
-      (emp ? '' : '<select class="sel hj-ir" aria-label="Ir a"><option value="">Ir a…</option>' + SECC.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select>') +
-      '<button class="btn pri sm" data-bar="act">' + IC('mas', 14) + '<span class="hj-cel-no">Registrar actividad</span><span class="hj-cel-si">Actividad</span></button>' +
-      (puedeEditar() && !emp ? '<button class="btn sm hj-cel-no" data-bar="prop">Nueva propuesta</button>' : '') +
-      '<button class="btn sm gh" data-bar="arriba" title="Volver arriba" aria-label="Volver arriba">' + IC('flecha', 15).replace('class="i"', 'class="i" style="transform:rotate(-90deg)"') + '</button></div>';
-    var ir = b.querySelector('.hj-ir'); if (ir) ir.onchange = function () { if (ir.value) irA(ir.value); ir.value = ''; };
-    [].forEach.call(b.querySelectorAll('[data-bar]'), function (x) {
-      x.onclick = function () { var a = x.getAttribute('data-bar'); if (a === 'act') MK.actividad(ctx({})); else if (a === 'prop') nuevaPropuesta(); else window.scrollTo({ top: 0, behavior: 'smooth' }); };
-    });
-    enlazarHoja(b);
-    barra();
-  }
-  function barra() {
-    var b = document.getElementById('hj-bar'), h = document.querySelector('.hj-h'); if (!b) return;
-    b.classList.toggle('si', !!h && h.getBoundingClientRect().bottom < 58);
-  }
   function marcarIx() {
-    var a = SECC[0][0];
-    SECC.forEach(function (s) { var e = document.getElementById(s[0]); if (e && e.getBoundingClientRect().top < ARRIBA + 30) a = s[0]; });
-    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) a = SECC[SECC.length - 1][0];
-    [].forEach.call(document.querySelectorAll('[data-ix]'), function (x) { x.classList.toggle('on', x.getAttribute('data-ix') === a); });
+    if (UNA) { [].forEach.call(document.querySelectorAll('.hj-ix [data-ix]'), function (x) { x.classList.toggle('on', x.getAttribute('data-ix') === ACT); });
+      HOJAS.marca();
+      return; }
+    var a = secs()[0][0];
+    secs().forEach(function (s) { var e = document.getElementById(s[0]); if (e && e.getBoundingClientRect().top < ARRIBA + 30) a = s[0]; });
+    if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) a = secs()[secs().length - 1][0];
+    [].forEach.call(document.querySelectorAll('.hj-ix [data-ix]'), function (x) { x.classList.toggle('on', x.getAttribute('data-ix') === a); });
   }
-  window.addEventListener('scroll', function () { barra(); marcarIx(); }, { passive: true });
+  window.addEventListener('scroll', marcarIx, { passive: true });
   function enlazarCabecera() {
     var c = R.cliente, q = function (s) { return document.getElementById(s); };
+    if (q('fx-mas')) { q('fx-mas').onclick = function (e) { e.stopPropagation(); var on = q('fx-mm').classList.toggle('si'); q('fx-mas').setAttribute('aria-expanded', on); }; document.addEventListener('click', function () { var m = q('fx-mm'); if (m) { m.classList.remove('si'); q('fx-mas').setAttribute('aria-expanded', 'false'); } }); }
+    if (q('fx-re')) q('fx-re').onclick = function () { MK.aviso('Al día'); CRUDO = ''; cargar(true); };
     if (q('q-tel')) q('q-tel').addEventListener('click', function () { setTimeout(function () { MK.actividad(ctx({ tipo: 'llamada' })); }, 300); });
     if (q('q-wa')) q('q-wa').onclick = function () { MK.mensaje(ctx({ canal: 'whatsapp', telefono: telDe(), correo: correoDe() })); };
     if (q('q-mail')) q('q-mail').onclick = function () { MK.mensaje(ctx({ canal: 'correo', telefono: telDe(), correo: correoDe() })); };
@@ -486,9 +499,13 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     on('[data-emp]', function () { verEmpresa(true); });
     on('[data-sede]', function (el) { var id = el.getAttribute('data-sede'); if (id === R.cliente.id) verEmpresa(false); else MK.irCliente(id); });
     on('[data-ix]', function (el) { irA(el.getAttribute('data-ix')); });
+    [].forEach.call(p.querySelectorAll('.hj-f [data-ix]'), function (el) { el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); irA(el.getAttribute('data-ix')); } }; });
+    on('[data-nv]', function (el) { var o = secs().map(function (x) { return x[0]; }), n = o[o.indexOf(ACT) + Number(el.getAttribute('data-nv'))]; if (n) irA(n); });
+    on('[data-una]', function () { UNA = !UNA; try { localStorage.setItem('mk_ficha_seguida', UNA ? '0' : '1'); } catch (e) {} if (!ACT) ACT = 's-hoy'; pintar(); });
     on('[data-lado]', function (el) { ({ rec: ladoRec, cob: ladoCobros, act: ladoActividad, his: ladoHistorial })[el.getAttribute('data-lado')](); });
     on('[data-nom]', cambiarNombre);
     on('[data-edemp]', editarEmpresa);   // api 3.55
+
     on('[data-cobro]', editarCobro);   // api 3.56
     on('[data-empcobro]', function () { verEmpresa(true); setTimeout(function () { irA('cc'); }, 60); });
   }
@@ -515,44 +532,10 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     }, function () {});
   }
   /* ── las secciones de la hoja (antes eran pestañas); las listas largas muestran lo último y «Ver todas» abre al lado ── */
-  function sec(id, html) { return '<section class="hj-s" id="' + id + '">' + html + '</section>'; }
-  function mas(n, cuantas, que, lado) { return n > cuantas ? '<div class="hj-mas"><button class="btn sm" data-lado="' + lado + '">' + que + IC('flecha', 14) + '</button><span class="small muted">Aquí, ' + (cuantas === 1 ? 'la última' : 'las ' + cuantas + ' últimas') + '</span></div>' : ''; }
-  function sSede() {
-    var c = R.cliente, d = R.datos, nom = corto(c.nombre);
-    var horario = d.horarioDesde || d.horarioHasta ? (d.horarioDesde || '') + ' a ' + (d.horarioHasta || '') + (d.horarioTipo ? ' (' + d.horarioTipo + ')' : '') : '';
-    var dias = String(d['dias semana'] || '').split(',').map(function (x) { x = x.trim(); return /^[1-7]$/.test(x) ? MK.DIAS_L[Number(x) % 7] : ''; }).filter(Boolean).join(', ');
-    var alias = String(d.nombresRecibo || '').split('|').concat([d['nombre 2']]).map(function (x) { return String(x || '').trim(); }).filter(function (x, i, l) { return x && x !== c.nombre && l.indexOf(x) === i; });
-    var tel = d.telefono || c.telefono;
-    var kv = '<div class="kv"><span>Nombre de la sede</span><b>' + E(nom) + (puedeEditar() ? ' <a href="#" data-nom class="small" style="font-weight:600">cambiar</a>' : '') + '</b>' +
-      (nom !== c.nombre ? '<span>Nombre en la ficha</span><b>' + E(c.nombre) + '</b>' : '') +
-      (alias.length ? '<span>Sus recibos también dicen</span><b>' + E(alias.join(' · ')) + '</b>' : '') +
-      '<span>Dirección</span><b>' + E(d.direccion || '—') + '</b>' +
-      (horario ? '<span>Horario</span><b>' + E(horario) + (d.horarioNota ? '<div class="small muted" style="font-weight:500">' + E(d.horarioNota) + '</div>' : '') + '</b>' : '') +
-      (dias ? '<span>Día de la semana</span><b>' + E(dias) + '</b>' : '') +
-      '<span>Zona</span><b>' + E(titulo(c.region) || '—') + '</b>' +
-      '<span>Contacto en la sede</span><b>' + E([c.contacto, tel].filter(Boolean).join(' · ') || '—') + '</b>' +
-      '<span>Cliente desde</span><b>' + (d['inicio recoleccion'] ? E(MK.fechaLarga(d['inicio recoleccion'])) : '—') + '</b>' +
-      '<span>N.º de cliente</span><b>' + E(d.clienteRef || ('#' + c.id)) + '</b></div>';
-    var op = R.oportunidad ? card('Oportunidad de origen', 'embudo', '<div class="row w"><span class="small" style="flex:1">Entró como cliente desde la oportunidad <b>' + E(R.oportunidad) + '</b>. Ahí están la propuesta, el contrato y su historia comercial.</span><button class="btn sm" data-op="' + E(R.oportunidad) + '">' + IC('flecha', 14) + 'Abrir</button></div>') : '';
-    return sec('s-sede', '<div class="a-g"><div class="col">' + card('La sede', 'ruta', kv) + '</div><div class="col">' + card('Salud del cliente', 'estrella', pilares()) + '<div id="enc-ficha"></div>' + op + '</div></div>');
-  }
-  function sContratado() {
-    return sec('s-contratado', '<div class="a-g"><div class="col">' + (window.MC49 ? MC49.card(R.cliente, corto(R.cliente.nombre)) : '') + '</div><div class="col"><div id="rep-box"></div></div></div>');
-  }
+  function sec(id, html) { return '<section class="hj-s ' + HOJAS.fam(id) + (ACT === id ? ' ab' : '') + '" id="' + id + '">' + html + '</section>'; }
   function tablaRec(V) {
     return '<div class="tbw"><table class="tb"><thead><tr><th>FECHA</th><th class="r">KG</th><th>RECIBO</th><th>ACTA</th><th>RESPONSABLE</th></tr></thead><tbody>' +
       V.map(function (v) { return '<tr><td>' + E(MK.fecha(v.fecha)) + '</td><td class="r num"><b>' + kgN(v.kg) + '</b></td><td><a href="Recibo.html?p=recibo&id=' + encodeURIComponent(v.recibo) + '" target="_blank" rel="noopener">' + E(v.recibo) + '</a></td><td>' + E(v.acta || '—') + '</td><td>' + E(v.responsable || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  }
-  function sRecolecciones() {
-    var c = R.cliente, d = R.datos, V = R.servicio.visitas || [];
-    var lista = V.length ? tablaRec(V.slice(0, 5)) + (V.length > 5 ? mas(V.length, 5, V.length >= 30 ? 'Ver las 30 más recientes' : 'Ver las ' + V.length + ' recolecciones', 'rec') : '<div class="small muted" style="margin-top:8px">El recibo se abre tal como lo ve el cliente.</div>') : MK.vacio('Sin recolecciones registradas.');
-    var srv = '<div class="kv"><span>Frecuencia</span><b>' + E(titulo(c.frecuencia) || '—') + '</b>' +
-      '<span>Última recolección</span><b>' + (/^\d{4}-/.test(c.ultimaVisita || '') ? E(MK.fechaLarga(c.ultimaVisita)) : '—') + '</b>' +
-      '<span>Próxima visita</span><b>' + (/^\d{4}-/.test(c.proximaVisita || '') ? E(MK.fechaLarga(c.proximaVisita)) + ' <span class="muted small">(' + E(MK.cuando(c.proximaVisita)) + ')</span>' + (c.vencimiento && c.proximaVisita > c.vencimiento ? ' <span class="tag t-warn">después del vencimiento</span>' : '') : '—') + '</b>' +
-      '<span>Últimos 90 días</span><b class="num">' + N(c.kg90, 1) + ' kg en ' + c.visitas90 + ' visitas</b><span>Kg por visita (ficha)</span><b>' + E(d.kg || '—') + '</b>' +
-      (d.diasAtraso ? '<span>Atraso</span><b style="color:var(--bad)">' + E(d.diasAtraso) + ' días</b>' : '') + '</div>' +
-      '<p class="small muted" style="margin-top:10px">La programación de las visitas la lleva Logística.</p>';
-    return sec('s-rec', '<div class="a-g"><div class="col">' + card('Recolecciones', 'camion', grafico() + '<div style="margin-top:12px">' + lista + '</div>') + '</div><div class="col">' + card('Servicio', 'calendario', srv) + '</div></div>');
   }
   function tablaFact(F) {
     return '<div class="tbw"><table class="tb"><thead><tr><th>FACTURA</th><th>FECHA</th><th>VENCE</th><th class="r">TOTAL</th><th class="r">SALDO</th><th>ESTADO</th></tr></thead><tbody>' +
@@ -560,36 +543,6 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   }
   function tablaPagos(P) {
     return '<div class="tbw"><table class="tb"><thead><tr><th>FECHA</th><th>FACTURA</th><th class="r">MONTO</th></tr></thead><tbody>' + P.map(function (x) { return '<tr><td>' + E(MK.fechaCorta(x.fecha)) + '</td><td class="num">' + E(x.factura) + '</td><td class="r num">' + D(x.monto) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  }
-  function sCuenta() {
-    var c = R.cliente, d = R.datos, k = R.cobros, F = k.facturas || [], P = k.pagos || [], S = sedes(), up = P[0], nv = F.filter(function (f) { return f.vencida; }).length;
-    var tira = '<div class="hj-strip">' + IC('edificio', 18) + '<div class="tx">Factura a <b>' + E(c.razon || nomEmpresa()) + '</b> · ' + E(c.ruc ? 'RUC ' + c.ruc + dvTx() : 'sin RUC') + ' · ' + E(titulo(d.facturacion) || 'facturación sin definir') +
-      (S.length ? '. ' + (planCompartido() ? 'Sus ' + S.length + ' sedes comparten el plan de la empresa.' : 'Cada sede con su propio plan.') : '.') + '</div>' + (S.length ? '<a href="#" data-emp>Ver la empresa</a>' : '') + '</div>';
-    var cob = '<div class="grid g4 rj-kpi" style="margin-bottom:12px"><div class="kpi"><b class="num">' + D(k.saldo) + '</b><span>Saldo</span></div><div class="kpi"><b class="num"' + (k.vencido > 0 ? ' style="color:var(--bad)"' : '') + '>' + D(k.vencido) + '</b><span>Vencido</span></div>' +
-      '<div class="kpi"><b class="num"' + (nv ? ' style="color:var(--bad)"' : '') + '>' + nv + '</b><span>Facturas vencidas</span></div><div class="kpi"><b class="num">' + (up ? D(up.monto) : '—') + '</b><span>Último pago' + (up ? ' · ' + E(MK.fechaCorta(up.fecha)) : '') + '</span></div></div>' +
-      (k.puntualidad && k.puntualidad.pagadas ? '<div class="small" style="margin-bottom:10px;padding:8px 10px;background:#f4f7fb;border-radius:9px"><b>' + (k.puntualidad.pagaTarde ? 'Suele pagar tarde' : 'Paga a tiempo') + ':</b> de ' + k.puntualidad.pagadas + ' facturas pagadas en el último año, ' + (k.puntualidad.pagadas - k.puntualidad.tarde) + ' a tiempo' + (k.puntualidad.tarde ? ' y ' + k.puntualidad.tarde + ' tarde (' + k.puntualidad.diasTarde + ' días en promedio)' : '') + '.</div>' : '') +
-      (F.length ? tablaFact(F.slice(0, 3)) : MK.vacio('Sin facturas registradas.')) +
-      (F.length > 3 || P.length ? '<div class="hj-mas"><button class="btn sm" data-lado="cob">Ver todas las facturas y pagos' + IC('flecha', 14) + '</button>' + (F.length > 3 ? '<span class="small muted">Aquí, las 3 últimas</span>' : '') + '</div>' : '') +
-      '<div class="row w" style="margin-top:12px;gap:8px"><span class="small muted" style="flex:1;min-width:200px">Solo lectura: los cobros los lleva el módulo de Cobros. Si hablas con el cliente sobre un pago, déjalo anotado.</span><button class="btn sm" data-gc>' + IC('telefono', 14) + 'Registrar gestión de cobro</button></div>';
-    return sec('s-cuenta', tira + pContrato() + '<div style="margin-top:14px">' + card('Cobros de esta sede', 'moneda', cob) + '</div>');
-  }
-  function sContactos() {
-    var C = R.contactos || [], n = R.tareas.filter(function (t) { return t.estado === 'pendiente'; }).length, nl = (R.linea || []).length;
-    var l = C.map(function (k, i) {
-      var t = k.celular || k.telefono, okT = t && t.replace(/\D/g, '').length >= 7;
-      return '<div class="ct"><span class="av">' + E(MK.ini(k.nombre)) + '</span><div class="tx"><b>' + E(k.nombre) + (k.principal ? ' <span class="tag t-info" style="padding:0 6px">Principal</span>' : '') + (k.deFicha ? ' <span class="tag t-gris" style="padding:0 6px">de la ficha</span>' : '') + '</b><small>' + E(k.cargo || '—') + '</small>' +
-        '<small>' + E([k.celular, k.telefono && k.telefono !== k.celular ? k.telefono : '', k.correo].filter(Boolean).join(' · ') || 'Sin teléfono ni correo') + '</small>' + (k.notas ? '<small style="margin-top:3px">' + E(k.notas) + '</small>' : '') + '</div>' +
-        '<div class="bts">' + (okT ? '<a class="btn sm gh" title="Llamar" data-ll="' + i + '" href="tel:' + E(t.replace(/[^\d+]/g, '')) + '">' + IC('telefono', 15) + '</a><button class="btn sm gh" title="WhatsApp" data-wa="' + i + '">' + IC('whatsapp', 15) + '</button>' : '') +
-        (k.correo ? '<button class="btn sm gh" title="Correo" data-ml="' + i + '">' + IC('correo', 15) + '</button>' : '') +
-        '<button class="btn sm gh" title="Editar" data-ec="' + i + '">' + IC('lapiz', 15) + '</button>' + (k.id ? '<button class="btn sm gh" title="Borrar" data-bc="' + i + '">' + IC('basura', 15) + '</button>' : '') + '</div></div>';
-    }).join('');
-    return sec('s-contactos', '<div class="a-g"><div class="col">' + card('Contactos', 'personas', (l || MK.vacio('Sin contactos registrados.')) + '<button class="btn sm" data-nc style="margin-top:8px">' + IC('mas', 14) + 'Agregar contacto</button>' +
-        '<p class="small muted" style="margin-top:8px">El contacto «de la ficha» es el que usan Logística y Cobros. Si lo editas aquí queda como contacto del CRM; para cambiar el de la ficha usa «Editar ficha».</p>') +
-        card('Tareas' + (n ? ' · ' + n + ' pendiente' + (n > 1 ? 's' : '') : ''), 'tarea', tareas()) + '</div>' +
-      '<div class="col">' + card('Actividad reciente<span class="sp"></span><button class="btn sm pri" data-ra>' + IC('mas', 14) + 'Registrar</button>', 'reloj', linea(5) + mas(nl, 5, 'Ver toda la actividad', 'act')) + '</div></div>');
-  }
-  function sDocs() {
-    return sec('s-docs', '<div class="a-g"><div class="col"><div id="hj-prop"></div></div><div class="col">' + pDocumentos() + '</div></div>');
   }
 
   /* ── «Ver todas»: la lista completa en la ventana de al lado (la hoja no pierde su lugar) ── */
@@ -623,19 +576,11 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   function foto() {
     var id = R.cliente.id;
     MK.api('api_fotoLocalVer', MK.pin, id).then(function (r) {
-      var el = document.getElementById('hj-foto'); if (!el || !r || !r.ok || R.cliente.id !== id) return;
-      var g = !r.url && r.google && r.google.url ? r.google : null, url = r.url || (g ? g.url : '');
-      FOTO = { url: url };
-      var autor = g && (g.autor || [])[0] && g.autor[0].nombre ? g.autor[0].nombre : '';
-      if (url) {
-        el.innerHTML = '<button type="button" class="ph" data-verfoto title="Ver grande"><img alt="La entrada de ' + E(corto(R.cliente.nombre)) + '" src="' + E(url) + '">' + (g ? '<span class="g-tag">Foto de Google</span>' : '') + '</button>' +
-          '<small>' + (g ? 'De Google' + (autor ? ' · ' + E(autor) : '') + '. Es la misma de la ficha de Logística.' : 'La entrada' + (r.por ? ' · la tomó ' + E(r.por) : '') + (r.en ? ' el ' + E(MK.fechaCorta(r.en)) : '')) + '</small>';
-      } else {
-        el.innerHTML = '<div class="ph">' + IC('edificio', 28) + '</div><small>' + (r.pedida ? 'Sin foto todavía: Logística ya se la pidió al conductor.' : 'Sin foto de la entrada. La pide Logística.') + '</small>';
-      }
-      var v = el.querySelector('[data-verfoto]'); if (v) v.onclick = function () { MK.hoja('<h2>La entrada · ' + E(corto(R.cliente.nombre)) + '</h2><img alt="" src="' + E(url) + '" style="width:100%;border-radius:12px;margin-top:10px">' + (g ? '<p class="small muted">Foto de Google' + (autor ? ' · ' + E(autor) : '') + '</p>' : '') + '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cerrar</button></div>', { ancha: true }); };
-      var bf = document.getElementById('hj-bar-f'); if (bf && url) bf.innerHTML = '<img alt="" src="' + E(url) + '">';
-    }, function () { var el = document.getElementById('hj-foto'); if (el) el.querySelector('small').textContent = 'No se pudo traer la foto.'; });
+      if (!r || !r.ok || R.cliente.id !== id) return;
+      var g = !r.url && r.google && r.google.url ? r.google : null, autor = g && (g.autor || [])[0] ? g.autor[0].nombre : ''; FOTO = { url: r.url || (g ? g.url : ''), g: g, autor: autor };
+      HOJAS.foto(FOTO.url, g ? 'Foto de Google' + (autor ? ' · ' + autor : '') : r.por ? 'La tomó ' + r.por + (r.en ? ' el ' + MK.fechaCorta(r.en) : '') : '', r.pedida, r.punto);
+      [].forEach.call(document.querySelectorAll('[data-verfoto]'), function (v) { v.onclick = function () { MK.hoja('<h2>La entrada · ' + E(corto(R.cliente.nombre)) + '</h2><img alt="" src="' + E(FOTO.url) + '" style="width:100%;border-radius:12px;margin-top:10px">' + (g ? '<p class="small muted">Foto de Google' + (autor ? ' · ' + E(autor) : '') + '</p>' : '') + '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cerrar</button></div>'); }; });
+    }, function () {});
   }
 
   /* ── cambiar el nombre de la sede: «EMPRESA - Sede». El servidor guarda el anterior como nombre de recibo.
@@ -705,18 +650,6 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     };
   }
 
-  /* ── «Lo contratado»: la cifra de arriba y el aviso cuando la ficha está sin confirmar (lo avisa MC49 al cargar) ── */
-  window.addEventListener('mc49:ficha', function (ev) {
-    var X = ev.detail || {}, f = X.ficha || {}, sv = window.MC49 ? MC49.servTx(f.servicios) : [];
-    var cf = document.getElementById('hj-f-con');
-    if (cf) cf.innerHTML = '<span>LO CONTRATADO</span><b>' + E(sv.join(' + ') || 'Nada marcado') + '</b><small>' + (f.revisado ? 'confirmado' : '<b style="display:inline;font-size:12px;color:#8a5a00">sin confirmar</b>') + '</small>';
-    var av = document.getElementById('hj-avc');
-    if (av) av.innerHTML = f.revisado ? '' : '<div class="alerta am">' + IC('alerta', 20) + '<div class="tx"><b>«Lo contratado» de esta sede está sin confirmar</b>Mientras no se confirme, el portal la toma solo con recolección de peligrosos: si el cliente pide fumigación u otro servicio, le sale como «¿Desea contratarlo?» y llega a Mercadeo como adicional.</div>' +
-      (X.puede ? '<div class="ac"><button class="btn sm pri" data-mc49="editar">' + IC('check', 14) + 'Confirmar ahora</button><button class="btn sm" data-ir="s-contratado">Ver</button></div>' : '') + '</div>';
-    if (av) [].forEach.call(av.querySelectorAll('[data-ir]'), function (b) { b.onclick = function () { irA(b.getAttribute('data-ir')); }; });
-  });
-
-
   /* ═══ api 3.56 · «Cobro y certificados»: la regla de la empresa (factura y documentos) y las reglas de cobro de cada sede ═══
      Las reglas de cobro (plan, por kilo, servicio; ITBMS, retención, forma de pago) son de todos los clientes.
      La facturación y los documentos solo se eligen con varias sedes; con una sede son automáticos.
@@ -760,7 +693,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     var S = ccSedes(), multi = ccMulti(), r = ccRegla(), ed = puedeEditar();
     var yo = S.filter(function (s) { return s.id === String(R.cliente.id); })[0] || S[0];
     if (!yo) return '';
-    var head = function (bt) { return '<div class="card cc" id="cc"><h3>' + IC('moneda', 16) + 'Cobro y certificados<span class="sp"></span>' + (ed && bt ? '<button class="btn sm pri" data-cobro>' + bt + '</button>' : '') + '</h3>'; };
+    var head = function (bt) { return '<div class="card cc" id="cc"><h3>' + IC('moneda', 16) + (emp ? 'La regla de la empresa' : 'Cobro y certificados') + '<span class="sp"></span>' + (ed && bt ? '<button class="btn sm pri" data-cobro>' + bt + '</button>' : '') + '</h3>'; };
     /* una sede: la factura y los documentos son automáticos; solo se confirman las reglas de cobro */
     if (!multi) {
       var ok1 = yo.regla && yo.regla.conf;
@@ -899,32 +832,6 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   }
 
   /* ── «Toda la empresa»: sus sedes, sus cifras y la empresa. Sin fotos ── */
-  function pEmpresa() {
-    var c = R.cliente, d = R.datos, S = sedes(), suma = function (k) { return S.reduce(function (a, x) { return a + (Number(x[k]) || 0); }, 0); };
-    var fueraS = function (x) { return ['mora', 'pausa', 'cierre', 'retiro'].indexOf(String(x.situacion || '').toLowerCase()) >= 0; };
-    var act = S.filter(function (x) { return !fueraS(x); }).length, venc = suma('vencido');
-    var kp = (R.contactos || []).filter(function (k) { return k.principal; })[0];
-    var filas = S.map(function (x) {
-      var n = (x.situacion === 'cierre' || x.situacion === 'retiro') ? ['De baja', 'gris'] : (NIV[(x.salud || {}).nivel] || NIV.sano);
-      return '<tr data-sede="' + E(x.id) + '" style="cursor:pointer"><td><b>' + E(corto(x.nombre)) + '</b><small>' + E(titulo(x.region) || x.nombre) + '</small></td><td id="emp-lc-' + E(x.id) + '"><span class="small muted">…</span></td><td>' + E(titulo(x.frecuencia) || '—') + '</td><td class="r num">' + kgN(x.kgMes) + '</td><td>' + E(fc(x.proximaVisita)) + '</td><td class="r num">' + (x.saldo ? D(x.saldo) : '—') + '</td><td><span class="tag t-' + n[1] + '">' + n[0] + '</span></td></tr>';
-    }).join('');
-    return '<div class="a-head hj-h">' + lineaEmpresa(false) + '<div class="hj-tit" style="margin-top:8px"><div class="hname">' + E(nomEmpresa()) + '</div>' + (puedeEditar() ? '<button class="btn sm pri" data-edemp>' + IC('lapiz', 14) + 'Editar la empresa</button>' : '') + '</div>' +
-      '<div class="row w" style="margin-top:8px;gap:6px">' + (d['inicio recoleccion'] ? '<span class="tag t-info">Cliente desde ' + E(MK.mesNombre(String(d['inicio recoleccion']).slice(0, 7))) + '</span>' : '') + '<span class="tag t-ok">' + act + ' de ' + S.length + ' sedes activas</span>' + tagTarde() + '</div>' +
-      '<div class="hj-ver">' + selector(false) + '</div></div>' +
-      '<div class="hj-f"><div><span>SEDES</span><b class="num">' + S.length + '</b><small>' + (act === S.length ? 'todas activas' : (S.length - act) + ' fuera de servicio') + '</small></div>' +
-      '<div><span>KILOS AL MES</span><b class="num">' + kgN(suma('kgMes')) + ' kg</b><small>entre todas' + (planCompartido() ? ' · plan de ' + N(c.planKg) + ' kg' : '') + '</small></div>' +
-      '<div><span>SALDO DE LA EMPRESA</span><b class="num">' + D(suma('saldo')) + '</b><small>' + (venc > 0 ? '<b style="display:inline;font-size:12px;color:var(--bad)">' + D(venc) + ' vencido</b>' : 'nada vencido') + '</small></div>' +
-      '<div id="emp-pc"><span>POR CONFIRMAR</span><b>…</b><small>sedes con «Lo contratado» sin confirmar</small></div></div>' +
-      '<div style="margin-top:14px">' + pCobro(true) + '</div>' +   // api 3.56
-      '<div style="margin-top:14px">' + card('Sus sedes<span class="sp"></span><button class="btn sm" data-mc49="sucursal" id="emp-suc" hidden>' + IC('mas', 14) + 'Agregar sede</button>', 'edificio',
-        '<div class="tbw"><table class="tb suc"><thead><tr><th>SEDE</th><th>LO CONTRATADO</th><th>FRECUENCIA</th><th class="r">KG/MES</th><th>PRÓXIMA</th><th class="r">SALDO</th><th>SALUD</th></tr></thead><tbody>' + filas +
-        '<tr><td><b>Total</b></td><td></td><td></td><td class="r num"><b>' + kgN(suma('kgMes')) + '</b></td><td></td><td class="r num"><b>' + D(suma('saldo')) + '</b></td><td></td></tr></tbody></table></div>' +
-        '<p class="small muted" style="margin-top:8px">Toque una sede para abrir su hoja.</p>') + '</div>' +
-      '<div class="a-g" style="margin-top:14px"><div class="col">' + card('La empresa' + (puedeEditar() ? '<span class="sp"></span><button class="btn sm" data-edemp>' + IC('lapiz', 14) + 'Editar</button>' : ''), 'edificio', '<div class="kv"><span>Nombre comercial</span><b>' + E(nomEmpresa()) + '</b><span>Razón social</span><b>' + E(c.razon || '—') + '</b><span>RUC / DV</span><b class="num">' + E((c.ruc || '—') + dvTx()) + '</b>' +
-        '<span>Facturación</span><b>' + (ccRegla() ? (ccRegla().fact === 'una' ? 'Agrupada' : 'Por sede') + ' <span class="small muted">· ver «Cobro y certificados»</span>' : E(titulo(d.facturacion) || '—')) + '</b><span>Plan</span><b>' + (planCompartido() ? 'Compartido: ' + N(c.planKg) + ' kg · ' + D(c.planCosto) : 'Cada sede con su plan') + '</b>' +
-        '<span>Contacto principal</span><b>' + E(kp ? [kp.nombre, kp.cargo, kp.celular || kp.telefono].filter(Boolean).join(' · ') : [c.contacto, c.telefono].filter(Boolean).join(' · ') || '—') + '</b></div>') + '</div>' +
-      '<div class="col"><div hidden>' + (window.MC49 ? MC49.card(c, corto(c.nombre)) : '') + '</div>' + card('Accesos al portal', 'persona', '<p class="small muted">Quién entra al portal por cada sede, y si alguien administra varias, se ve y se da en Configuración › Portal de clientes.</p>') + '</div></div>';
-  }
   function cargarEmpresa() {
     var S = sedes(), sin = 0, van = 0;
     S.forEach(function (x) {
@@ -933,9 +840,8 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
         if (r && r.ok) {
           var f = r.ficha || {}; if (!f.revisado) sin++;
           if (td) td.innerHTML = MC49.servTx(f.servicios).map(function (t) { return '<span class="tag ' + (/Fumig/.test(t) ? 't-ok' : 't-info') + '">' + E(t) + '</span> '; }).join('') + (f.revisado ? '' : '<span class="tag t-warn">sin confirmar</span>');
-          var b = document.getElementById('emp-suc'); if (b && r.puede) b.hidden = false;
         } else if (td) td.innerHTML = '<span class="small muted">—</span>';
-        var pc = document.getElementById('emp-pc'); if (pc && van === S.length) pc.querySelector('b').textContent = sin;
+        if (van === S.length && VISTA === 'empresa') EMPRESA.sinConfirmar(sin);
       }, function () { van++; });
     });
   }
@@ -1006,17 +912,12 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   }
   function pPropuestas(p) {
     if (!p) return;
-    p.innerHTML = '<div class="card"><div class="cargando">Buscando sus propuestas…</div></div>';
+    p.innerHTML = HOJAS.tit('Propuestas', 'Buscando…');
     MK.api('api_propuestasCliente', MK.pin, R.cliente.id).then(function (r) {
       if (!document.body.contains(p)) return;
       if (!r || !r.ok) { p.innerHTML = '<div class="aviso rj">' + E((r && r.error) || 'No se pudo cargar.') + '</div>'; return; }
       var L = r.propuestas || [];
-      p.innerHTML = '<div class="card"><h3>' + IC('documento', 16) + 'Propuestas<span class="sp"></span>' + (puedeEditar() ? '<button class="btn sm pri" id="pp-nueva">' + IC('mas', 14) + 'Nueva propuesta</button>' : '') + '</h3>' +
-        (L.length ? '<div class="tbw"><table class="tb"><thead><tr><th>Propuesta</th><th>Tipo</th><th>Etapa</th><th class="r">Valor al mes</th><th>Fecha</th><th></th></tr></thead><tbody>' + L.map(function (x) {
-          return '<tr><td><b>' + E(x.cod) + '</b><small style="display:block">' + E(x.empresa) + '</small></td><td>' + (x.gran && x.sedes >= 2 ? '<span class="tag t-info">Cuenta con ' + x.sedes + ' sedes</span>' : '<span class="tag t-gris">Un punto</span>') + ((x.kgMes || 0) >= 100 ? ' <span class="tag t-ok">Gran generador</span>' : '') + '</td>' +
-            '<td>' + MK.ETAPA_TAG(x.estado) + '</td><td class="r num">' + D(x.valor) + '</td><td>' + E(x.fecha ? MK.fecha(x.fecha) : '—') + '</td>' +
-            '<td style="white-space:nowrap">' + (x.gran ? '<a class="btn sm" href="MerCuenta.html?id=' + encodeURIComponent(x.cod) + '">Cuenta</a> ' : '') + '<a class="btn sm" href="MerOportunidad.html?id=' + encodeURIComponent(x.cod) + '">Ficha</a></td></tr>';
-        }).join('') + '</tbody></table></div>' : MK.vacio('Todavía no tiene propuestas registradas en el sistema.')) + '</div>';
+      p.innerHTML = HOJAS.propuestas(L);
       var b = document.getElementById('pp-nueva'); if (b) b.onclick = nuevaPropuesta;
     }, function (e) { p.innerHTML = '<div class="aviso rj">' + E(e.message) + '</div>'; });
   }
@@ -1064,35 +965,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
       ['VISITAS', col(s.visitas), s.visitas === 'ok' ? 'Al día' : 'Atrasada', s.visitas === 'ok' ? (/^\d{4}-/.test(c.ultimaVisita || '') ? 'Última ' + MK.fechaCorta(c.ultimaVisita) : 'Sin visitas registradas') : mot(/atrasada/)]
     ];
     if (c.diasVence === null) P[2][1] = 'gris';
-    return '<div class="pil">' + P.map(function (x) { return '<div><span class="h"><span class="dot d-' + x[1] + '"></span>' + x[0] + '</span><b>' + E(x[2]) + '</b><small>' + E(x[3]) + '</small></div>'; }).join('') + '</div>' +
-      (s.accion ? '<div class="small" style="margin-top:10px;padding:8px 10px;background:#f4f7fb;border-radius:9px"><b>Sugerido:</b> ' + E(s.accion) + ' · ' + s.puntos + ' de 100 puntos</div>' : '');
-  }
-  function grafico() {
-    var c = R.cliente, S = R.servicio.porMes || [], pc = planCompartido();
-    if (!S.length) return MK.vacio('Sin recolecciones registradas.');
-    var plan = pc ? 0 : (c.planKg || 0);
-    var W = window.innerWidth < 600 ? 360 : 600, H = window.innerWidth < 600 ? 190 : 200, pl = 40, pb = 26, pt = 18, max = Math.max.apply(null, S.map(function (x) { return x.kg; }).concat([plan, 1])) * 1.15;
-    var bw = (W - pl - 10) / S.length, y = function (v) { return pt + (H - pt - pb) * (1 - v / max); };
-    var g = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Kilos recolectados por mes">';
-    [0, 0.5, 1].forEach(function (fr) { var yy = y(max / 1.15 * fr); g += '<line x1="' + pl + '" x2="' + (W - 6) + '" y1="' + yy + '" y2="' + yy + '" stroke="#eef1f5"/>'; if (fr) g += '<text x="' + (pl - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11" fill="#8a96a8">' + N(max / 1.15 * fr) + '</text>'; });
-    g += '<text x="' + (pl - 6) + '" y="' + (y(0) + 4) + '" text-anchor="end" font-size="11" fill="#8a96a8">0</text>';
-    S.forEach(function (s, i) {
-      var x = pl + i * bw + bw * .22, w = bw * .56, dentro = plan ? Math.min(s.kg, plan) : s.kg, sobre = plan ? Math.max(0, s.kg - plan) : 0;
-      var enc = i === S.length - 1 && s.mes === MK.hoy.slice(0, 7);
-      g += '<g class="bar"><title>' + MK.mesNombre(s.mes) + ': ' + kgN(s.kg) + ' kg en ' + s.visitas + ' visita' + (s.visitas === 1 ? '' : 's') + (plan ? (s.kg > plan ? ' · ' + kgN(s.kg - plan) + ' kg sobre el plan' : ' · ' + kgN(plan - s.kg) + ' kg bajo el plan') : '') + (enc ? ' (mes en curso)' : '') + '</title>';
-      g += '<rect x="' + (pl + i * bw) + '" y="' + pt + '" width="' + bw + '" height="' + (H - pt - pb) + '" fill="transparent"/>';
-      if (s.kg > 0) {
-        g += '<rect class="v" x="' + x + '" y="' + y(dentro) + '" width="' + w + '" height="' + Math.max(0, y(0) - y(dentro)) + '" rx="3" fill="#14306b"' + (enc ? ' fill-opacity=".55"' : '') + '/>';
-        if (sobre > 0) g += '<rect class="v" x="' + x + '" y="' + y(s.kg) + '" width="' + w + '" height="' + Math.max(0, y(plan) - y(s.kg) - 2) + '" rx="3" fill="#3b6fd4"' + (enc ? ' fill-opacity=".55"' : '') + '/>';
-        g += '<text x="' + (x + w / 2) + '" y="' + (y(s.kg) - 5) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#0f2140">' + kgN(s.kg) + '</text>';
-      }
-      g += '<text x="' + (x + w / 2) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="11" fill="#667489">' + MK.MESES[Number(s.mes.slice(5, 7)) - 1] + (enc ? '*' : '') + '</text></g>';
-    });
-    if (plan) g += '<line x1="' + pl + '" x2="' + (W - 6) + '" y1="' + y(plan) + '" y2="' + y(plan) + '" stroke="#0f2140" stroke-width="1.5" stroke-dasharray="5 4"/>';
-    g += '</svg>';
-    var tot = S.reduce(function (a, s) { return a + s.kg; }, 0), vis = S.reduce(function (a, s) { return a + s.visitas; }, 0);
-    return '<div class="chart">' + g + '</div><div class="leyenda"><span><i style="background:#14306b"></i>' + (plan ? 'Dentro del plan' : 'Kilos del mes') + '</span>' + (plan ? '<span><i style="background:#3b6fd4"></i>Sobre el plan</span><span><i class="pl"></i>Plan: ' + N(plan) + ' kg</span>' : (pc ? '<span>Plan compartido de la cuenta: ' + N(c.planKg) + ' kg</span>' : '')) +
-      '<span style="margin-left:auto">Últimos ' + S.length + ' meses: <b class="num" style="color:var(--ink)">' + N(tot) + ' kg</b> en ' + vis + ' visitas' + (S[S.length - 1].mes === MK.hoy.slice(0, 7) ? ' · * mes en curso' : '') + '</span></div>';
+    return P;
   }
   var TIPO_IC = { llamada: 'telefono', whatsapp: 'whatsapp', correo: 'correo', visita: 'visita', reunion: 'reunion', nota: 'nota', tarea: 'tarea' };
   function sisTipo(a) { var t = a.texto || ''; return /^Recolecci/.test(t) ? ['camion', 'Recolección', 'serv'] : /^Factura/.test(t) ? ['documento', 'Factura', 'cob'] : /^Pago/.test(t) ? ['moneda', 'Pago', 'cob'] : ['sistema', 'Sistema', 'otro']; }
@@ -1117,75 +990,10 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     }).join('') || '<div class="small muted" style="padding:6px 0">Sin tareas.</div>') +
       '<button class="btn sm" data-nt style="margin-top:8px">' + IC('mas', 14) + 'Nueva tarea</button>';
   }
-  function ident() {
-    var c = R.cliente, d = R.datos;
-    return '<div class="kv"><span>Razón social</span><b>' + E(c.razon || '—') + '</b><span>RUC / DV</span><b class="num">' + E(c.ruc || '—') + (d.dv !== '' && d.dv != null ? ' · DV ' + E(d.dv) : '') + '</b>' +
-      '<span>Dirección</span><b>' + E(d.direccion || '—') + '</b><span>Región</span><b>' + E(titulo(c.region) || '—') + '</b>' +
-      '<span>Cliente desde</span><b>' + (d['inicio recoleccion'] ? E(MK.fechaLarga(d['inicio recoleccion'])) : '—') + '</b><span>N.º de cliente</span><b>' + E(d.clienteRef || ('#' + c.id)) + '</b></div>' +
-      '<div class="dgrp">FACTURACIÓN</div><div class="kv"><span>Modo</span><b>' + E(titulo(d.facturacion) || '—') + '</b><span>Envío de recibos</span><b>' + E(titulo(d.canal) || '—') + (c.correo ? ' · ' + E(c.correo) : '') + '</b>' +
-      '<span>Retiene ITBMS</span><b>' + E(d['retiene itbms'] ? titulo(d['retiene itbms']) : 'No') + '</b><span>Cartera</span><b>' + E(titulo(d['tipo cartera']) || 'Recurrente') + '</b>' +
-      (d.modalidad ? '<span>Modalidad</span><b>' + E(titulo(d.modalidad)) + '</b>' : '') + '</div>';
-  }
 
   /* ── piezas de «Cuenta y contrato» ── */
-  function pContrato() {
-    var c = R.cliente, d = R.datos, H = R.historial || [], pc = planCompartido();
-    var sugPlan = c.salud && c.salud.kilos === 'crecer' ? Math.ceil(c.kgMes * 1.1 / 5) * 5 : (c.salud && c.salud.kilos === 'ojo' && c.kgMes > 0 && !pc ? Math.max(5, Math.ceil(c.kgMes * 1.2 / 5) * 5) : c.planKg);
-    var prom = (R.servicio.porMes || []).filter(function (s) { return s.mes !== MK.hoy.slice(0, 7); }), pm = prom.length ? prom.reduce(function (a, s) { return a + s.kg; }, 0) / prom.length : c.kgMes;
-    var ren = '<div class="small">Volumen real: <b>' + kgN(c.kgMes) + ' kg al mes</b> (90 días) · <b>' + kgN(pm) + ' kg</b> de promedio en los meses cerrados, contra un plan de <b>' + N(c.planKg) + ' kg</b>' + (pc ? ' de toda la cuenta' : '') + '. Hoy paga ' + D(c.planCosto) + '.</div>' +
-      '<div class="ren"><div><span>PLAN ACTUAL</span><b class="num">' + N(c.planKg) + ' kg</b><small>' + D(c.planCosto) + ' · ' + E(titulo(c.frecuencia)) + '</small></div>' +
-      '<div><span>KILOS REALES</span><b class="num">' + kgN(c.kgMes) + ' kg</b><small>' + (c.planKg && !pc ? Math.round(c.kgMes / c.planKg * 100) + ' % del plan' : 'promedio mensual') + '</small></div>' +
-      '<div class="on"><span>SUGERIDO</span><b class="num">' + (sugPlan !== c.planKg ? N(sugPlan) + ' kg' : 'Mismo plan') + '</b><small>' + E(sugerencia()) + '</small></div></div>' +
-      '<div class="row w"><span class="small muted" style="flex:1;min-width:200px">' + (c.vencimiento ? (c.diasVence < 0 ? 'Venció el ' : 'Vence el ') + E(MK.fechaLarga(c.vencimiento)) + '.' : 'La ficha no tiene fecha de vencimiento: ponla en «Editar ficha» para que avise a tiempo.') + '</span>' +
-      '<button class="btn sm" data-rt>' + IC('tarea', 14) + 'Crear tarea de renovación</button><button class="btn sm pri" data-rm>' + IC('correo', 14) + 'Mensaje de renovación</button></div>';
-    var planKv = '<div class="kv"><span>Frecuencia</span><b>' + E(titulo(d.frecuencia) || '—') + '</b><span>Costo del plan</span><b class="num">' + (d['plan costo'] !== '' ? D(d['plan costo']) : '—') + '</b><span>Kg incluidos</span><b class="num">' + (d['plan kg'] !== '' ? N(d['plan kg']) + ' kg' : '—') + '</b>' +
-      '<span>Kg adicional</span><b class="num">' + (d['tarifa kg adic'] !== '' ? D(d['tarifa kg adic']) : '—') + '</b><span>Visita adicional</span><b class="num">' + (d['tarifa visita adic'] !== '' ? D(d['tarifa visita adic']) : '—') + '</b>' +
-      '<span>Modalidad</span><b>' + E(titulo(d.modalidad) || 'Plan') + '</b><span>Facturación</span><b>' + E(titulo(d.facturacion) || '—') + '</b></div>' +
-      '<div class="dgrp">HISTORIAL DE PLAN Y TARIFAS<span class="sp"></span>' + (puedeEditar() ? '<a href="#" data-edit style="letter-spacing:0;font-size:12px;font-weight:600">Cambiar plan o tarifas</a>' : '') + '</div>' +
-      (H.length ? '<div class="cl">' + H.slice(0, 3).map(histItem).join('') + '</div>' + mas(H.length, 3, 'Ver todo el historial (' + H.length + ')', 'his')
-        : '<div class="small muted">Sin cambios registrados desde que existe el historial. Los cambios anteriores están en las notas comerciales.</div>') +
-      (d['notas comerciales'] ? '<div class="dgrp">NOTAS COMERCIALES</div><div class="nota">' + E(d['notas comerciales']) + '</div>' : '');
-    var dist = R.distintivo || {}, certs = R.certificados || [];
-    var ent = '<div class="kv"><span>Distintivo</span><div>' + (dist.entregado ? '<span class="tag t-ok">Entregado el ' + E(MK.fechaCorta(dist.entregado)) + '</span>' + (dist.entregadoPor ? ' <span class="small muted">' + E(dist.entregadoPor) + '</span>' : '') : '<span class="tag t-warn">Falta entregar</span>') + '</div></div>' +
-      '<div class="row w" style="margin-top:8px">' + (dist.entregado ? '<button class="btn sm gh" data-dist="0">Desmarcar</button>' : '<button class="btn sm" data-dist="1">' + IC('check', 14) + 'Marcar entregado hoy</button>') + '<a class="btn sm gh" href="MerEntregables.html">' + IC('sello', 14) + 'Certificados y distintivos</a></div>' +
-      '<div class="dgrp">CERTIFICADOS EMITIDOS</div>' + (certs.length ? certs.map(function (x) { return '<div class="dc"><span class="fi">' + IC('sello', 17) + '</span><div class="tx"><b>' + E(x.folio) + '</b><small>' + E(MK.fechaCorta(x.desde)) + ' a ' + E(MK.fechaCorta(x.hasta)) + ' · ' + N(x.totalKg, 1) + ' kg · ' + x.visitas + ' visitas · emitido ' + E(MK.fechaCorta(x.fecha)) + '</small></div><a class="btn sm gh" title="Ver certificado" href="CertificadoVista.html?p=vercert&folio=' + encodeURIComponent(x.folio) + '" target="_blank" rel="noopener">' + IC('ojo', 15) + '</a></div>'; }).join('') : '<div class="small muted">Todavía no se le ha emitido ningún certificado.</div>');
-    return card('Renovación con el volumen real', 'renovar', ren, ' style="margin-bottom:14px"') +
-      '<div class="a-g"><div class="col">' + card('Plan y tarifas', 'billete', planKv) + '</div><div class="col">' +
-      card('Contrato', 'contrato', '<div class="kv"><span>Número</span><b>' + E(d.contrato || '—') + '</b><span>Primera recolección</span><b>' + (d['inicio recoleccion'] ? E(MK.fechaLarga(d['inicio recoleccion'])) : '—') + '</b><span>Vencimiento</span><div>' + (c.vencimiento ? E(MK.fechaLarga(c.vencimiento)) + ' ' + contratoTxt(c).s : '<span class="muted">Sin fecha</span>') + '</div></div>' +
-        (R.oportunidad ? '<div class="row w" style="margin-top:10px"><a class="btn sm" href="Contrato.html?p=contrato&cod=' + encodeURIComponent(R.oportunidad) + '" target="_blank" rel="noopener">' + IC('contrato', 14) + 'Ver el contrato</a><a class="btn sm" href="Propuesta.html?p=propuesta&cod=' + encodeURIComponent(R.oportunidad) + '" target="_blank" rel="noopener">' + IC('documento', 14) + 'Ver la propuesta</a></div>' : '')) +
-      card('Situación comercial', 'alerta', situacion()) + card('Distintivo y certificados', 'sello', ent) + '</div></div>';
-  }
-  function situacion() {
-    var d = R.datos, s = sit(), st = SIT[s] || [titulo(s), 'gris'];
-    var botones = '';
-    if (fuera()) {
-      botones = '<button class="btn sm ok" data-sit="activo">' + IC('renovar', 14) + 'Reactivar el servicio</button>' + (s === 'mora' || s === 'pausa' ? '<button class="btn sm bad" data-sit="cierre">Dar de baja</button>' : '');
-    } else botones = '<button class="btn sm" data-sit="mora">Suspender por mora</button><button class="btn sm" data-sit="pausa">Pausa a solicitud</button><button class="btn sm bad" data-sit="cierre">Dar de baja · cerró</button><button class="btn sm bad" data-sit="retiro">Dar de baja · se retiró</button>';
-    return '<div class="row w"><span class="tag t-' + st[1] + '" style="font-size:13px;padding:4px 10px">' + E(st[0]) + '</span><span class="small muted">Estado operativo (lo calcula el sistema cada noche): <b style="color:var(--ink)">' + E(R.cliente.estado || '—') + '</b></span></div>' +
-      (fuera() ? '<div class="kv" style="margin-top:10px"><span>Desde</span><b>' + E(d['fecha baja'] ? MK.fechaLarga(d['fecha baja']) : '—') + '</b><span>Motivo</span><b>' + E(d['motivo baja'] || '—') + '</b></div>' : '') +
-      (d.estadoPor ? '<div class="small muted" style="margin-top:8px">Último cambio: ' + E(d.estadoPor) + (d.fechaEstado ? ' · ' + E(MK.fechaCorta(d.fechaEstado)) : '') + (d.motivoEstado ? ' · ' + E(d.motivoEstado) : '') + '</div>' : '') +
-      '<div class="sitbx">' + botones + '</div>' +
-      '<p class="small muted" style="margin-top:8px">Esto tiene efecto en la calle: fuera de servicio deja de aparecer en las rutas y el planificador no lo sugiere. <i>Mora</i> es temporal (vuelve si paga); <i>pausa</i> es a pedido del cliente; <i>cierre</i> y <i>retiro</i> son definitivos. Nada se borra: recolecciones, actas, certificados y facturas siguen consultables.</p>';
-  }
-  var TIPOS_DOC = [['contrato', 'Contrato'], ['propuesta', 'Propuesta'], ['adenda', 'Adenda'], ['documento', 'Otro documento']];
+  var TIPOS_DOC = [['contrato', 'Contrato'], ['propuesta', 'Propuesta'], ['adenda', 'Adenda'], ['aviso operacion', 'Aviso de operación'], ['cedula representante', 'Cédula del representante legal'], ['registro publico', 'Registro Público'], ['documento', 'Otro documento']];
   var EST_DOC = { borrador: 't-gris', enviada: 't-info', aceptada: 't-ok', firmada: 't-ok', rechazada: 't-bad', vencida: 't-warn', anulada: 't-gris' };
-  function pDocumentos() {
-    var L = R.documentos || [], grupos = {};
-    L.forEach(function (d) { (grupos[d.tipo] = grupos[d.tipo] || []).push(d); });
-    var h = Object.keys(grupos).map(function (g) {
-      var t = (TIPOS_DOC.filter(function (x) { return x[0] === g; })[0] || [g, titulo(g)])[1];
-      return '<div class="dgrp">' + E(t.toUpperCase()) + '</div>' + grupos[g].map(function (d) {
-        var i = L.indexOf(d);
-        return '<div class="dc"><span class="fi">' + IC(g === 'contrato' ? 'contrato' : 'documento', 17) + '</span><div class="tx"><b>' + E(d.nombre) + '</b><small>v' + d.version + ' · ' + E((d.creadoEn || '').slice(0, 10) ? MK.fechaCorta(d.creadoEn.slice(0, 10)) : '') + (d.creadoPor ? ' · ' + E(d.creadoPor) : '') + (d.notas ? ' · ' + E(d.notas) : '') + '</small></div>' +
-          '<span class="tag ' + (EST_DOC[d.estado] || 't-gris') + '">' + E(titulo(d.estado)) + '</span>' + (d.archivoId || d.enlace ? '<button class="btn sm gh" title="Ver" data-vd="' + i + '">' + IC('ojo', 15) + '</button>' : '') + '</div>';
-      }).join('');
-    }).join('');
-    var certs = R.certificados || [];
-    if (certs.length) h += '<div class="dgrp">CERTIFICADOS EMITIDOS</div>' + certs.map(function (x) { return '<div class="dc"><span class="fi">' + IC('sello', 17) + '</span><div class="tx"><b>' + E(x.folio) + '</b><small>' + E(MK.fechaCorta(x.desde)) + ' a ' + E(MK.fechaCorta(x.hasta)) + ' · ' + N(x.totalKg, 1) + ' kg</small></div><a class="btn sm gh" title="Ver" href="CertificadoVista.html?p=vercert&folio=' + encodeURIComponent(x.folio) + '" target="_blank" rel="noopener">' + IC('ojo', 15) + '</a></div>'; }).join('');
-    if (R.oportunidad) h += '<div class="dgrp">DE LA OPORTUNIDAD ' + E(R.oportunidad) + '</div><div class="dc"><span class="fi">' + IC('documento', 17) + '</span><div class="tx"><b>Propuesta</b><small>La imprimible, con los datos de la oportunidad</small></div><a class="btn sm gh" href="Propuesta.html?p=propuesta&cod=' + encodeURIComponent(R.oportunidad) + '" target="_blank" rel="noopener">' + IC('ojo', 15) + '</a></div>' +
-      '<div class="dc"><span class="fi">' + IC('contrato', 17) + '</span><div class="tx"><b>Contrato</b><small>El imprimible, con los datos de la oportunidad</small></div><a class="btn sm gh" href="Contrato.html?p=contrato&cod=' + encodeURIComponent(R.oportunidad) + '" target="_blank" rel="noopener">' + IC('ojo', 15) + '</a></div>';
-    return card('Documentos', 'documento', (h || MK.vacio('Todavía no hay documentos de este cliente.')) + '<button class="btn sm" data-sd style="margin-top:12px">' + IC('subir', 14) + 'Subir documento</button>');
-  }
 
   /* ── eventos del panel ── */
   function enlazarPanel(p) {
@@ -1264,7 +1072,8 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
       if (w) w.location.href = url; else { var a = document.createElement('a'); a.href = url; a.download = r.nombre || d.nombre; document.body.appendChild(a); a.click(); a.remove(); }
     }, function (e) { MK.ocupado(btn, false); if (w) w.close(); MK.aviso(e.message); });
   }
-  function hojaDocumento() {
+  /* expediente: abrir un archivo para imprimirlo o descargarlo, y armar el PDF con lo elegido */
+  function hojaDocumento(pre) {
     MK.hoja('<h2>Subir documento</h2><p class="muted small">' + E(R.cliente.nombre) + '</p>' +
       '<label class="lb" for="dc-t">TIPO</label><select class="sel" id="dc-t">' + TIPOS_DOC.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') + '</select>' +
       '<label class="lb" for="dc-n">NOMBRE</label><input class="in" id="dc-n" placeholder="Ej.: Contrato firmado 2026">' +
@@ -1275,6 +1084,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
       '<div id="dc-sub"></div><div id="dc-msg" class="small" style="margin-top:8px;color:var(--bad)"></div>' +
       '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="dc-ok">Guardar</button></div>');
     var fi = document.getElementById('dc-f'), nm = document.getElementById('dc-n');
+    if (pre && pre.tipo) { document.getElementById('dc-t').value = pre.tipo; nm.value = pre.nombre; document.getElementById('dc-s').value = 'aceptada'; }
     fi.onchange = function () { if (fi.files[0] && !nm.value.trim()) nm.value = fi.files[0].name.replace(/\.[^.]+$/, ''); };
     document.getElementById('dc-ok').onclick = function () {
       var b = this, msg = document.getElementById('dc-msg'), f = fi.files[0], enl = document.getElementById('dc-e').value.trim();
@@ -1415,6 +1225,7 @@ var MC49 = (function () {
   var FUM = { mes: 'Cada mes', bimestre: 'Cada 2 meses', trimestre: 'Cada 3 meses', semestre: 'Cada 6 meses' };
   function servTx(sv) { var t = []; if (!sv) return t; if (sv.peligrosos) t.push('Peligrosos'); if (sv.solidos) t.push('Sólidos'); if (sv.fumigacion) t.push('Fumigación ' + String(FUM[sv.fumFrec] || 'cada mes').toLowerCase()); return t; }
   var NOM = '';
+  function pon(c, nombre) { CLI = c; NOM = nombre || ''; if (X && X.ficha && X.ficha.clienteId === String(c.id)) pintar(); cargar(); }
   function card(c, nombre) {
     CLI = c; NOM = nombre || ''; setTimeout(cargar, 0);
     return '<div class="card" id="mc49"><h3>' + IC('caja', 16) + titulo() + '</h3><div class="small muted">Cargando…</div></div>';
@@ -1428,6 +1239,7 @@ var MC49 = (function () {
     try { window.dispatchEvent(new CustomEvent('mc49:ficha', { detail: X })); } catch (e) {}   /* api 3.54: la cifra y el aviso de arriba */
     var el = document.getElementById('mc49'); if (!el || !X) return;
     var f = X.ficha;
+    if (el.classList.contains('h-c49')) { el.innerHTML = HOJAS.mc49(X); return; }
     el.innerHTML = '<h3>' + IC('caja', 16) + titulo() + '<span class="sp"></span>' + (X.puede ? '<button class="btn sm" data-mc49="editar">' + IC('lapiz', 13) + (f.revisado ? 'Cambiar' : 'Confirmar') + '</button>' : '') + '</h3>' +
       '<div class="row w" style="gap:6px">' + servTx(f.servicios).map(function (t) { return '<span class="tag ' + (/Fumig/.test(t) ? 't-ok' : 't-info') + '">' + E(t) + '</span>'; }).join('') +
       (f.insumos || []).map(function (i) { return '<span class="tag t-gris">' + E(i.cantidad + ' ' + i.nombre + ' · ' + (i.cadaTxt || '').toLowerCase()) + '</span>'; }).join('') + '</div>' +
@@ -1480,7 +1292,7 @@ var MC49 = (function () {
     };
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-mc49]'); if (!b || !X) return; var a = b.getAttribute('data-mc49'); if (a === 'editar') editar(); else if (a === 'sucursal') sucursal(); });
-  return { card: card, servTx: servTx,
+  return { card: card, pon: pon, servTx: servTx,
     srv: function (id, k, v) { obj(id).sv[k] = v; if (k === 'fumigacion') pintarEd(id, obj(id)); },
     ins: function (id, n, k, v) { obj(id).ins[n][k] = k === 'cantidad' ? Number(v) : v; },
     insMas: function (id) { var C = (X.insumos || [])[0]; if (C) obj(id).ins.push({ catId: C.id, cantidad: 1, cada: 'mes' }); pintarEd(id, obj(id)); },

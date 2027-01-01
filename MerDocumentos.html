@@ -357,11 +357,11 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     var hh = hist.length ? hist.map(function (h) {
       var ic = /envi/i.test(h.que) ? 'correo' : /firm/i.test(h.que) ? 'clip' : /versi/i.test(h.que) ? 'mas' : 'reloj';
       return '<div class="it">' + MK.ic(ic, 14) + '<div><div>' + esc(h.que) + '</div><small class="muted">' + esc(MK.cuando(fDia(h.cuando))) + (String(h.cuando).length > 10 ? ' · ' + esc(String(h.cuando).slice(11, 16)) : '') + (h.quien ? ' · ' + esc(h.quien) : '') + '</small></div></div>';
-    }).join('') : (d.deducido && d.enviadoEn ? '<div class="it">' + MK.ic('correo', 14) + '<div><div>Enviada según la oportunidad' + (d.enviadoA ? ' a ' + esc(d.enviadoA) : '') + '</div><small class="muted">' + esc(MK.fechaLarga(fDia(d.enviadoEn))) + '</small></div></div>' : '<div class="muted small">Todavía no hay movimientos.</div>');
+    }).join('') : (d.deducido && d.enviadoEn ? '<div class="it">' + MK.ic('correo', 14) + '<div><div>Enviada según el prospecto' + (d.enviadoA ? ' a ' + esc(d.enviadoA) : '') + '</div><small class="muted">' + esc(MK.fechaLarga(fDia(d.enviadoEn))) + '</small></div></div>' : '<div class="muted small">Todavía no hay movimientos.</div>');
     var otras = (d.hermanos || []).filter(function (x) { return x !== d; });
 
     root.innerHTML = '<div class="dt-h">' + icD(d, 19) + '<div class="tx"><b>' + esc(titulo(d)) + '</b><small>' + esc(tipoNom(d.tipo)) + ' · ' + esc(d.cuenta || '') + '</small></div>' + tagE(d) + '</div>' +
-      (d.deducido ? '<div class="nota-v">' + MK.ic('alerta', 14) + '<span>Sale de los datos de la oportunidad y todavía no está registrado. La primera acción que hagas lo registra con su historial.</span></div>' : '') +
+      (d.deducido ? '<div class="nota-v">' + MK.ic('alerta', 14) + '<span>Sale de los datos del prospecto y todavía no está registrado. La primera acción que hagas lo registra con su historial.</span></div>' : '') +
       (d.anterior ? '<div class="nota-v">' + MK.ic('reloj', 14) + '<span>Esta es una versión anterior. La vigente está en «Otras versiones».</span></div>' : '') +
       '<div class="dt-acc">' + acciones(d) + '</div>' + dl +
       '<div class="pv-bar"><h4>VISTA PREVIA</h4><span class="sp"></span><span id="pv-acc"></span></div><div class="pvbox" id="pvbox">' + '<div class="cargando">Cargando vista previa…</div></div>' +
@@ -377,14 +377,14 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
   function acciones(d) {
     var e = d.ef, C = d.tipo === 'contrato', P = d.tipo === 'propuesta', b = [];
     function B(acc, t, cls, ic, tit) { b.push('<button class="btn sm ' + (cls || '') + '" data-acc="' + acc + '"' + (tit ? ' title="' + esc(tit) + '"' : '') + '>' + (ic ? MK.ic(ic, 14) : '') + (t ? ' ' + t : '') + '</button>'); }
-    if (SOLO_VER) { if (d.refTipo === 'op') B('op', 'Oportunidad', 'gh', 'embudo'); else B('cli', 'Cliente', 'gh', 'edificio'); return b.join(''); }
+    if (SOLO_VER) { if (d.refTipo === 'op') B('op', 'Prospecto', 'gh', 'embudo'); else B('cli', 'Cliente', 'gh', 'edificio'); return b.join(''); }
     if (e === 'borrador') B('enviar', 'Enviar', 'pri', 'correo');
     else if (e === 'enviada' || e === 'vencida') B('enviar', C && e === 'enviada' ? 'Recordar firma' : 'Reenviar', 'pri', 'renovar');
     else if (e !== 'anulada') B('enviar', 'Reenviar', '', 'renovar');
     if (['firmada', 'anulada', 'rechazada'].indexOf(e) < 0) B('firmada', C ? 'Subir firmado' : 'Subir firmada', '', 'subir');
     if (P && ['borrador', 'enviada', 'vencida'].indexOf(e) >= 0) { B('aceptada', 'Aceptada', '', 'check'); B('rechazada', 'Rechazada', '', 'x'); }
     if (e !== 'anulada') B('version', 'Nueva versión', '', 'mas');
-    if (d.refTipo === 'op') B('op', 'Oportunidad', 'gh', 'embudo'); else B('cli', 'Cliente', 'gh', 'edificio');
+    if (d.refTipo === 'op') B('op', 'Prospecto', 'gh', 'embudo'); else B('cli', 'Cliente', 'gh', 'edificio');
     return b.join('');
   }
 
@@ -476,7 +476,7 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     if (a === 'version') return hojaVersion(d);
     if (a === 'aceptada' || a === 'rechazada') {
       var t = a === 'aceptada' ? '¿El cliente aceptó ' + titulo(d) + '?' : '¿El cliente rechazó ' + titulo(d) + '?';
-      MK.confirmar(a === 'aceptada' ? 'Queda marcada como aceptada. Si la devolvió firmada, mejor usa «Subir firmada» para guardar la copia.' : 'Queda marcada como rechazada. Si la oportunidad se perdió, muévela a «Rechazado» desde su ficha con el motivo.', function () {
+      MK.confirmar(a === 'aceptada' ? 'Queda marcada como aceptada. Si la devolvió firmada, mejor usa «Subir firmada» para guardar la copia.' : 'Queda marcada como rechazada. Si el prospecto se perdió, muévelo a «Rechazado» desde su ficha con el motivo.', function () {
         guardar(d, { estado: a, evento: a === 'aceptada' ? 'Marcada como aceptada' : 'Marcada como rechazada' }, a === 'aceptada' ? 'Marcada como aceptada' : 'Marcada como rechazada');
       }, { titulo: t, boton: a === 'aceptada' ? 'Sí, aceptada' : 'Sí, rechazada', peligro: a === 'rechazada' });
     }
@@ -487,7 +487,7 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     if (d.deducido) {
       p = { tipo: d.tipo, ref: d.ref, refTipo: d.refTipo || 'op', cuenta: d.cuenta, nombre: d.nombre, version: d.version || 1, estado: d.estado,
         canal: d.canal, enviadoA: d.enviadoA, enviadoEn: d.enviadoEn, validoHasta: d.validoHasta,
-        notas: d.enviadoEn ? 'Registrado desde la oportunidad; enviado por primera vez el ' + MK.fechaLarga(fDia(d.enviadoEn)) + '.' : '' };
+        notas: d.enviadoEn ? 'Registrado desde el prospecto; enviado por primera vez el ' + MK.fechaLarga(fDia(d.enviadoEn)) + '.' : '' };
       Object.keys(c).forEach(function (k) { if (c[k] !== undefined && k !== 'nuevaVersion') p[k] = c[k]; });
       if (c.nuevaVersion) p.version = (d.version || 1) + 1;
       if (c.notas && d.enviadoEn) p.notas = c.notas + ' (v' + (d.version || 1) + ' enviada el ' + MK.fechaCorta(fDia(d.enviadoEn)) + ')';
@@ -622,11 +622,11 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
         MK.api('api_crmBuscar', MK.pin, s).then(function (x) {
           var l = ((x && x.resultados) || []).filter(function (z) { return z.tipo !== 'contacto'; }).slice(0, 8);
           if (!l.length) { res.innerHTML = '<div class="small muted">Nada con «' + esc(s) + '».</div>'; return; }
-          res.innerHTML = l.map(function (z, i) { return '<button type="button" data-i="' + i + '">' + MK.ic(z.tipo === 'cliente' ? 'edificio' : 'embudo', 16) + '<span><b>' + esc(z.nombre) + '</b><small>' + (z.tipo === 'cliente' ? 'Cliente' : 'Oportunidad') + (z.detalle ? ' · ' + esc(z.detalle) : '') + '</small></span></button>'; }).join('');
+          res.innerHTML = l.map(function (z, i) { return '<button type="button" data-i="' + i + '">' + MK.ic(z.tipo === 'cliente' ? 'edificio' : 'embudo', 16) + '<span><b>' + esc(z.nombre) + '</b><small>' + (z.tipo === 'cliente' ? 'Cliente' : 'Prospecto') + (z.detalle ? ' · ' + esc(z.detalle) : '') + '</small></span></button>'; }).join('');
           [].forEach.call(res.querySelectorAll('button'), function (b) {
             b.onclick = function () {
               var z = l[+b.getAttribute('data-i')]; ref = { ref: z.id, refTipo: z.tipo === 'cliente' ? 'cli' : 'op', nombre: z.nombre };
-              q.value = z.nombre; res.innerHTML = '<div><span class="tag t-ok">✓ ' + esc(z.nombre) + ' · ' + (ref.refTipo === 'cli' ? 'cliente' : 'oportunidad ' + esc(z.id)) + '</span></div>'; ponerNombre();
+              q.value = z.nombre; res.innerHTML = '<div><span class="tag t-ok">✓ ' + esc(z.nombre) + ' · ' + (ref.refTipo === 'cli' ? 'cliente' : 'prospecto ' + esc(z.id)) + '</span></div>'; ponerNombre();
             };
           });
         }, function () { res.innerHTML = '<div class="small muted">Sin conexión.</div>'; });
@@ -634,7 +634,7 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     };
     $('rn-ok').onclick = function () {
       var b = this, msg = $('rn-msg'), enlace = $('rn-l').value.trim();
-      if (!ref) { msg.textContent = 'Busca y elige la oportunidad o el cliente.'; q.focus(); return; }
+      if (!ref) { msg.textContent = 'Busca y elige el prospecto o el cliente.'; q.focus(); return; }
       if (enlace && !linkSeguro(enlace)) { msg.textContent = 'El enlace debe empezar con https://'; return; }
       var est = MK.valorChips(h, 'est');
       var d = { tipo: tipo, ref: ref.ref, refTipo: ref.refTipo, cuenta: ref.nombre, nombre: $('rn-nom').value.trim() || tipoNom(tipo) + ' · ' + ref.nombre,

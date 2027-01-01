@@ -8,10 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
 <script>window.PUENTE_CONFIG={sinCopia:/./,indicador:'oculto',enSupabase:/^api_(?!optimizarRuta$)/,
-  escritura:/^api_(crm(Guardar|Completar|Anular|Captura|Mover|Reasignar|Borrar|Subir|Usar)|guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|reabrir|emitir|pasar|pedir)/i};</script>
+  sinCola:/^api_(guardarLote|asignarFolios|reportarIncidencia|subirFotoIncidencia|registrarFotoIncidencia|enlaceCorreo|altaCorreo|expediente\w+)$/,
+  escritura:/^api_(enlaceCorreo$|altaCorreo$|expediente(Pedir|Pedido|Revisar|Armar)$|crm(Guardar|Completar|Anular|Captura|Mover|Reasignar|Borrar|Subir|Usar)|guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|reabrir|emitir|pasar|pedir)/i};</script>
 <script src="puente.js"></script>
 <link rel="stylesheet" href="mercadeo-kit.css">
 <script src="mercadeo-kit.js"></script>
+<script src="archivador.js" data-de="op"></script>
 <script id="js-lic65">
 /* ── Oportunidades › pestaña «Licitaciones» (3.65 parte 4a: seguimiento · 3.66 parte 4b: documentos y expediente) ──
    Misma forma que el Embudo (tres tarjetas de cifras, buscador, barra de herramientas, lista o por etapa), pero con el
@@ -118,22 +120,20 @@ var LIC59 = (function () {
     cont.innerHTML = cifras(L, ab) + barra(L, vis) + '<div id="lic-t">' + (vis.length ? (CEL.matches ? tarjetas(vis) : tabla(vis)) : '<div class="card">' + MK.vacio(L.length ? 'Ninguna licitación coincide con los filtros.' : 'Todavía no hay licitaciones guardadas. Cuando encuentre una en PanamaCompra, guárdela con «Nueva oportunidad».') + '</div>') + '</div>';
     if (foco) { var i = document.getElementById('lic-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   }
+  var MESES = false; document.addEventListener('toggle', function (e) { if (e.target.matches && e.target.matches('.lic-cif details')) MESES = e.target.open; }, true);
   function cifras(L, ab) {
     var cnt = ETAPAS.slice(0, 5).map(function (e) { return { e: e, n: L.filter(function (o) { return l(o).etapa === e; }).length }; });
-    var seg = cnt.filter(function (c) { return c.n && ABIERTAS.indexOf(c.e) >= 0; }).map(function (c) { return '<button type="button" class="sg' + (F.etapa === c.e ? ' on' : '') + '" data-li-et="' + E(c.e) + '" style="flex:' + c.n + ';background:' + COLOR[c.e] + '" title="' + E(c.e) + ': ' + c.n + '"></button>'; }).join('');
-    var ley = cnt.map(function (c) { return '<button type="button" class="ly' + (F.etapa === c.e ? ' on' : '') + (c.n ? '' : ' cero') + '" data-li-et="' + E(c.e) + '"><i style="background:' + COLOR[c.e] + '"></i><span>' + E(c.e) + '</span><b class="num">' + c.n + '</b></button>'; }).join('');
     var ref = function (lst) { return lst.reduce(function (s, o) { return s + (Number(l(o).referencia) || 0); }, 0); };
     var meses = {}; ab.forEach(function (o) { var m = (entrega(o) || 'sin fecha').slice(0, 7); meses[m] = (meses[m] || 0) + (Number(l(o).referencia) || 0); });
     var ms = Object.keys(meses).sort(), mx = ms.reduce(function (s, k) { return Math.max(s, meses[k]); }, 0);
     var barras = ms.map(function (m) { return '<div class="mb"><b class="num">' + MK.dinero(meses[m]).replace('B/. ', '').replace(/\.00$/, '') + '</b><i><s style="height:' + (mx ? Math.max(6, meses[m] / mx * 100) : 0) + '%"></s></i><small>' + E(m === 'sin fecha' ? 'Sin fecha' : MK.mesNombre(m).replace(/ \d{4}$/, '')) + '</small></div>'; }).join('');
     var gan = L.filter(function (o) { return l(o).etapa === 'Adjudicada'; }).length, res = L.filter(function (o) { return ['Adjudicada', 'No adjudicada', 'Desierta'].indexOf(l(o).etapa) >= 0; }).length;
     var nU = ab.filter(urgente).length, nV = ab.filter(function (o) { return cuentaExp(o).ven; }).length, nS = ab.filter(function (o) { return !(l(o).cronograma || []).length; }).length;
-    var fila = function (k, n, t, sub, cls) { return '<button type="button" class="at ' + (n ? cls : 'cero') + (F[k] ? ' on' : '') + '" data-li-f="' + k + '"><b class="num">' + n + '</b><span><em>' + t + '</em><small>' + sub + '</small></span>' + (n ? IC('flecha', 14) : IC('check', 14)) + '</button>'; };
-    return '<div class="lic-cif"><div class="tot-g">' +
-      '<section class="k k-emb"><div class="k-h">' + IC('sello', 16) + '<span>Las licitaciones</span><span class="sp"></span><b class="num k-n">' + ab.length + '</b><small>abiertas</small></div><div class="sgs">' + (seg || '<i class="sg-v"></i>') + '</div><div class="lys">' + ley + '</div></section>' +
-      '<section class="k k-pro"><div class="k-h">' + IC('moneda', 16) + '<span>Monto en juego</span></div><div class="k-cif"><b class="num">' + MK.dinero(ref(ab)) + '</b><small>en referencia · ganadas <b>' + gan + '</b>' + (res ? ' de ' + res : '') + '</small></div><div class="mbs">' + (barras || '<p class="mb-v">Sin fechas de entrega.</p>') + '</div><div class="k-pie">Por mes de entrega de propuestas</div></section>' +
-      '<section class="k k-at' + (nU || nV ? ' hay' : '') + '"><div class="k-h">' + IC('alerta', 16) + '<span>Pide atención</span></div>' +
-        fila('urg', nU, 'con fecha en 3 días o menos', 'consultas, entrega, apertura…', 'am') + fila('venc', nV, 'con documentos vencidos', 'para la fecha de entrega', 'am') + fila('sincr', nS, 'sin cronograma', 'anote las fechas del pliego', 'gr') + '</section></div></div>';
+    var cua = function (k, n, t, sub, cls) { return '<button type="button" class="' + (n ? cls : 'cero') + (F[k] ? ' on' : '') + '" data-li-f="' + k + '" aria-pressed="' + !!F[k] + '" title="' + sub + '"><b class="num">' + n + '</b><span>' + t + '</span></button>'; };
+    return '<div class="lic-cif"><div class="op-sum"><span><b class="num">' + ab.length + '</b>abierta' + (ab.length === 1 ? '' : 's') + '</span><span title="Precio de referencia de las abiertas"><b class="num">' + MK.dinero(ref(ab)) + '</b>en referencia</span><span><b class="num">' + gan + '</b>ganada' + (gan === 1 ? '' : 's') + (res ? ' de ' + res : '') + '</span></div>' +
+      (barras ? '<details class="op-pro"' + (MESES ? ' open' : '') + '><summary class="h-ln">Por mes de entrega</summary><div class="mbs">' + barras + '</div></details>' : '') +
+      '<div class="op-dos"><div class="op-hoy"><h2>Para hoy</h2><div>' + cua('urg', nU, 'Con fecha en 3 días o menos', 'Consultas, entrega, apertura…', 'rj') + cua('venc', nV, 'Con documentos vencidos', 'Para la fecha de entrega', 'rj') + cua('sincr', nS, 'Sin cronograma', 'Anote las fechas del pliego', '') + '</div></div>' +
+      '<div class="op-va"><h2>En qué van</h2><div>' + cnt.map(function (c) { return '<button type="button" class="' + (F.etapa === c.e ? 'on' : '') + (c.n ? '' : ' cero') + '" data-li-et="' + E(c.e) + '" aria-pressed="' + (F.etapa === c.e) + '"><b class="num">' + c.n + '</b><span>' + E(c.e) + '</span></button>'; }).join('') + '</div></div></div></div>';
   }
   function sel(k, ops, ph) { return '<select class="sel' + (F[k] ? ' on' : '') + '" data-li-sel="' + k + '" aria-label="' + ph + '"><option value="">' + ph + '</option>' + ops.map(function (o) { return '<option' + (F[k] === o ? ' selected' : '') + '>' + E(o) + '</option>'; }).join('') + '</select>'; }
   function barra(L, vis) {
@@ -156,13 +156,13 @@ var LIC59 = (function () {
     return '<tr class="grp"><td colspan="' + cols + '"><button type="button" class="grp-b" data-li-grp="' + E(e) + '"><span class="car">' + (GRP[e] ? '▸' : '▾') + '</span><span class="dot" style="background:' + COLOR[e] + '"></span><b>' + E(e) + '</b><span class="grp-n">' + de.length + '</span><span class="sp"></span>' + (r ? '<span class="grp-v num">' + MK.dinero(r) + '</span>' : '') + '</button></td></tr>';
   }
   function tabla(vis) {
-    var h = '<div class="tbw c-tw"><table class="tb c-t lic-tb"><colgroup><col style="width:32%"><col style="width:190px"><col style="width:120px"><col><col style="width:170px"><col style="width:60px"></colgroup><thead><tr><th>Licitación</th><th>Etapa</th><th class="r">Referencia</th><th>Próxima fecha</th><th>Expediente</th><th class="c">Asesor</th></tr></thead><tbody>';
+    var h = '<div class="tbw c-tw"><table class="tb c-t lic-tb"><colgroup><col style="width:32%"><col style="width:190px"><col style="width:120px"><col><col style="width:150px"><col style="width:84px"></colgroup><thead><tr><th>Licitación</th><th>Etapa</th><th class="r">Referencia</th><th>Próxima fecha</th><th>Expediente</th><th class="c">Asesor</th></tr></thead><tbody>';
     h += vis.map(function (o, i) {
       var x = l(o), g = MODO === 'etapa' && (!i || l(vis[i - 1]).etapa !== x.etapa) ? grupo(x.etapa, vis, 6) : '';
       if (MODO === 'etapa' && GRP[x.etapa]) return g;
       var n = nombreAsesor(o.asesor);
-      return g + '<tr class="' + (ABIERTAS.indexOf(x.etapa) < 0 ? 'cerr' : '') + '"><td><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(o.codigoPropuesta) + '">' + E(x.entidad || o.empresa) + '</a>' +
-        '<span class="sub">' + E(x.acto || '') + (x.modalidad ? ' · ' + E(x.modalidad) : '') + (x.enlace ? ' · <a href="' + E(x.enlace) + '" target="_blank" rel="noopener">PanamaCompra</a>' : '') + '</span>' + (x.objeto ? '<span class="sub lic-ob">' + E(x.objeto) + '</span>' : '') + (x.motivo ? '<span class="sub" style="color:var(--bad)">' + E(x.motivo) + '</span>' : '') + '</td>' +
+      return g + '<tr data-op="' + E(o.codigoPropuesta) + '" class="' + (ABIERTAS.indexOf(x.etapa) < 0 ? 'cerr n-baja' : urgente(o) ? 'n-mal' : '') + '"><td><div class="op-no"><i class="cf" aria-hidden="true"></i><div><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(o.codigoPropuesta) + '">' + E(x.entidad || o.empresa) + '</a>' +
+        '<span class="sub">' + E(x.acto || '') + (x.modalidad ? ' · ' + E(x.modalidad) : '') + (x.enlace ? ' · <a href="' + E(x.enlace) + '" target="_blank" rel="noopener">PanamaCompra</a>' : '') + '</span>' + (x.objeto ? '<span class="sub lic-ob">' + E(x.objeto) + '</span>' : '') + (x.motivo ? '<span class="sub" style="color:var(--bad)">' + E(x.motivo) + '</span>' : '') + '</div></div></td>' +
         '<td>' + etapaSel(o) + '</td><td class="r"><b class="num">' + (x.referencia ? MK.dinero(Number(x.referencia)) : '—') + '</b></td><td>' + fechaHTML(o) + '</td><td>' + expHTML(o) + '</td>' +
         '<td class="c">' + (n ? '<span class="av sm" style="margin:auto" title="' + E(n) + '">' + E(MK.ini(n)) + '</span>' : '—') + '</td></tr>';
     }).join('');
@@ -173,7 +173,7 @@ var LIC59 = (function () {
     return '<div class="oc-l">' + vis.map(function (o, i) {
       var x = l(o), g = MODO === 'etapa' && (!i || l(vis[i - 1]).etapa !== x.etapa) ? '<div class="grp-m">' + grupo(x.etapa, vis, 1).replace(/^<tr class="grp"><td colspan="1">|<\/td><\/tr>$/g, '') + '</div>' : '';
       if (MODO === 'etapa' && GRP[x.etapa]) return g;
-      return g + '<div class="oc"><div class="oc-h"><div class="tx"><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(o.codigoPropuesta) + '">' + E(x.entidad || o.empresa) + '</a><span class="sub">' + E(x.acto || '') + '</span></div></div>' +
+      return g + '<div class="oc" data-op="' + E(o.codigoPropuesta) + '"><div class="oc-h"><i class="cf" aria-hidden="true"></i><div class="tx"><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(o.codigoPropuesta) + '">' + E(x.entidad || o.empresa) + '</a><span class="sub">' + E(x.acto || '') + '</span></div></div>' +
         (x.objeto ? '<p class="small" style="margin:6px 0">' + E(x.objeto) + '</p>' : '') + '<div class="oc-e">' + etapaSel(o) + '</div><div class="oc-t">' + fechaHTML(o) + '</div><div class="oc-f">' + expHTML(o) + '<span class="num">' + (x.referencia ? MK.dinero(Number(x.referencia)) : '') + '</span></div></div>';
     }).join('') + '</div>';
   }
@@ -751,40 +751,6 @@ body.lic-on #v-embudo,body.lic-on #fb,body.lic-on #v-tabla{display:none!importan
 .grp-v small{font-weight:500;color:var(--muted)}
 .grp-m{margin:6px 0 -2px;background:#f4f6fa;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 
-/* tablero */
-body.op-tablero .ord-m{display:none}
-.tbl{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;align-items:flex-start;max-height:calc(100vh - 140px)}
-.tbl-c{flex:0 0 268px;background:#f4f6fa;border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;max-height:calc(100vh - 160px)}
-.tbl-c header{display:flex;align-items:center;gap:7px;padding:10px 12px;font-size:12.5px;border-bottom:1px solid var(--line);position:sticky;top:0}
-.tbl-c header b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tbl-c header .sp{flex:1}
-.tbl-c header .num{font-weight:700;color:var(--navy2);font-size:12.5px}
-.tbl-c.sobre{border-color:var(--navy2);box-shadow:inset 0 0 0 2px var(--navy2);background:#eef3fb}
-.tbl-l{padding:8px;display:grid;gap:8px;overflow-y:auto}
-.tbl-c.mini{flex-basis:170px;background:#fafbfd;border-style:dashed}
-.tbl-c.mini .tbl-v{margin:8px;border:0}
-.tbl-v small{color:var(--muted2)}
-.tbl-v{font-size:12px;color:var(--muted2);text-align:center;padding:16px 8px;border:1px dashed #c3cedf;border-radius:10px}
-.tc{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px;font-size:12.5px;display:grid;gap:7px;cursor:grab}
-.tc:hover{border-color:#9db4d8}
-.tc.arr{opacity:.45}
-.tc.sel{border-color:var(--navy2);box-shadow:inset 0 0 0 1px var(--navy2)}
-.tc.exc{border-left:3px solid #e2a516}
-.tc.cerr{background:#fbfcfd}
-.tc-h{display:flex;gap:8px;align-items:flex-start}
-.tc-h input{margin-top:2px;accent-color:var(--navy2);width:15px;height:15px;flex:none}
-.tc-h .tx{flex:1;min-width:0}
-.tc-h .c-emp{font-size:13px}
-.tc-v{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
-.tc-v b{font-size:15px}
-.tc-v .sub{margin:0}
-.tc-v .dias{margin-left:auto}
-.tc-t .tarea{max-width:100%;width:100%}
-.tc-t .tarea span.t1{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3a4a63}
-.tc-t .tarea span.t1 b{margin-right:4px}
-.tc-f{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.tc-f .fecha-c{padding:2px 4px}
-.tc-e .etp{display:flex}.tc-e .etp .sel{flex:1;max-width:none;border-radius:8px}
 @media(max-width:760px){
   .op-ph{flex-wrap:nowrap;align-items:flex-start}
   .op-ph{flex-wrap:nowrap;align-items:flex-start}
@@ -795,30 +761,29 @@ body.op-tablero .ord-m{display:none}
   .fb-f .sel{max-width:none}
   .lys{grid-template-columns:1fr 1fr}
   .modo .tx{display:none}
-  .tbl{max-height:none}
-  .tbl-c{flex-basis:86vw;max-height:none}
 }
 </style>
 <style id="estilo-lic65">.lic-ent{display:flex;flex-direction:column;line-height:1.25}.lic-ent b{font-size:13px}.lic-ent small{font-size:11.5px;color:var(--muted)}.lic-ent.venc b{color:var(--bad)}</style>
 <style id="estilo-lic66">@media (max-width:760px){.lic-exp thead,.lic-exp+thead{display:none}.lic-exp,.lic-exp tbody{display:block;width:100%}.lic-exp tr{display:grid;grid-template-columns:26px minmax(0,1fr);gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line2)}.lic-exp td{display:block;border:0;padding:0;min-width:0!important;white-space:normal!important}.lic-exp td:nth-child(n+3){grid-column:2}.lic-exp td:last-child{display:flex;gap:4px;justify-content:flex-end}.lic-exp .in,.lic-exp .sel{width:100%}.lic-bib thead{display:none}.lic-bib,.lic-bib tbody{display:block;width:100%}.lic-bib tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:10px 0;border-bottom:1px solid var(--line2)}.lic-bib td{display:block;border:0;padding:0}.lic-bib td:first-child{grid-column:1/-1}.lic-bib .in{width:100%}}</style>
 <link rel="stylesheet" href="aurora-interna.css?v=3231">
+<link rel="stylesheet" href="lista-op.css">
 <script src="aurora-interna.js?v=3231" data-modulo="alta"></script>
 </head>
-<body class="mk">
+<body class="mk op-n">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
 <script>
 (function () {
   var D = null, OPS = [], ESTADOS = [], URL_APP = '';
-  var F = { q: '', etapa: '', asesor: '', fuente: '', tipo: '', cerradas: false, lim: false, mes: '' };
+  var F = { q: '', etapa: '', asesor: '', fuente: '', tipo: '', cerradas: false, lim: false, llego: false, mes: '' };
   var ORD = { k: 'tarea', d: 1 }, SEL = {}, VISTA = 'embudo', CARGANDO = false;
   var CEL = window.matchMedia('(max-width:760px)');
   var DOCS = [['doc aviso operacion', 'Aviso de operación'], ['doc cedula representante', 'Cédula del representante'], ['doc registro publico', 'Registro público'],
     ['doc datos generales', 'Datos generales'], ['doc datos bancarios', 'Datos bancarios'], ['doc propuesta firmada', 'Propuesta firmada'], ['doc contrato firmado', 'Contrato firmado']];
   var CERRADOS = ['Contrato en proceso', 'Firmado', 'Pasado a cartera'];   // desde aquí el formulario ya no recibe datos
   var COLS = [
-    ['chk', ''], ['empresa', 'Oportunidad'], ['etapa', 'Etapa'], ['valor', 'Valor', 1], ['prob', 'Prob.', 1], ['pond', 'Ponderado', 1], ['dias', 'Días'],
+    ['chk', ''], ['empresa', 'Prospecto'], ['etapa', 'Etapa'], ['valor', 'Valor', 1], ['prob', 'Prob.', 1], ['pond', 'Ponderado', 1], ['dias', 'Días'],
     ['cierre', 'Cierre esperado'], ['tarea', 'Próxima tarea'], ['ultima', 'Última actividad'], ['asesor', 'Asesor'], ['fuente', 'Fuente'], ['docs', 'Docs']
   ];
   var DESC = { valor: 1, prob: 1, pond: 1, dias: 1, docs: 1, ultima: 1 };
@@ -830,11 +795,10 @@ body.op-tablero .ord-m{display:none}
     try { var g = JSON.parse(localStorage.getItem(K_COLS) || 'null'); if (g && typeof g === 'object') OPC.forEach(function (c) { if (typeof g[c[0]] === 'boolean') v[c[0]] = g[c[0]]; }); } catch (e) {}
     return v;
   })();
-  var MODOS = [['lista', 'Lista', 'Lista ordenada por la columna que elijas'], ['etapa', 'Por etapa', 'Agrupada por etapa, con el total de cada una'], ['tablero', 'Tablero', 'Una columna por etapa; arrastra una tarjeta para moverla']];
+  var MODOS = [['lista', 'Lista', 'Lista ordenada por la columna que elijas'], ['etapa', 'Por etapa', 'Agrupada por etapa, con el total de cada una']];
   var IC59 = {
     lista: '<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
-    etapa: '<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M6 13h12M6 17h9"/></svg>',
-    tablero: '<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>'
+    etapa: '<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M6 13h12M6 17h9"/></svg>'
   };
   var K_MODO = 'mer_oportunidades_modo', MODO = 'etapa', GRP_OFF = {};
   try { var gm = localStorage.getItem(K_MODO); if (MODOS.some(function (m) { return m[0] === gm; })) MODO = gm; } catch (e) {}
@@ -871,7 +835,7 @@ body.op-tablero .ord-m{display:none}
   }
   function nombresOps(cods) {
     if (cods.length === 1) { var o = porOp(cods[0]); return o ? o.empresa : cods[0]; }
-    return cods.length + ' oportunidades';
+    return cods.length + ' prospectos';
   }
   function mostrarErrores(titulo, errores) {
     MK.hoja('<h2>' + esc(titulo) + '</h2><div class="aviso am" style="margin-top:10px">' + errores.map(esc).join('<br>') + '</div>' +
@@ -886,6 +850,7 @@ body.op-tablero .ord-m{display:none}
     if (F.fuente && (F.fuente === '—' ? o.fuente : o.fuente !== F.fuente)) return false;
     if (F.tipo && o.tipoServicio !== F.tipo) return false;
     if (F.lim && !atrasada(o)) return false;
+    if (F.llego && !llego(o)) return false;
     if (F.q) {
       var q = F.q.toLowerCase();
       var txt = [o.empresa, o['razon social'], o.codigoPropuesta, o.contacto, o.ruc, o.celular, o.telefono, o.correo, o.zona, o.sector].join(' ').toLowerCase();
@@ -893,9 +858,9 @@ body.op-tablero .ord-m{display:none}
     }
     return true;
   }
-  function filtrosActivos() { return !!(F.q || F.etapa || F.asesor || F.fuente || F.tipo || F.lim || F.cerradas); }
+  function filtrosActivos() { return !!(F.q || F.etapa || F.asesor || F.fuente || F.tipo || F.lim || F.llego || F.cerradas); }
   function listaTabla() {
-    var etapaCerrada = F.etapa && ['Pasado a cartera', 'Rechazado', 'Stand-by'].indexOf(F.etapa) >= 0;
+    var etapaCerrada = F.llego || F.etapa && ['Pasado a cartera', 'Rechazado', 'Stand-by'].indexOf(F.etapa) >= 0;
     var l = OPS.filter(function (o) {
       return coincide(o) && (F.cerradas || etapaCerrada || enCurso(o)) && (!F.mes || (o.abierta && o.estado !== 'Stand-by' && mesDe(o) === F.mes));
     });
@@ -941,30 +906,29 @@ body.op-tablero .ord-m{display:none}
     var fuentes = (aj.fuentes || []).slice(); OPS.forEach(function (o) { if (o.fuente && fuentes.indexOf(o.fuente) < 0) fuentes.push(o.fuente); });
     var tipos = (MK.base.tiposServicio || ['RECURRENTE', 'VISITA UNICA']).map(function (t) { return [t, t === 'VISITA UNICA' ? 'Visita única' : t.charAt(0) + t.slice(1).toLowerCase()]; });
     $('main').innerHTML =
-      '<div class="ph op-ph"><div><h1>Oportunidades</h1><p>Todo lo que está en venta: prospectos, propuestas, negociaciones y contratos por firmar.</p></div><div class="sp"></div>' +
-      '<button class="btn pri" id="bt-nueva">' + MK.ic('mas', 16) + '<span class="tx">Nueva oportunidad</span></button></div>' +
-      '<div class="tabs" id="tabs"></div>' +
-      '<div id="v-embudo"><div class="tot-g" id="tot"></div></div>' +
-      '<div class="fb" id="fb"><div class="fb-q">' + MK.ic('buscar', 19) + '<input data-f="q" placeholder="Buscar por empresa, contacto, RUC, celular, correo, código o zona" aria-label="Buscar oportunidades"><span class="fb-n" id="fb-n"></span><div class="lh-t" id="lh-t"></div>' +
-        '<button type="button" class="fb-x" data-f="limpiar" title="Quitar la búsqueda y los filtros">Limpiar</button></div>' +
+      '<section class="op-cab"><div class="ph op-ph"><h1>Prospectos</h1><div class="tabs" id="tabs"></div><div class="sp"></div>' +
+      '<button class="btn pri" id="bt-nueva">' + MK.ic('mas', 16) + '<span class="tx">Nuevo prospecto</span></button></div>' +
+      '<div id="v-embudo"><div id="tot"></div></div></section>' +
+      '<div class="fb" id="fb"><div class="fb-s"><div class="fb-q">' + MK.ic('buscar', 19) + '<input data-f="q" placeholder="' + (CEL.matches ? 'Buscar empresa, contacto, RUC…' : 'Buscar por empresa, contacto, RUC, celular, correo, código o zona') + '" aria-label="Buscar prospectos"><div class="lh-t" id="lh-t"></div>' +
+        '<button type="button" class="fb-x" data-f="limpiar" title="Quitar la búsqueda y los filtros">Limpiar</button></div></div>' +
       '<div class="hbar" id="lh" role="toolbar" aria-label="Herramientas de la lista">' +
-        '<div class="tb-g fb-f"><span class="tb-l">' + MK.ic('filtro', 13) + ' Filtrar</span>' +
-        opcionesSel('etapa', ESTADOS, 'Etapa') + opcionesSel('asesor', Object.keys(ases).map(function (k) { return [k, ases[k]]; }), 'Asesor') +
-        opcionesSel('fuente', fuentes.concat([['—', 'Sin fuente']]), 'Fuente') + opcionesSel('tipo', tipos, 'Tipo de servicio') +
-        '<button type="button" class="chip fb-mob" data-f="mob">' + MK.ic('filtro', 13) + ' Filtros</button>' +
-        '<label class="chk" data-vista="embudo"><input type="checkbox" data-f="cerradas"> Ver cerradas</label></div><i class="tb-s" aria-hidden="true"></i>' +
-        '<div class="tb-g"><span class="tb-l">Ver</span><div class="modo" id="modo" role="group" aria-label="Cómo ver la lista">' + MODOS.map(function (m) { return '<button type="button" data-modo="' + m[0] + '" title="' + m[2] + '">' + IC59[m[0]] + '<span class="tx">' + m[1] + '</span></button>'; }).join('') + '</div></div><i class="tb-s" aria-hidden="true"></i>' +
-        '<div class="tb-g">' +
+        '<button type="button" class="chip fb-mob" data-f="mob" aria-expanded="false" aria-controls="fb-p">' + MK.ic('filtro', 14) + ' Filtros <span class="n" id="fb-k"></span></button><div id="fb-ch"></div><span class="sp"></span>' +
+        '<div class="modo" id="modo" role="group" aria-label="Cómo ver la lista">' + MODOS.map(function (m) { return '<button type="button" data-modo="' + m[0] + '" title="' + m[2] + '">' + IC59[m[0]] + '<span class="tx">' + m[1] + '</span></button>'; }).join('') + '</div>' +
       '<div class="colw" id="colw"><button class="btn ic" id="bt-cols" aria-haspopup="true" aria-expanded="false" title="Columnas: mostrar u ocultar columnas de la tabla" aria-label="Columnas">' + MK.ic('ajustes', 16) + '</button>' +
         '<div class="colmenu" id="colmenu" hidden><b>COLUMNAS DE LA TABLA</b>' + OPC.map(function (c) { return '<label class="chk"><input type="checkbox" data-col="' + c[0] + '"' + (VER[c[0]] ? ' checked' : '') + '> ' + esc(c[1]) + '</label>'; }).join('') +
-        '<p class="small muted" style="margin-top:6px">Oportunidad, etapa y valor siempre se ven.</p></div></div>' +
+        '<p class="small muted" style="margin-top:6px">Prospecto, etapa y valor siempre se ven.</p></div></div>' +
       '<button class="btn ic" id="bt-csv" title="Exportar: descargar lo que se ve en un archivo CSV (se abre en Excel)" aria-label="Exportar">' + MK.ic('bajar', 16) + '</button></div>' +
-        '</div></div>' +
-      '<div id="v-tabla"><div class="c-bulk" id="bulk" role="region" aria-label="Acciones en lote"></div>' +
+      '<div class="fb-p" id="fb-p">' + opcionesSel('etapa', ESTADOS.map(function (e) { return [e, e === 'Pasado a cartera' ? 'Pasó a Clientes' : e]; }), 'Etapa') + opcionesSel('asesor', Object.keys(ases).map(function (k) { return [k, ases[k]]; }), 'Asesor') +
+        opcionesSel('fuente', fuentes.concat([['—', 'Sin fuente']]), 'Fuente') + opcionesSel('tipo', tipos, 'Tipo de servicio') +
+        '<label class="chk" data-vista="embudo"><input type="checkbox" data-f="cerradas"> Ver cerradas</label></div></div>' +
+      '<div id="v-tabla">' +
+      '<p class="op-ley" aria-label="Qué dice el color de la carpeta"><span><i></i>En curso</span><span class="n-ojo"><i></i>Estancado</span><span class="n-mal"><i></i>Tarea vencida</span><span class="n-ok"><i></i>Firmado, listo para Clientes</span></p>' +
+        '<div class="c-bulk" id="bulk" role="region" aria-label="Acciones en lote"></div>' +
         '<div class="ord-m"><span>Ordenar por</span><select class="sel" id="ord-m">' + COLS.slice(1).map(function (c) { return '<option value="' + c[0] + '">' + c[1] + '</option>'; }).join('') + '</select>' +
         '<button class="btn sm" id="ord-d" aria-label="Cambiar sentido"></button></div>' +
         '<div id="tabla"></div></div>' +
       '<div id="v-completar" hidden></div><div id="v-lic" hidden></div>';
+    window.addEventListener('mk:vista', function (e) { var b = document.querySelector('#tabs [data-vista-b="' + e.detail + '"]') || (e.detail === 'prospeccion' && document.querySelector('#tabs [data-pros]')); if (b) b.click(); });   /* lo pide una carpeta */
     window.addEventListener('mk:ir-licitaciones', function () { VISTA = 'licitaciones'; SEL = {}; setTimeout(pintar, 400); });
     $('bt-nueva').onclick = function () { MK.captura(VISTA === 'licitaciones' ? { licitacion: true } : undefined); };
     $('bt-csv').onclick = exportar;
@@ -982,11 +946,12 @@ body.op-tablero .ord-m{display:none}
       if (k === 'q') { clearTimeout(fb._t); fb._t = setTimeout(pintar, 120); } else pintar();
     });
     fb.addEventListener('click', function (e) {
+      var q = e.target.closest('[data-sin]'); if (q) { var s = q.getAttribute('data-sin'); F[s] = s === 'cerradas' || s === 'lim' || s === 'llego' ? false : ''; pintar(); return; }
       var b = e.target.closest('[data-f]'); if (!b || b.tagName !== 'BUTTON') return;
       var k = b.getAttribute('data-f');
-      if (k === 'mob') fb.classList.toggle('abierto');
+      if (k === 'mob') { fb.classList.toggle('abierto'); b.setAttribute('aria-expanded', String(fb.classList.contains('abierto'))); }
       if (k === 'lim') { F.lim = !F.lim; pintar(); }
-      if (k === 'limpiar') { F = { q: '', etapa: '', asesor: '', fuente: '', tipo: '', cerradas: false, lim: false, mes: F.mes }; pintar(); }
+      if (k === 'limpiar') { F = { q: '', etapa: '', asesor: '', fuente: '', tipo: '', cerradas: false, lim: false, llego: false, mes: '' }; pintar(); }
     });
     $('ord-m').onchange = function () { ORD.k = this.value; ORD.d = DESC[ORD.k] ? -1 : 1; pintar(); };
     $('ord-d').onclick = function () { ORD.d = -ORD.d; pintar(); };
@@ -1000,20 +965,22 @@ body.op-tablero .ord-m{display:none}
       var g = e.target.closest('[data-grp]'); if (!g) return;
       var k = g.getAttribute('data-grp'); GRP_OFF[k] = !GRP_OFF[k]; pintar();
     });
-    arrastre();
     $('main').addEventListener('click', clicPrincipal);
     $('main').addEventListener('change', cambioPrincipal);
   }
 
   function sincronizarFiltros() {
     var fb = $('fb'); if (!fb) return;
-    fb.classList.toggle('act', filtrosActivos());
+    fb.classList.toggle('act', filtrosActivos() || !!F.mes);
+    /* los filtros puestos se ven aunque el panel esté cerrado, y se quitan uno por uno */
+    var txt = function (k) { var o = fb.querySelector('select[data-f="' + k + '"] option[value="' + String(F[k]).replace(/"/g, '') + '"]'); return o ? o.textContent : F[k]; };
+    var P = [['etapa', F.etapa && txt('etapa')], ['asesor', F.asesor && txt('asesor')], ['fuente', F.fuente && txt('fuente')], ['tipo', F.tipo && txt('tipo')], ['cerradas', F.cerradas && 'Con las cerradas'], ['lim', F.lim && 'Estancados o vencidos'], ['llego', F.llego && 'Llegó del cliente'], ['mes', F.mes && 'Cierre ' + (F.mes === 'sin fecha' ? 'sin fecha' : MK.mesNombre(F.mes))]].filter(function (x) { return x[1]; });
+    $('fb-ch').innerHTML = P.map(function (x) { return '<button type="button" class="chip on" data-sin="' + x[0] + '" title="Quitar este filtro">' + esc(x[1]) + ' ' + MK.ic('x', 12) + '</button>'; }).join(''); $('fb-k').textContent = P.length || '';
     [].forEach.call(fb.querySelectorAll('[data-f]'), function (el) {
       var k = el.getAttribute('data-f');
       if (el.tagName === 'SELECT') { if (el.value !== F[k]) el.value = F[k]; el.classList.toggle('on', !!F[k]); }
       else if (k === 'q' && el !== document.activeElement) el.value = F.q;
       else if (k === 'cerradas') el.checked = F.cerradas;
-      else if (k === 'lim') { el.classList.toggle('on', F.lim); el.querySelector('.n').textContent = OPS.filter(atrasada).length; }
     });
     [].forEach.call(fb.querySelectorAll('[data-vista]'), function (el) { el.hidden = el.getAttribute('data-vista') !== VISTA; });
     [].forEach.call(document.querySelectorAll('#modo [data-modo]'), function (b) { var on = b.getAttribute('data-modo') === MODO; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
@@ -1027,24 +994,26 @@ body.op-tablero .ord-m{display:none}
     $('tabs').innerHTML = '<button class="' + (VISTA === 'embudo' ? 'on' : '') + '" data-vista-b="embudo">Embudo <span class="n">' + OPS.filter(enCurso).length + '</span></button>' +
       '<button class="' + (VISTA === 'completar' ? 'on' : '') + '" data-vista-b="completar">Completar después <span class="n">' + nComp + '</span></button>' +
       '<button class="' + (VISTA === 'licitaciones' ? 'on' : '') + '" data-vista-b="licitaciones">Licitaciones <span class="n">' + LIC59.contar(OPS) + '</span></button>';
-    $('colw').hidden = VISTA !== 'embudo' || MODO === 'tablero'; $('modo').hidden = VISTA !== 'embudo';
-    document.body.classList.toggle('op-tablero', VISTA === 'embudo' && MODO === 'tablero');
+    $('colw').hidden = VISTA !== 'embudo'; $('modo').hidden = VISTA !== 'embudo';
     $('v-embudo').hidden = VISTA !== 'embudo'; $('v-tabla').hidden = VISTA !== 'embudo'; $('v-completar').hidden = VISTA !== 'completar'; $('v-lic').hidden = VISTA !== 'licitaciones';
     document.body.classList.toggle('lic-on', VISTA === 'licitaciones');
     if (VISTA === 'licitaciones') { LIC59.pintar($('v-lic'), OPS, D && D.docsEmpresa); return; }
-    if (VISTA === 'completar') { var nc = OPS.filter(function (o) { return o.porCompletar && coincide(o); }).length; $('lh-t').innerHTML = '<b>' + nc + ' por completar</b><span>· capturas rápidas a las que les faltan datos</span>'; $('fb-n').textContent = ''; pintarCompletar(); return; }
+    if (VISTA === 'completar') { var nc = OPS.filter(function (o) { return o.porCompletar && coincide(o); }).length; $('lh-t').innerHTML = '<b>' + nc + ' por completar</b><span>· capturas rápidas a las que les faltan datos</span>'; pintarCompletar(); return; }
     pintarPronostico();
     pintarTabla();
   }
 
   /* ── totales y pronóstico ── */
   var COLOR_ETAPA = { 'Registrado': '#cdd8ea', 'Formulario enviado': '#a7bde0', 'Formulario recibido': '#7f9fd2', 'Propuesta enviada': '#5a82c2', 'En negociación': '#3a66ad', 'Contrato en proceso': '#214c92', 'Firmado': '#2e9e5b' };
+  var PRO = false;   /* el pronóstico por mes, abierto o no */
   function pintarPronostico() {
     var base = OPS.filter(coincide);
+    /* los cuadros cuentan todo lo que hay en cada etapa aunque se esté viendo una sola */
+    var e0 = F.etapa, l0 = F.lim, g0 = F.llego; F.etapa = ''; F.lim = F.llego = false; var todas = OPS.filter(coincide); F.etapa = e0; F.lim = l0; F.llego = g0; var lle = todas.filter(llego).length;
     var ab = base.filter(function (o) { return o.abierta && o.estado !== 'Stand-by'; });
-    var sb = base.filter(function (o) { return o.estado === 'Stand-by'; }).length;
-    var fir = base.filter(function (o) { return o.estado === 'Firmado'; }).length;
-    var atr = base.filter(atrasada).length;
+    var sb = todas.filter(function (o) { return o.estado === 'Stand-by'; }).length;
+    var fir = todas.filter(function (o) { return o.estado === 'Firmado'; }).length;
+    var atr = todas.filter(atrasada).length;
     var suma = function (l, k) { return l.reduce(function (s, o) { return s + (Number(o[k]) || 0); }, 0); };
     var tv = suma(ab, 'valor'), tp = suma(ab, 'ponderado');
     var meses = {};
@@ -1059,30 +1028,21 @@ body.op-tablero .ord-m{display:none}
       return '<button type="button" class="mb' + (F.mes === d.m ? ' on' : '') + (pas ? ' pas' : '') + (d.m === mesHoy ? ' hoy' : '') + '" data-mes="' + esc(d.m) + '" aria-pressed="' + (F.mes === d.m) + '" title="' +
         esc(d.m === 'sin fecha' ? 'Sin fecha de cierre' : MK.mesNombre(d.m)) + (pas ? ' (ya pasó)' : '') + ': ' + b0(d.p) + ' de ' + b0(d.v) + ' · ' + d.n + ' oport. · toca para filtrar">' +
         '<b class="num">' + b0(d.p).replace('B/. ', '') + '</b><i><s style="height:' + (mx ? Math.max(6, d.p / mx * 100) : 0) + '%"></s></i><small>' + esc(nomMes(d.m)) + ' · ' + d.n + '</small></button>';
-    }).join('') : '<p class="mb-v">Sin oportunidades abiertas con estos filtros.</p>';
+    }).join('') : '<p class="mb-v">Sin prospectos abiertos con estos filtros.</p>';
     var etapas = ESTADOS.filter(function (e) { return COLOR_ETAPA[e]; });
-    var cnt = etapas.map(function (e) { var de = base.filter(function (o) { return o.estado === e; }); return { e: e, n: de.length, p: suma(de, 'ponderado') }; });
-    var tot = cnt.reduce(function (s, c) { return s + c.n; }, 0);
-    var seg = cnt.filter(function (c) { return c.n; }).map(function (c) {
-      return '<button type="button" class="sg' + (F.etapa === c.e ? ' on' : '') + '" data-etapa-f="' + esc(c.e) + '" style="flex:' + c.n + ';background:' + COLOR_ETAPA[c.e] + '" title="' + esc(c.e) + ': ' + c.n + ' · toca para ver solo esta etapa"></button>';
-    }).join('');
-    var ley = cnt.map(function (c) {
-      return '<button type="button" class="ly' + (F.etapa === c.e ? ' on' : '') + (c.n ? '' : ' cero') + '" data-etapa-f="' + esc(c.e) + '"><i style="background:' + COLOR_ETAPA[c.e] + '"></i><span>' + esc(c.e) + '</span><b class="num">' + c.n + '</b></button>';
-    }).join('');
-    var fila = function (attr, n, t, sub, on, cls) {
-      return '<button type="button" class="at ' + (n ? cls : 'cero') + (on ? ' on' : '') + '" ' + attr + ' aria-pressed="' + !!on + '"><b class="num">' + n + '</b><span><em>' + t + '</em><small>' + sub + '</small></span>' + (n ? MK.ic('flecha', 14) : MK.ic('check', 14)) + '</button>';
-    };
-    $('tot').innerHTML =
-      '<section class="k k-emb"><div class="k-h">' + MK.ic('embudo', 16) + '<span>El embudo</span><span class="sp"></span><b class="num k-n">' + tot + '</b><small>en curso</small></div>' +
-        '<div class="sgs">' + (seg || '<i class="sg-v"></i>') + '</div><div class="lys">' + ley + '</div></section>' +
-      '<section class="k k-pro"><div class="k-h">' + MK.ic('tendencia', 16) + '<span>Pronóstico ponderado</span></div>' +
-        '<div class="k-cif"><b class="num">' + b0(tp) + '</b><small>de <b class="num">' + b0(tv) + '</b> en juego</small></div>' +
-        '<div class="mbs" role="group" aria-label="Pronóstico por mes de cierre">' + barras + '</div>' +
-        '<div class="k-pie">' + (F.mes ? '<a href="#" data-acc="sinmes">' + MK.ic('x', 12) + ' Quitar el filtro de ' + esc(F.mes === 'sin fecha' ? 'sin fecha' : MK.mesNombre(F.mes)) + '</a>' : 'Por mes de cierre esperado · valor × probabilidad de la etapa') + '</div></section>' +
-      '<section class="k k-at' + (atr ? ' hay' : '') + '"><div class="k-h">' + MK.ic('alerta', 16) + '<span>Pide atención</span></div>' +
-        fila('data-acc="lim"', atr, 'estancada' + (atr === 1 ? '' : 's') + ' o vencida' + (atr === 1 ? '' : 's'), 'pasaron el límite de su etapa o su tarea', F.lim, 'am') +
-        fila('data-acc="firmadas"', fir, 'por pasar a cartera', 'firmadas: falta mandarlas a operaciones', F.etapa === 'Firmado', 'vd') +
-        fila('data-etapa-f="Stand-by"', sb, 'en stand-by', 'no cuentan en el pronóstico', F.etapa === 'Stand-by', 'gr') + '</section>';
+    var cnt = etapas.map(function (e) { var de = todas.filter(function (o) { return o.estado === e; }); return { e: e, n: de.length, p: suma(de, 'ponderado') }; });
+    var tot = base.filter(function (o) { return COLOR_ETAPA[o.estado]; }).length;
+    var cua = function (attr, n, t, sub, on, cls) { return '<button type="button" class="' + (n ? cls : 'cero') + (on ? ' on' : '') + '" ' + attr + ' aria-pressed="' + !!on + '" title="' + sub + '"><b class="num">' + n + '</b><span>' + t + '</span></button>'; };
+    var ver = PRO || !!F.mes;
+    $('tot').innerHTML = '<div class="op-sum"><span><b class="num">' + tot + '</b>en curso</span><span><b class="num">' + b0(tv) + '</b>en juego</span><span title="Valor por la probabilidad de la etapa"><b class="num">' + b0(tp) + '</b>ponderado</span>' +
+        '<button type="button" class="h-ln" data-acc="pro" aria-expanded="' + ver + '">' + (ver ? 'Ocultar el pronóstico' : 'Ver el pronóstico por mes') + '</button></div>' +
+      (ver ? '<div class="op-pro"><div class="mbs" role="group" aria-label="Pronóstico por mes de cierre">' + barras + '</div><p>Ponderado por mes de cierre esperado. Toca un mes para ver solo esas.' + (F.mes ? ' <a href="#" data-acc="sinmes">Ver todos los meses</a>' : '') + '</p></div>' : '') +
+      '<div class="op-dos"><div class="op-hoy"><h2>Para hoy</h2><div>' +
+        cua('data-acc="llego"', lle, 'Llegó del cliente', 'Datos, documentos o respuestas que mandó el cliente y faltan por ver', F.llego, 'az') +
+        cua('data-acc="lim"', atr, atr === 1 ? 'Estancado o vencido' : 'Estancados o vencidos', 'Pasaron el límite de su etapa o su tarea', F.lim, 'rj') +
+        cua('data-acc="firmadas"', fir, 'Por pasar a Clientes', 'Firmados: falta confirmar su alta', F.etapa === 'Firmado', '') +
+        cua('data-etapa-f="Stand-by"', sb, 'En stand-by', 'No cuentan en el pronóstico', F.etapa === 'Stand-by', '') + '</div></div>' +
+      '<div class="op-va"><h2>En qué van</h2><div>' + cnt.map(function (c) { return '<button type="button" class="' + (F.etapa === c.e ? 'on' : '') + (c.n ? '' : ' cero') + '" data-etapa-f="' + esc(c.e) + '" aria-pressed="' + (F.etapa === c.e) + '" title="Ver solo esta etapa"><b class="num">' + c.n + '</b><span>' + esc(c.e) + '</span></button>'; }).join('') + '</div></div></div>';
   }
 
   /* ── tabla (computadora) y tarjetas (celular) ── */
@@ -1098,7 +1058,7 @@ body.op-tablero .ord-m{display:none}
   function etapaHTML(o) {
     if (o.estado === 'Pasado a cartera' || SOLO_VER) return MK.ETAPA_TAG(o.estado);
     return '<span class="etp">' + dotEtapa(o.estado) + '<select class="sel" data-etapa="' + esc(o.codigoPropuesta) + '" aria-label="Etapa de ' + esc(o.empresa) + '">' + ESTADOS.map(function (e) {
-      return '<option value="' + esc(e) + '"' + (e === o.estado ? ' selected' : '') + '>' + (e === 'Pasado a cartera' ? 'Pasar a cartera…' : esc(e)) + '</option>';
+      return '<option value="' + esc(e) + '"' + (e === o.estado ? ' selected' : '') + '>' + (e === 'Pasado a cartera' ? 'Pasar a Clientes…' : esc(e)) + '</option>';
     }).join('') + '</select></span>';
   }
   function cierreHTML(o) {
@@ -1125,21 +1085,18 @@ body.op-tablero .ord-m{display:none}
   }
   function pintarTabla() {
     var l = listaTabla();
-    var nAb = l.filter(function (o) { return o.abierta; }), sp = nAb.reduce(function (s, o) { return s + (Number(o.ponderado) || 0); }, 0);
-    $('lh-t').innerHTML = '<b>' + l.length + ' oportunidad' + (l.length === 1 ? '' : 'es') + '</b>' + (nAb.length ? '<span>· ponderado ' + b0(sp) + '</span>' : '') + (F.mes ? '<span class="tag t-info">cierre ' + esc(F.mes === 'sin fecha' ? 'sin fecha' : MK.mesNombre(F.mes)) + '</span>' : '');
-    $('fb-n').textContent = filtrosActivos() || F.mes ? l.length + (l.length === 1 ? ' resultado' : ' resultados') : '';
+    $('lh-t').innerHTML = '<b>' + l.length + ' prospecto' + (l.length === 1 ? '' : 's') + '</b>' ;
     Object.keys(SEL).forEach(function (k) { if (!l.some(function (o) { return o.codigoPropuesta === k; })) delete SEL[k]; });
     var cont = $('tabla');
-    if (!OPS.length) { cont.innerHTML = '<div class="card">' + MK.vacio('Todavía no hay oportunidades. Crea la primera con «Nueva oportunidad».') + '</div>'; pintarLote(); return; }
+    if (!OPS.length) { cont.innerHTML = '<div class="card">' + MK.vacio('Todavía no hay prospectos. Crea el primero con «Nuevo prospecto».') + '</div>'; pintarLote(); return; }
     if (!l.length) {
-      cont.innerHTML = '<div class="card">' + MK.vacio(F.mes ? 'Ninguna oportunidad con cierre en ese mes y estos filtros.' : 'Ninguna oportunidad coincide con los filtros.') +
+      cont.innerHTML = '<div class="card">' + MK.vacio(F.mes ? 'Ningún prospecto con cierre en ese mes y estos filtros.' : 'Ningún prospecto coincide con los filtros.') +
         (filtrosActivos() || F.mes ? '<div style="text-align:center;margin-top:-8px"><button class="btn sm" data-acc="limpiar">Quitar filtros</button></div>' : '') + '</div>';
       pintarLote(); return;
     }
     var scroll = cont.querySelector('.c-tw'), sy = scroll ? scroll.scrollTop : 0;
-    if (MODO === 'etapa' || MODO === 'tablero') l = l.slice().sort(function (a, b) { return ESTADOS.indexOf(a.estado) - ESTADOS.indexOf(b.estado); });   // dentro de cada etapa, el orden elegido
-    if (MODO === 'tablero') cont.innerHTML = tablero(l);
-    else if (CEL.matches) cont.innerHTML = tarjetas(l); else { cont.innerHTML = tabla(l); var nw = cont.querySelector('.c-tw'); if (nw) nw.scrollTop = sy; }
+    if (MODO === 'etapa') l = l.slice().sort(function (a, b) { return ESTADOS.indexOf(a.estado) - ESTADOS.indexOf(b.estado); });   // dentro de cada etapa, el orden elegido
+    if (CEL.matches) cont.innerHTML = tarjetas(l); else { cont.innerHTML = tabla(l); var nw = cont.querySelector('.c-tw'); if (nw) nw.scrollTop = sy; }
     pintarLote();
   }
 
@@ -1157,23 +1114,44 @@ body.op-tablero .ord-m{display:none}
   function columnas() {
     var c = [];
     if (!SOLO_VER) c.push({ k: 'chk', w: '34px', cls: 'ck' });
-    c.push({ k: 'op', w: '23%', th: ob('empresa', 'Oportunidad', 'empresa') + (VER.fuente ? SEP + ob('fuente', 'Fuente') : '') });
-    c.push({ k: 'etapa', w: '170px', th: ob('etapa', 'Etapa') + (VER.dias ? SEP + ob('dias', 'Días', 'días en la etapa') : '') });
+    c.push({ k: 'op', w: '28%', th: ob('empresa', 'Prospecto', 'empresa') + (VER.fuente ? SEP + ob('fuente', 'Fuente') : '') });
+    c.push({ k: 'etapa', w: '184px', th: ob('etapa', 'Etapa') + (VER.dias ? SEP + ob('dias', 'Días', 'días en la etapa') : '') });
     c.push({ k: 'valor', w: '152px', cls: 'r', th: ob('pond', 'Ponderado') + '<br>' + ob('valor', 'Valor') + SEP + ob('prob', '%', 'probabilidad') });
-    if (VER.cierre) c.push({ k: 'cierre', w: '100px', th: ob('cierre', 'Cierre', 'cierre esperado') });
+    if (VER.cierre) c.push({ k: 'cierre', w: '82px', th: ob('cierre', 'Cierre', 'cierre esperado') });
     if (VER.tarea || VER.ultima) c.push({ k: 'seg', w: '', th: (VER.tarea ? ob('tarea', 'Próxima tarea') : '') + (VER.tarea && VER.ultima ? '<br>' : '') + (VER.ultima ? ob('ultima', 'Última actividad') : '') });
     if (VER.asesor) c.push({ k: 'asesor', w: '66px', cls: 'c', th: ob('asesor', 'Asesor') });
     if (VER.docs) c.push({ k: 'docs', w: '58px', cls: 'c', th: ob('docs', 'Docs', 'documentos listos') });
     return c;
   }
+  /* lo que mandó el cliente y nadie ha atendido: sus datos, sus documentos, su respuesta. Se quita solo al atenderlo */
+  var REV = {};
+  function traerRevisar() { MK.api('api_docsPorRevisar', MK.pin).then(function (r) { if (!r || !r.ok) return; var n = {}; (r.porRevisar || []).forEach(function (x) { n[x.cod] = (n[x.cod] || 0) + 1; }); if (JSON.stringify(n) === JSON.stringify(REV)) return; REV = n; if (D) pintar(); }, function () {}); }
+  function llego(o) {
+    if (REV[o.codigoPropuesta]) return [REV[o.codigoPropuesta] === 1 ? 'Subió 1 documento' : 'Subió ' + REV[o.codigoPropuesta] + ' documentos', 'documentos'];
+    var en = String(o['enlace respuesta en'] || '').replace(/^'/, '').slice(0, 10), q = o['enlace respuesta'], ya = o.ultimaActividad && String(o.ultimaActividad.fecha) > en;
+    if (q && en && !ya) { if (q === 'acepto' && o.estado === 'Contrato en proceso') return ['Aceptó la propuesta', 'hoy']; if (q === 'rechazo' && o.estado === 'Rechazado') return ['No aceptó la propuesta', 'hoy']; if (q === 'despues' && o.estado === 'Stand-by') return ['Lo decidirá después', 'hoy']; }
+    if (String(o['formulario estado'] || '').toUpperCase() === 'RECIBIDO' && !o.formularioVisto && ['Registrado', 'Formulario enviado', 'Formulario recibido'].indexOf(o.estado) >= 0) return ['Llegaron sus datos', 'resumen'];
+    return null;
+  }
+  /* la línea de la carpeta: lo que llegó o, si no, lo que falta para poder pasarla */
+  function lineaC(o) {
+    var x = llego(o), f = (o.docsTotal || 0) - (o.docsListos || 0);
+    if (x) return '<button type="button" class="op-lle" data-abre="' + esc(o.codigoPropuesta) + '" data-h="' + x[1] + '">' + esc(x[0]) + '</button>';
+    if (o.estado === 'Firmado') return SOLO_VER ? '<span class="op-lis">Listo para Clientes</span>' : '<button type="button" class="op-lis" data-abre="' + esc(o.codigoPropuesta) + '" data-h="pasar">Listo: pasar a Clientes</button>';
+    return o.estado === 'Contrato en proceso' && f > 0 ? '<span class="op-fal">' + (f === 1 ? 'Falta 1 documento' : 'Faltan ' + f + ' documentos') + '</span>' : '';
+  }
+  window.AR_AVISA = function (id) { var o = porOp(id); return !!(o && llego(o)); };   /* el punto en la pestaña de su carpeta abierta */
+  /* cada prospecto es una carpeta; la pestañita dice cómo está */
+  function estadoC(o) { return !enCurso(o) ? ' n-baja' : o.estado === 'Firmado' ? ' n-ok' : tareaVencida(o) ? ' n-mal' : o.excedido ? ' n-ojo' : ''; }
+  function CF(o) { return '<i class="cf' + (llego(o) ? ' nu"' : '"') + ' aria-hidden="true"></i>'; }
   function celda(k, o) {
     var cod = o.codigoPropuesta;
     switch (k) {
       case 'chk': return '<input type="checkbox" data-chk="' + esc(cod) + '" ' + (SEL[cod] ? 'checked' : '') + ' aria-label="Seleccionar ' + esc(o.empresa) + '">';
-      case 'op': return '<a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(cod) + '">' + esc(o.empresa || cod) + '</a>' +
+      case 'op': return '<div class="op-no">' + CF(o) + '<div><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(cod) + '">' + esc(o.empresa || cod) + '</a>' +
         '<span class="sub">' + esc(cod) + ' · ' + tipoTxt(o) + (VER.fuente && o.fuente ? ' · ' + esc(o.fuente) : '') + '</span>' +
         (o.estado === 'Rechazado' && o['motivo perdida'] ? '<span class="sub" style="color:var(--bad)" title="' + esc(o['motivo perdida']) + '">' + esc(o['motivo perdida']) + '</span>' : '') +
-        (o.estado === 'Stand-by' && o.retomar ? '<span class="sub">Retomar ' + esc(MK.fechaCorta(o.retomar)) + '</span>' : '');
+        (o.estado === 'Stand-by' && o.retomar ? '<span class="sub">Retomar ' + esc(MK.fechaCorta(o.retomar)) + '</span>' : '') + lineaC(o) + '</div></div>';
       case 'etapa': return etapaHTML(o) + (VER.dias && o.abierta ? '<div class="dl">' + diasHTML(o) + ' en la etapa</div>' : '');
       case 'valor': return '<b class="num">' + b0(o.ponderado) + '</b><span class="sub num">' + (o.valor ? b0(o.valor) + (o.visitaUnica ? ' único' : '/mes') : 'Sin tarifa') + ' · ' + o.probabilidad + ' %</span>';
       case 'cierre': return '<span data-celda-cierre="' + esc(cod) + '">' + cierreHTML(o) + '</span>';
@@ -1193,12 +1171,12 @@ body.op-tablero .ord-m{display:none}
     h += l.map(function (o, i) {
       var g = MODO === 'etapa' && (!i || l[i - 1].estado !== o.estado) ? '<tr class="grp"><td colspan="' + cols.length + '">' + grupoHTML(o.estado, l) + '</td></tr>' : '';
       if (MODO === 'etapa' && GRP_OFF[o.estado]) return g;
-      return g + '<tr class="' + (SEL[o.codigoPropuesta] ? 'sel ' : '') + (enCurso(o) ? '' : 'cerr') + '">' + cols.map(function (c) { return '<td class="' + (c.cls || '') + '">' + celda(c.k, o) + '</td>'; }).join('') + '</tr>';
+      return g + '<tr data-op="' + esc(o.codigoPropuesta) + '" class="' + (SEL[o.codigoPropuesta] ? 'sel ' : '') + (enCurso(o) ? '' : 'cerr') + estadoC(o) + '">' + cols.map(function (c) { return '<td class="' + (c.cls || '') + '">' + celda(c.k, o) + '</td>'; }).join('') + '</tr>';
     }).join('');
     var tv = l.reduce(function (s, o) { return s + (o.abierta ? o.valor : 0); }, 0), tp = l.reduce(function (s, o) { return s + (o.abierta ? o.ponderado : 0); }, 0);
     var nAb = l.filter(function (o) { return o.abierta; }).length;
     h += '</tbody><tfoot><tr>' + cols.map(function (c) {
-      if (c.k === 'op') return '<td>' + l.length + ' oportunidad' + (l.length === 1 ? '' : 'es') + (nAb !== l.length ? '<span class="sub" style="font-weight:500">totales de las ' + nAb + ' abiertas</span>' : '') + '</td>';
+      if (c.k === 'op') return '<td>' + l.length + ' prospecto' + (l.length === 1 ? '' : 's') + (nAb !== l.length ? '<span class="sub" style="font-weight:500">totales de los ' + nAb + ' abiertos</span>' : '') + '</td>';
       if (c.k === 'valor') return '<td class="r"><span class="num">' + b0(tp) + '</span><span class="sub num" style="font-weight:500">de ' + b0(tv) + '</span></td>';
       return '<td></td>';
     }).join('') + '</tr></tfoot></table></div>';
@@ -1211,10 +1189,10 @@ body.op-tablero .ord-m{display:none}
       var cod = o.codigoPropuesta, s = !!SEL[cod];
       var g = MODO === 'etapa' && (!i || l[i - 1].estado !== o.estado) ? '<div class="grp-m">' + grupoHTML(o.estado, l) + '</div>' : '';
       if (MODO === 'etapa' && GRP_OFF[o.estado]) return g;
-      return g + '<div class="oc' + (s ? ' sel' : '') + (enCurso(o) ? '' : ' cerr') + '">' +
-        '<div class="oc-h"><input type="checkbox" data-chk="' + esc(cod) + '" ' + (s ? 'checked' : '') + ' aria-label="Seleccionar ' + esc(o.empresa) + '">' +
+      return g + '<div data-op="' + esc(cod) + '" class="oc' + (s ? ' sel' : '') + (enCurso(o) ? '' : ' cerr') + estadoC(o) + '">' +
+        '<div class="oc-h">' + CF(o) + '<input type="checkbox" data-chk="' + esc(cod) + '" ' + (s ? 'checked' : '') + ' aria-label="Seleccionar ' + esc(o.empresa) + '">' +
           '<div class="tx"><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(cod) + '">' + esc(o.empresa || cod) + '</a><span class="sub">' + esc(cod) + ' · ' + tipoTxt(o) + (o.fuente ? ' · ' + esc(o.fuente) : '') + '</span>' +
-          (o.estado === 'Rechazado' && o['motivo perdida'] ? '<span class="sub" style="color:var(--bad)">' + esc(o['motivo perdida']) + '</span>' : '') + '</div>' + (nombreAsesor(o.asesor) ? '<span class="av sm" title="' + esc(nombreAsesor(o.asesor)) + '">' + esc(MK.ini(nombreAsesor(o.asesor))) + '</span>' : '') + '</div>' +
+          (o.estado === 'Rechazado' && o['motivo perdida'] ? '<span class="sub" style="color:var(--bad)">' + esc(o['motivo perdida']) + '</span>' : '') + lineaC(o) + '</div>' + (nombreAsesor(o.asesor) ? '<span class="av sm" title="' + esc(nombreAsesor(o.asesor)) + '">' + esc(MK.ini(nombreAsesor(o.asesor))) + '</span>' : '') + '</div>' +
         '<div class="oc-k"><div><b>' + (o.valor ? b0(o.valor) : '—') + '</b><small>' + (o.visitaUnica ? 'único' : 'mensual') + '</small></div>' +
           '<div><b>' + b0(o.ponderado) + '</b><small>pond. · ' + o.probabilidad + ' %</small></div>' +
           '<div><b>' + (o.abierta ? diasHTML(o) : '—') + '</b><small>en la etapa</small></div></div>' +
@@ -1230,54 +1208,19 @@ body.op-tablero .ord-m{display:none}
     var p = ab.reduce(function (s, o) { return s + (Number(o.ponderado) || 0); }, 0), v = ab.reduce(function (s, o) { return s + (Number(o.valor) || 0); }, 0);
     var lim = (((D || {}).ajustes || {}).limitesDias || {})[e];
     return '<button type="button" class="grp-b" data-grp="' + esc(e) + '" aria-expanded="' + !GRP_OFF[e] + '"><span class="car">' + (GRP_OFF[e] ? '▸' : '▾') + '</span>' + dotEtapa(e) +
-      '<b>' + esc(e) + '</b><span class="grp-n">' + de.length + '</span>' + (lim ? '<span class="grp-l">límite ' + lim + ' d</span>' : '') +
+      '<b>' + esc(e === 'Pasado a cartera' ? 'Pasó a Clientes' : e) + '</b><span class="grp-n">' + de.length + '</span>' + (lim ? '<span class="grp-l">límite ' + lim + ' d</span>' : '') +
       '<span class="sp"></span>' + (ab.length && (v || p) ? '<span class="grp-v num">' + b0(p) + ' <small>de ' + b0(v) + '</small></span>' : '') + '</button>';
   }
-  /* tablero: una columna por etapa (las abiertas siempre; las cerradas si hay) */
-  function tablero(l) {
-    var abiertas = ESTADOS.filter(function (e) { return ['Pasado a cartera', 'Rechazado', 'Stand-by'].indexOf(e) < 0; });
-    var cols = ESTADOS.filter(function (e) { return !SOLO_VER || abiertas.indexOf(e) >= 0 || l.some(function (o) { return o.estado === e; }); });
-    var QUE = { 'Pasado a cartera': 'Arrastra una firmada para pasarla a cartera', 'Rechazado': 'Arrastra aquí para marcarla perdida', 'Stand-by': 'Arrastra aquí para ponerla en stand-by' };
-    return '<div class="tbl" role="list">' + cols.map(function (e) {
-      var de = l.filter(function (o) { return o.estado === e; }), mini = !de.length && QUE[e];
-      var p = de.reduce(function (s, o) { return s + (o.abierta ? Number(o.ponderado) || 0 : 0); }, 0);
-      if (mini) return '<section class="tbl-c mini" data-col-etapa="' + esc(e) + '" role="listitem"><header>' + dotEtapa(e) + '<b>' + esc(e === 'Rechazado' ? 'Perdida' : e) + '</b></header><p class="tbl-v">' + QUE[e] + (F.cerradas ? '' : '<br><small>(las que ya están aquí se ven con «Ver cerradas»)</small>') + '</p></section>';
-      return '<section class="tbl-c" data-col-etapa="' + esc(e) + '" role="listitem"><header>' + dotEtapa(e) + '<b>' + esc(e) + '</b><span class="grp-n">' + de.length + '</span><span class="sp"></span>' +
-        (p ? '<span class="num">' + b0(p) + '</span>' : '') + '</header><div class="tbl-l">' +
-        (de.length ? de.map(tarjetaT).join('') : '<p class="tbl-v">' + (SOLO_VER ? 'Ninguna' : 'Arrastra aquí') + '</p>') + '</div></section>';
-    }).join('') + '</div>';
-  }
-  function tarjetaT(o) {
-    var cod = o.codigoPropuesta, s = !!SEL[cod], n = nombreAsesor(o.asesor);
-    var mover = !SOLO_VER && o.estado !== 'Pasado a cartera';
-    return '<article class="tc' + (s ? ' sel' : '') + (enCurso(o) ? '' : ' cerr') + (o.abierta && o.excedido ? ' exc' : '') + '"' + (mover ? ' draggable="true" data-arr="' + esc(cod) + '"' : '') + '>' +
-      '<div class="tc-h">' + (SOLO_VER ? '' : '<input type="checkbox" data-chk="' + esc(cod) + '" ' + (s ? 'checked' : '') + ' aria-label="Seleccionar ' + esc(o.empresa) + '">') +
-        '<div class="tx"><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(cod) + '">' + esc(o.empresa || cod) + '</a><span class="sub">' + esc(cod) + ' · ' + tipoTxt(o) + '</span>' + reglaBoton(o) + '</div>' +
-        (n ? '<span class="av sm" title="' + esc(n) + '">' + esc(MK.ini(n)) + '</span>' : '') + '</div>' +
-      '<div class="tc-v"><b class="num">' + b0(o.ponderado) + '</b><span class="sub num">' + (o.valor ? b0(o.valor) + (o.visitaUnica ? ' único' : '/mes') : 'Sin tarifa') + ' · ' + o.probabilidad + ' %</span>' + (o.abierta ? diasHTML(o) : '') + '</div>' +
-      '<div class="tc-t">' + tareaHTML(o, true) + '</div>' +
-      '<div class="tc-f"><span data-celda-cierre="' + esc(cod) + '">' + cierreHTML(o) + '</span>' + docsHTML(o) + '</div>' +
-      (mover ? '<div class="tc-e">' + etapaHTML(o) + '</div>' : '') + '</article>';
-  }
-  /* arrastrar una tarjeta a otra columna = elegir esa etapa en su lista (mismas reglas y mismas hojas) */
-  function arrastre() {
-    var m = $('main'), cod = '';
-    m.addEventListener('dragstart', function (e) { var c = e.target.closest && e.target.closest('[data-arr]'); if (!c) return; cod = c.getAttribute('data-arr'); c.classList.add('arr'); try { e.dataTransfer.setData('text/plain', cod); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
-    m.addEventListener('dragend', function () { cod = ''; [].forEach.call(m.querySelectorAll('.arr,.sobre'), function (x) { x.classList.remove('arr'); x.classList.remove('sobre'); }); });
-    m.addEventListener('dragover', function (e) { var c = cod && e.target.closest('[data-col-etapa]'); if (!c) return; e.preventDefault(); [].forEach.call(m.querySelectorAll('.sobre'), function (x) { if (x !== c) x.classList.remove('sobre'); }); c.classList.add('sobre'); });
-    m.addEventListener('drop', function (e) { var c = cod && e.target.closest('[data-col-etapa]'); if (!c) return; e.preventDefault(); var k = cod; cod = ''; c.classList.remove('sobre'); moverUna(k, c.getAttribute('data-col-etapa')); });
-  }
-
   function pintarLote() {
     var ids = Object.keys(SEL), bk = $('bulk'); if (!bk) return;
     bk.classList.toggle('si', ids.length > 0);
     if (!ids.length) { bk.innerHTML = ''; return; }
     var ases = (D.asesores || []).map(function (a) { return String(a.nombre).trim(); });
-    bk.innerHTML = '<b>' + ids.length + ' seleccionada' + (ids.length !== 1 ? 's' : '') + '</b><span class="sp"></span>' +
+    bk.innerHTML = '<b>' + ids.length + ' seleccionado' + (ids.length !== 1 ? 's' : '') + '</b><span class="sp"></span>' +
       '<select class="sel" data-lote="mover" aria-label="Mover a"><option value="">Mover a…</option>' + ESTADOS.filter(function (e) { return e !== 'Pasado a cartera'; }).map(function (e) { return '<option value="' + esc(e) + '">' + esc(e) + '</option>'; }).join('') + '</select>' +
       '<select class="sel" data-lote="asesor" aria-label="Reasignar"><option value="">Reasignar a…</option>' + ases.map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join('') + '</select>' +
       '<button class="btn sm" data-acc="lote-standby">' + MK.ic('reloj', 14) + ' Stand-by</button>' +
-      '<button class="btn sm" data-acc="lote-perdida">' + MK.ic('x', 14) + ' Marcar perdida</button>' +
+      '<button class="btn sm" data-acc="lote-perdida">' + MK.ic('x', 14) + ' Marcar perdido</button>' +
       '<button class="btn sm gh" data-acc="lote-quitar">Quitar selección</button>';
   }
 
@@ -1291,14 +1234,14 @@ body.op-tablero .ord-m{display:none}
       return;
     }
     c.innerHTML = '<p class="small muted" style="margin:-4px 0 10px">Capturas rápidas a las que les faltan datos para cotizar. Complétalas tú en la ficha o mándale el formulario al cliente para que las llene él.</p>' +
-      '<div class="cp-l"><div class="cp-r cp-hd"><div>Oportunidad</div><div>Le falta</div><div>Registrada</div><div></div></div>' + l.map(function (o) {
+      '<div class="cp-l"><div class="cp-r cp-hd"><div>Prospecto</div><div>Le falta</div><div>Registrada</div><div></div></div>' + l.map(function (o) {
         var cod = o.codigoPropuesta, fe = String(o['formulario estado'] || '').toUpperCase(), puede = CERRADOS.indexOf(o.estado) < 0;
         var fEnv = String(o['formulario enviado'] || ''), fFecha = /^\d{4}-\d{2}-\d{2}/.test(fEnv) ? fEnv.slice(0, 10) : '', fCanal = fFecha ? (fEnv.split(' · ')[1] || '') : '';
         var envio = fe === 'RECIBIDO' ? '<span class="tag t-ok" style="margin-top:6px">El cliente llenó el formulario</span>'
           : fe === 'EN PROCESO' ? '<span class="sub" style="margin-top:4px">El cliente empezó a llenar el formulario</span>'
           : fe === 'ENVIADO' || fFecha ? '<span class="sub" style="margin-top:4px">Formulario enviado' + (fFecha ? ' ' + esc(MK.cuando(fFecha)) : '') + (fCanal ? ' por ' + esc(fCanal) : '') + '</span>' : '';
         var yaFue = fe === 'RECIBIDO' || fe === 'EN PROCESO' || fe === 'ENVIADO' || !!fFecha;
-        return '<div class="cp-r"><div><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(cod) + '">' + esc(o.empresa || cod) + '</a><span class="sub">' + esc(cod) + ' · ' + tipoTxt(o) + '</span>' +
+        return '<div class="cp-r" data-op="' + esc(cod) + '"><div><a class="c-emp" href="MerOportunidad.html?id=' + encodeURIComponent(cod) + '">' + esc(o.empresa || cod) + '</a><span class="sub">' + esc(cod) + ' · ' + tipoTxt(o) + '</span>' +
           '<div style="margin-top:4px">' + MK.ETAPA_TAG(o.estado) + '</div></div>' +
           '<div><div class="fal">' + o.faltan.map(function (f) { return '<span class="tag t-warn">' + esc(f) + '</span>'; }).join('') + '</div>' + envio + '</div>' +
           '<div class="small">' + (o['fecha contacto'] ? esc(MK.cuando(o['fecha contacto'])) : '<span class="muted">—</span>') + '<span class="sub">' + esc(nombreAsesor(o.asesor) || 'Sin asesor') + '</span></div>' +
@@ -1317,18 +1260,24 @@ body.op-tablero .ord-m{display:none}
     if ((b = t.closest('[data-cierre]'))) { editarCierre(b.getAttribute('data-cierre')); return; }
     if ((b = t.closest('[data-tarea]'))) { var o = porOp(b.getAttribute('data-tarea')); if (o && o.proximaTarea) MK.tarea(o.proximaTarea); return; }
     if ((b = t.closest('[data-nueva-tarea]'))) { var o2 = porOp(b.getAttribute('data-nueva-tarea')); if (o2) MK.tarea({ ref: o2.codigoPropuesta, refTipo: 'op', cuenta: o2.empresa, asignado: nombreAsesor(o2.asesor) || undefined }); return; }
+    if ((b = t.closest('[data-abre]'))) { MK.irOportunidad(b.getAttribute('data-abre'), b.getAttribute('data-h')); return; }
     if ((b = t.closest('[data-completar]'))) { MK.irOportunidad(b.getAttribute('data-completar')); return; }
     if ((b = t.closest('[data-formulario]'))) { enviarFormulario(porOp(b.getAttribute('data-formulario'))); return; }
     if ((b = t.closest('[data-acc]'))) {
       var a = b.getAttribute('data-acc'), ids = Object.keys(SEL);
       if (a === 'sinmes') { e.preventDefault(); F.mes = ''; pintar(); }
+      else if (a === 'pro') { PRO = !(PRO || F.mes); if (!PRO) F.mes = ''; pintar(); }
+      else if (a === 'llego') { F.llego = !F.llego; pintar(); }
       else if (a === 'lim') { F.lim = !F.lim; pintar(); }
       else if (a === 'firmadas') { F.etapa = F.etapa === 'Firmado' ? '' : 'Firmado'; pintar(); }
-      else if (a === 'limpiar') { F = { q: '', etapa: '', asesor: '', fuente: '', tipo: '', cerradas: false, lim: false, mes: '' }; pintar(); }
+      else if (a === 'limpiar') { F = { q: '', etapa: '', asesor: '', fuente: '', tipo: '', cerradas: false, lim: false, llego: false, mes: '' }; pintar(); }
       else if (a === 'lote-quitar') { SEL = {}; pintar(); }
       else if (a === 'lote-standby') hojaStandby(ids);
       else if (a === 'lote-perdida') hojaPerdida(ids);
+      return;
     }
+    /* tocar el renglón abre su carpeta; lo que se edita en el renglón sigue editándose ahí */
+    if ((b = t.closest('[data-op]')) && !t.closest('button,a,input,select,label,.in-f') && !String(window.getSelection ? getSelection() : '')) MK.irOportunidad(b.getAttribute('data-op'));
   }
   function cambioPrincipal(e) {
     var t = e.target, v;
@@ -1442,7 +1391,7 @@ body.op-tablero .ord-m{display:none}
         });
         Promise.all(tareas).then(function () {
           if (errores.length) mostrarErrores(r.movidas + ' marcada' + (r.movidas === 1 ? '' : 's') + ' como perdida; estas no:', errores);
-          else MK.aviso((r.movidas === 1 && ids.length === 1 ? nombresOps(ids) : r.movidas + ' oportunidades') + ' → perdida · ' + m + (reintentar ? ' · tarea para ' + MK.fechaCorta(MK.masDias(MK.hoy, 182)) : ''));
+          else MK.aviso((r.movidas === 1 && ids.length === 1 ? nombresOps(ids) : r.movidas + ' prospectos') + ' → perdido · ' + m + (reintentar ? ' · tarea para ' + MK.fechaCorta(MK.masDias(MK.hoy, 182)) : ''));
           MK.cambio({ tipo: 'etapa' });
         });
       }, function (e) { MK.ocupado(btn, false); $('dp-req').textContent = e.message || 'Sin conexión'; $('dp-req').classList.add('si'); });
@@ -1477,67 +1426,21 @@ body.op-tablero .ord-m{display:none}
     };
   }
 
-  /* ── pasar a cartera: mismas reglas y avisos que Alta ── */
+  /* ── pasar a Clientes: el alta se confirma en su carpeta (hojaCartera) ── */
   function pasarACartera(o) {
     var cod = o.codigoPropuesta;
     if (o.estado !== 'Firmado') {
-      MK.hoja('<h2>Todavía no se puede pasar a cartera</h2><p style="margin-top:8px">' + esc(o.empresa) + ' está en <b>' + esc(o.estado) + '</b>. Solo se pasan a cartera las oportunidades en <b>Firmado</b>' +
+      MK.hoja('<h2>Todavía no puede pasar a Clientes</h2><p style="margin-top:8px">' + esc(o.empresa) + ' está en <b>' + esc(o.estado) + '</b>. Solo pasan a Clientes los que están en <b>Firmado</b>' +
         (o.visitaUnica ? ' (propuesta firmada)' : ' (contrato firmado)') + '.</p>' +
         '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Entendido</button><button class="btn pri" id="pc-fir">Marcar como firmado</button></div>');
       $('pc-fir').onclick = function () { MK.cerrarHoja(); moverUna(cod, 'Firmado'); };
       return;
     }
-    var docs = o.visitaUnica ? DOCS.filter(function (d) { return d[0] !== 'doc contrato firmado'; }) : DOCS;
-    var faltan = docs.filter(function (d) { return String(o[d[0]] || '').toUpperCase() !== 'SI'; }).map(function (d) { return d[1]; });
-    MK.hoja('<h2>Pasar a cartera</h2><p class="small muted">' + esc(o.empresa) + ' · ' + tipoTxt(o) + (o.valor ? ' · ' + b0(o.valor) + (o.visitaUnica ? '' : ' al mes') : '') + '</p>' +
-      '<div class="caja"><b>Qué va a pasar</b><ul><li>Se envía a operaciones como <b>solicitud de alta</b> para que la aprueben con su ubicación. Viajan todos los datos de la oportunidad.</li>' +
-      '<li>Después se arma el correo para avisarle a contabilidad.</li></ul></div>' +
-      '<label class="lb">DOCUMENTOS</label>' + (faltan.length ? '<div class="aviso am">Faltan ' + faltan.length + ': ' + esc(faltan.join(', ')) + '. Se envía igual y la solicitud lo anota como pendiente.</div>' : '<span class="tag t-ok">' + docs.length + '/' + docs.length + ' completos</span>') +
-      '<div class="req" id="pc-err"></div>' +
-      '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn ok" id="pc-ok">Sí, enviar a operaciones</button></div>');
-    $('pc-ok').onclick = function () {
-      var btn = this; MK.ocupado(btn, true, 'Enviando…');
-      MK.api('api_pasarACartera', MK.pin, cod).then(function (r) {
-        MK.ocupado(btn, false);
-        if (!r || !r.ok) {
-          if (r && r.yaEnviada) { MK.cerrarHoja(); mostrarErrores('Ya estaba enviada', [r.error]); MK.cambio({ tipo: 'cartera', codigo: cod }); return; }
-          var er = $('pc-err'); er.textContent = (r && r.error) || 'No se pudo enviar.'; er.classList.add('si'); return;
-        }
-        MK.cerrarHoja();
-        MK.aviso(r.faltan && r.faltan.length ? 'Enviado, pero faltan documentos: ' + r.faltan.join(', ') : 'Enviado a operaciones ✓');
-        MK.cambio({ tipo: 'cartera', codigo: cod });
-        if (r.aviso) mostrarErrores('Revisa esto', [r.aviso]);
-        else setTimeout(function () { correoCartera(cod); }, 400);
-      }, function (e) { MK.ocupado(btn, false); var er = $('pc-err'); er.textContent = e.message || 'Sin conexión'; er.classList.add('si'); });
-    };
+    MK.irOportunidad(cod, 'pasar');
   }
   function outlook(para, asunto, cuerpo) {
     return 'https://outlook.live.com/mail/0/deeplink/compose?to=' + encodeURIComponent(para || '') + '&subject=' + encodeURIComponent(asunto || '') + '&body=' + encodeURIComponent(cuerpo || '');
   }
-  function correoCartera(cod) {
-    MK.api('api_correoCartera', MK.pin, cod).then(function (r) {
-      if (!r || !r.ok) { MK.aviso((r && r.error) || 'No pude armar el correo a contabilidad'); return; }
-      MK.hoja('<h2>Avisarle a contabilidad</h2><p class="small muted">' + esc(r.empresa || '') + '</p>' +
-        (r.sinDestinatarios ? '<div class="aviso rj" style="margin-top:10px"><b>No hay correos configurados para contabilidad.</b> Se abre igual, pero vas a tener que escribir tú a quién.</div>' : '') +
-        (r.faltan && r.faltan.length ? '<div class="aviso am" style="margin-top:10px">Al cliente le falta <b>' + esc(r.faltan.join(', ')) + '</b>. El correo lo dice, para que contabilidad no lo descubra facturando.</div>' : '') +
-        '<p class="small" style="margin-top:10px">' + (r.sinDestinatarios ? 'Sin destinatarios' : 'Para: <b>' + esc((r.para || []).join(', ')) + '</b>') + '</p>' +
-        '<textarea class="in mono" id="cc-t" rows="9" style="margin-top:6px">' + esc(r.cuerpo || '') + '</textarea>' +
-        '<p class="small muted" style="margin-top:6px">Se abre tu correo con todo puesto. Lo revisas y lo mandas tú.</p>' +
-        '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cerrar</button><button class="btn" id="cc-cp">Copiar</button><button class="btn pri" id="cc-ab">' + MK.ic('correo', 15) + ' Abrir en mi correo</button></div>');
-      $('cc-ab').onclick = function () {
-        var url = outlook((r.para || []).join(','), r.asunto, $('cc-t').value);
-        if (url.length > 1900) MK.aviso('El mensaje es largo: si te llega cortado, usa Copiar');
-        window.open(url, '_blank');
-      };
-      $('cc-cp').onclick = function () {
-        var t = $('cc-t'); t.select();
-        var ok = false; try { ok = document.execCommand('copy'); } catch (x) {}
-        if (!ok && navigator.clipboard) navigator.clipboard.writeText(t.value).then(function () { MK.aviso('Copiado ✓'); }, function () { MK.aviso('Selecciónalo y cópialo con Ctrl+C'); });
-        else MK.aviso(ok ? 'Copiado ✓' : 'Selecciónalo y cópialo con Ctrl+C');
-      };
-    }, function () { MK.aviso('Sin conexión: no pude armar el correo a contabilidad'); });
-  }
-
   /* ── enviar el formulario al cliente (mismo enlace que Alta) ── */
   function enlaceFormulario(cod) {
     var base = URL_APP || (location.origin + location.pathname.replace(/[^\/]*$/, ''));
@@ -1563,25 +1466,16 @@ body.op-tablero .ord-m{display:none}
       };
       return;
     }
-    var viejo = $('ms-ok'); if (viejo) viejo.removeAttribute('id');
-    MK.mensaje({ canal: tel ? 'whatsapp' : 'correo', telefono: tel, correo: correo, ref: cod, refTipo: 'op', cuenta: o.empresa, contacto: o.contacto,
-      momento: 'Formulario enviado', vars: { enlace: enlace, empresa: o.empresa, contacto: o.contacto || '' } });
-    /* Cuando se abre el mensaje, se marca el formulario como enviado, igual que Alta. */
-    var intentos = 0;
-    (function enganchar() {
-      var b = $('ms-ok');
-      if (!b) { if (++intentos < 60) setTimeout(enganchar, 100); return; }
-      b.addEventListener('click', function () {
-        var hoja = $('hoja'), canal = MK.valorChips(hoja, 'canal') || 'whatsapp';
-        setTimeout(function () {
-          if (hoja.classList.contains('si') && $('ms-ok')) return;   // no se abrió: faltaba el número o el mensaje
-          MK.api('api_marcarFormularioEnviado', MK.pin, cod, canal).then(function (r) {
-            if (!r || !r.ok) { MK.aviso('Se abrió el mensaje, pero no se registró el envío' + (r && r.error ? ': ' + r.error : '')); return; }
-            MK.aviso('Formulario enviado ✓'); MK.cambio({ tipo: 'formulario', codigo: cod });
-          }, function () { MK.aviso('Se abrió el mensaje, pero no se registró el envío'); });
-        }, 60);
-      }, true);
-    })();
+    MK.mensaje({ canal: tel ? 'whatsapp' : 'correo', telefono: tel, correo: correo, ref: cod, refTipo: 'op', cuenta: o.empresa, contacto: o.contacto, enlace: enlace, asunto: 'Datos para su propuesta · ECOVSA',
+      momento: 'Formulario enviado', vars: { enlace: enlace, empresa: o.empresa, contacto: o.contacto || '' },
+      /* por WhatsApp se marca al abrir el mensaje, igual que Alta; por correo lo marca el servidor al mandarlo */
+      alEnviar: function (canal) {
+        if (canal === 'correo') { MK.cambio({ tipo: 'formulario', codigo: cod }); return; }
+        MK.api('api_marcarFormularioEnviado', MK.pin, cod, canal).then(function (r) {
+          if (!r || !r.ok) { MK.aviso('Se abrió el mensaje, pero no se registró el envío' + (r && r.error ? ': ' + r.error : '')); return; }
+          MK.aviso('Formulario enviado ✓'); MK.cambio({ tipo: 'formulario', codigo: cod });
+        }, function () { MK.aviso('Se abrió el mensaje, pero no se registró el envío'); });
+      } });
   }
 
   /* ── exportar lo que se ve ── */
@@ -1600,9 +1494,9 @@ body.op-tablero .ord-m{display:none}
     var celda = function (v) { var s = String(v == null ? '' : v); return /[",\n\r;]/.test(s) || /^\d+\/\d+$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     var csv = '﻿' + [cab].concat(filas).map(function (r) { return r.map(celda).join(','); }).join('\r\n');
     var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    var a = document.createElement('a'); a.href = url; a.download = 'oportunidades_' + (VISTA === 'completar' ? 'por_completar_' : '') + MK.hoy + '.csv';
+    var a = document.createElement('a'); a.href = url; a.download = 'prospectos_' + (VISTA === 'completar' ? 'por_completar_' : '') + MK.hoy + '.csv';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
-    MK.aviso(l.length + ' oportunidad' + (l.length === 1 ? '' : 'es') + ' exportada' + (l.length === 1 ? '' : 's'));
+    MK.aviso(l.length + ' prospecto' + (l.length === 1 ? '' : 's') + ' exportado' + (l.length === 1 ? '' : 's'));
   }
 
   /* ── datos ── */
@@ -1612,7 +1506,7 @@ body.op-tablero .ord-m{display:none}
     /* api 3.74 · abre con la copia al instante y se repinta solo si llegó algo distinto */
     MK.leerConCopia('api_crmOportunidades', [MK.pin], function (r, deCopia) {
       if (!deCopia) CARGANDO = false;
-      if (!r || !r.ok) { if (!D) MK.error('main', (r && r.error) || 'No se pudieron cargar las oportunidades.'); else MK.aviso((r && r.error) || 'No se pudo actualizar la lista.'); return; }
+      if (!r || !r.ok) { if (!D) MK.error('main', (r && r.error) || 'No se pudieron cargar los prospectos.'); else MK.aviso((r && r.error) || 'No se pudo actualizar la lista.'); return; }
       var primera = !D;
       D = r; OPS = r.oportunidades || []; ESTADOS = r.estados || MK.base.estados || [];
       if (primera) esqueleto();
@@ -1634,10 +1528,12 @@ body.op-tablero .ord-m{display:none}
     if (MK.param('vista') === 'licitaciones') VISTA = 'licitaciones';
     if (MK.param('filtro') === 'estancadas') F.lim = true;
     if (p && ['Pasado a cartera', 'Rechazado', 'Stand-by'].indexOf(p) >= 0) F.cerradas = true;
-    MK.cargando('main', 'Cargando oportunidades…');
+    MK.cargando('main', 'Cargando prospectos…');
     MK.api('api_urlApp').then(function (u) { if (u && typeof u === 'string') URL_APP = u; }, function () {});
     recargar();
-    window.addEventListener('mk:cambio', recargar);
+    window.addEventListener('mk:cambio', function () { recargar(); traerRevisar(); }); traerRevisar();
+    /* al volver a esta ventana después de un rato se pone al día sola: así se ve lo que el cliente mandó mientras tanto */
+    var fue = 0; document.addEventListener('visibilitychange', function () { if (document.hidden) { fue = Date.now(); return; } if (fue && Date.now() - fue > 120000) { recargar(); traerRevisar(); } });
     var alCambiarPantalla = function () { if (D) pintar(); };
     if (CEL.addEventListener) CEL.addEventListener('change', alCambiarPantalla); else if (CEL.addListener) CEL.addListener(alCambiarPantalla);
   });
@@ -1657,7 +1553,7 @@ body.op-tablero .ord-m{display:none}
   var esc = MK.esc;
   function $(id) { return document.getElementById(id); }
   function soloVer() { return document.body.classList.contains('solo-ver') || (P && !P.puedeEditar); }
-  var EST = { porContactar: 'Por contactar', segunda: 'Toca la segunda', tocados: 'Esperando respuesta', convertido: 'Pasaron a oportunidad',
+  var EST = { porContactar: 'Por contactar', segunda: 'Toca la segunda', tocados: 'Esperando respuesta', convertido: 'Pasaron a Prospectos',
               descartado: 'Descartados', nocontactar: 'No contactar', vencido: 'Vencidos (Google)', todos: 'Todos' };
   function hoy() { return (P && P.hoy) || MK.hoy || MK.hoyLocal(); }
   function puedeTocar(p) {
@@ -1685,7 +1581,7 @@ body.op-tablero .ord-m{display:none}
   function ponerPestana() {
     var t = $('tabs'); if (!t || t.querySelector('[data-pros]')) return;
     var b = document.createElement('button'); b.setAttribute('data-pros', '1'); b.type = 'button';
-    b.innerHTML = 'Prospección <span class="n">' + (P ? nPend() : '') + '</span>';
+    b.innerHTML = 'Buscar nuevos <span class="n">' + (P ? nPend() : '') + '</span>';
     t.appendChild(b);
     if (ON) { [].forEach.call(t.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); }
   }
@@ -1695,7 +1591,7 @@ body.op-tablero .ord-m{display:none}
     [].forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.classList.toggle('on', x.hasAttribute('data-pros')); });
     var v = $('v-pros'); if (!v) { v = document.createElement('div'); v.id = 'v-pros'; var m = $('v-completar'); m.parentNode.insertBefore(v, m.nextSibling); }
     try { history.replaceState(null, '', location.pathname + '?vista=prospeccion'); } catch (e) {}
-    if (P) pintar(); else MK.cargando(v, 'Cargando la prospección…');
+    if (P) pintar(); else MK.cargando(v, 'Buscando la lista…');
     cargar();
   }
   function cerrar() {
@@ -1734,7 +1630,7 @@ body.op-tablero .ord-m{display:none}
     var v = $('v-pros'); if (!v || !P) return;
     var R = P.resumen || {}, g = P.google || {}, sv = soloVer();
     var cuenta = function (e) { return P.prospectos.filter(function (p) { return enEstado(p, e); }).length; };
-    var h = '<div class="pr-ph"><div><h2>Prospección</h2><p>Establecimientos que todavía no conocen a ECOVSA, ordenados por la ruta que ya pasa cerca. Usted les escribe: el sistema nunca envía solo.</p></div><span class="sp"></span>' +
+    var h = '<div class="pr-ph"><div><h2>Buscar nuevos</h2><p>Establecimientos que todavía no conocen a ECOVSA, ordenados por la ruta que ya pasa cerca. Usted les escribe: el sistema nunca envía solo.</p></div><span class="sp"></span>' +
       (sv ? '' : '<button class="btn" data-pr="lista">' + SV('subir') + '<span class="tx"> Cargar una lista</span></button>' +
         (P.ia ? '<button class="btn" data-pr="ia">' + SV('estrella') + '<span class="tx"> Calificar con la IA</span></button>' : '') +
         (P.limpiables ? '<button class="btn" data-pr="limpiarRes" title="Saca de la lista lo que trajo la búsqueda y nadie contactó">' + SV('basura') + '<span class="tx"> Limpiar resultados</span></button>' : '') +
@@ -1742,7 +1638,7 @@ body.op-tablero .ord-m{display:none}
     h += '<div class="tot"><button data-est="porContactar" class="' + (F.est === 'porContactar' ? 'on' : '') + '"><b>' + cuenta('porContactar') + '</b><span>por contactar</span></button>' +
       '<button data-est="segunda" class="' + (F.est === 'segunda' ? 'on' : '') + '"><b class="' + (cuenta('segunda') ? 'am' : '') + '">' + cuenta('segunda') + '</b><span>les toca la segunda</span></button>' +
       '<button data-est="tocados" class="' + (F.est === 'tocados' ? 'on' : '') + '"><b>' + (R.tocados || 0) + '</b><span>esperando respuesta</span></button>' +
-      '<button data-est="convertido" class="' + (F.est === 'convertido' ? 'on' : '') + '"><b>' + (R.convertidos || 0) + '</b><span>pasaron a oportunidad</span></button>' +
+      '<button data-est="convertido" class="' + (F.est === 'convertido' ? 'on' : '') + '"><b>' + (R.convertidos || 0) + '</b><span>pasaron a Prospectos</span></button>' +
       '<div><b>' + (g.usadas || 0) + ' <small class="muted" style="font-size:12px;font-weight:600">de ' + (g.tope || 0) + '</small></b><span>búsquedas de Google hoy</span></div></div>';
     /* los días de ruta: dónde sobra tiempo */
     var dias = P.dias || [];
@@ -1769,7 +1665,7 @@ body.op-tablero .ord-m{display:none}
         if (gk !== g0) { g0 = gk; var d = dias.filter(function (z) { return z.dia === p.rutaDia; })[0];
           cab = '<div class="pr-g">' + SV(p.rutaDia ? 'camion' : 'alerta', 14) + ' ' + (p.rutaDia ? 'Ruta del ' + esc(p.rutaDia) + (d && d.holgura != null ? ' · ' + (d.holgura > 0 ? 'le sobran ' + d.holgura + ' min' : 'va llena') : '') : 'Sin ruta cerca') + '</div>'; }
         var toc = p.tocadas.length, pu = puntos(p);
-        var est = p.estado === 'convertido' ? '<span class="tag t-ok">En oportunidades</span>' : p.estado === 'descartado' ? '<span class="tag t-gris">Descartado</span>' : p.estado === 'nocontactar' ? '<span class="tag t-bad">No contactar</span>'
+        var est = p.estado === 'convertido' ? '<span class="tag t-ok">En Prospectos</span>' : p.estado === 'descartado' ? '<span class="tag t-gris">Descartado</span>' : p.estado === 'nocontactar' ? '<span class="tag t-bad">No contactar</span>'
           : p.estado === 'vencido' ? '<span class="tag t-gris">Vencido</span>' : toc ? (puedeTocar(p) ? '<span class="tag t-warn">Toca la segunda</span>' : '<span class="tag t-info">' + toc + ' de ' + P.maxTocadas + (p.proximaDesde ? ' · otra desde ' + esc(MK.fechaCorta(p.proximaDesde)) : '') + '</span>') : '<span class="tag t-gris">Sin tocar</span>';
         return cab + '<button class="pr-it' + (SEL === p.prosId ? ' sel' : '') + '" data-ver="' + esc(p.prosId) + '">' +
           '<span class="pr-pt" title="' + (p.iaPuntaje != null ? 'Calificación de la IA' : 'Calificación por reglas') + '"><b>' + pu + '</b>' + (p.iaPuntaje != null ? '<i>IA</i>' : '') + '</span>' +
@@ -1784,7 +1680,7 @@ body.op-tablero .ord-m{display:none}
 
   /* api 3.50 · «Limpiar resultados»: lo que nadie contactó sale de la lista; lo ya tocado se queda */
   function limpiarRes() {
-    MK.confirmar('Salen de la lista los ' + P.limpiables + ' establecimientos que todavía nadie contactó. Los que ya se tocaron, los que pasaron a Oportunidades y los de «No contactar» se quedan. Después puede volver a buscar alrededor de las mismas paradas.', function () {
+    MK.confirmar('Salen de la lista los ' + P.limpiables + ' establecimientos que todavía nadie contactó. Los que ya se tocaron, los que pasaron a Prospectos y los de «No contactar» se quedan. Después puede volver a buscar alrededor de las mismas paradas.', function () {
       MK.api('api_prosLimpiar', MK.pin).then(function (r) {
         if (!r || !r.ok) { MK.aviso((r && r.error) || 'No se pudo limpiar.'); return; }
         MK.aviso('Lista limpia: salieron ' + r.limpiados + '.'); cargar();
@@ -1813,17 +1709,17 @@ body.op-tablero .ord-m{display:none}
           '<div class="pie pr-acc">' + (esCel(p.telefono) ? '<button class="btn pri" data-pr="whatsapp">' + SV('whatsapp') + ' Abrir WhatsApp</button>' : '') +
           (tel(p.telefono) ? '<button class="btn" data-pr="llame">' + SV('telefono') + ' Llamé</button>' : '') + '</div>' +
           '<p class="small muted">La tocada se anota solo cuando usted confirma que la envió. ' + (n === 1 ? 'Si no responde, la segunda se puede desde 15 días después.' : 'Es la última: después no se le insiste más.') + '</p>';
-      } else if (p.estado === 'tocado') h += '<div class="aviso small" style="margin-top:12px">' + (p.tocadas.length >= P.maxTocadas ? 'Ya se le escribió ' + P.maxTocadas + ' veces: no se le insiste más. Si responde, páselo a Oportunidades.' : 'La segunda tocada se puede desde el ' + esc(MK.fechaLarga(p.proximaDesde)) + '.') + '</div>';
-      h += '<div class="pie pr-fin"><button class="btn sm" data-pr="convertir">' + SV('flecha', 13) + ' Le interesa: pasar a Oportunidades</button><button class="btn sm" data-pr="descartar">' + SV('x', 13) + ' Descartar</button>' +
+      } else if (p.estado === 'tocado') h += '<div class="aviso small" style="margin-top:12px">' + (p.tocadas.length >= P.maxTocadas ? 'Ya se le escribió ' + P.maxTocadas + ' veces: no se le insiste más. Si responde, páselo a Prospectos.' : 'La segunda tocada se puede desde el ' + esc(MK.fechaLarga(p.proximaDesde)) + '.') + '</div>';
+      h += '<div class="pie pr-fin"><button class="btn sm" data-pr="convertir">' + SV('flecha', 13) + ' Le interesa: pasar a Prospectos</button><button class="btn sm" data-pr="descartar">' + SV('x', 13) + ' Descartar</button>' +
         '<button class="btn sm bad" data-pr="nocontactar">' + SV('candado', 13) + ' No contactar</button></div>';
-    } else if (p.estado === 'convertido') h += '<div class="aviso vd" style="margin-top:12px">Está en Oportunidades. <a href="MerOportunidad.html?id=' + encodeURIComponent(p.codigoPropuesta) + '">Abrir ' + esc(p.codigoPropuesta) + '</a></div>';
+    } else if (p.estado === 'convertido') h += '<div class="aviso vd" style="margin-top:12px">Está en Prospectos. <a href="MerOportunidad.html?id=' + encodeURIComponent(p.codigoPropuesta) + '">Abrir ' + esc(p.codigoPropuesta) + '</a></div>';
     else if (p.estado === 'descartado') h += '<div class="aviso" style="margin-top:12px">Descartado: ' + esc(p.motivo) + (sv ? '' : ' <button class="btn sm gh" data-pr="reabrir">Volver a la lista</button>') + '</div>';
     else if (p.estado === 'nocontactar') h += '<div class="aviso rj" style="margin-top:12px">Pidió que no le escribamos. No se le contacta más.</div>';
     else if (p.estado === 'vencido') h += '<div class="aviso" style="margin-top:12px">Los datos de Google vencieron (30 días sin contacto). Vuelve si una búsqueda lo trae de nuevo.</div>';
     if (p.nota) h += '<label class="lb">NOTA INTERNA</label><p class="small">' + esc(p.nota) + '</p>';
     h += '<label class="lb">LO QUE HA PASADO</label><ul class="pr-hist"><li><span>' + esc(MK.fechaCorta(p.cargadoEn)) + '</span> Cargado desde ' + esc({ google: 'Google', minsa: 'el listado del MINSA', lista: 'una lista' }[p.fuente] || p.fuente) + (p.fuenteDet ? ' (' + esc(p.fuenteDet) + ')' : '') + (p.cargadoPor ? ' por ' + esc(p.cargadoPor.split(' ')[0]) : '') + '</li>' +
       p.tocadas.map(function (t) { return '<li><span>' + esc(MK.fechaCorta(String(t.en).slice(0, 10))) + '</span> ' + (t.n === 1 ? 'Primera' : 'Segunda') + ' tocada por ' + (t.canal === 'llamada' ? 'llamada' : 'WhatsApp') + ' · ' + esc(String(t.por || '').split(' ')[0]) + (t.nota ? ' · ' + esc(t.nota) : '') + '</li>'; }).join('') +
-      (p.estado === 'descartado' || p.estado === 'nocontactar' || p.estado === 'convertido' ? '<li><span>' + esc(MK.fechaCorta(String(p.actualizadoEn).slice(0, 10))) + '</span> ' + esc(p.estado === 'convertido' ? 'Pasó a Oportunidades (' + p.codigoPropuesta + ')' : p.motivo) + '</li>' : '') + '</ul></div>';
+      (p.estado === 'descartado' || p.estado === 'nocontactar' || p.estado === 'convertido' ? '<li><span>' + esc(MK.fechaCorta(String(p.actualizadoEn).slice(0, 10))) + '</span> ' + esc(p.estado === 'convertido' ? 'Pasó a Prospectos (' + p.codigoPropuesta + ')' : p.motivo) + '</li>' : '') + '</ul></div>';
     var l = MK.lado(h); l.setAttribute('data-pros-id', id);
   }
   function enLado() { var l = $('mk-lado'); return l && l.classList.contains('si') ? l.getAttribute('data-pros-id') : ''; }
@@ -1864,21 +1760,21 @@ body.op-tablero .ord-m{display:none}
   }
   function convertir(id) {
     var p = porId(id);
-    MK.hoja('<h2>Pasar a Oportunidades</h2><p class="muted small">' + esc(p.nombre) + ' entra al embudo como «Registrado», con fuente «Prospección» y la tarea de la evaluación sin costo.</p>' +
+    MK.hoja('<h2>Pasar a Prospectos</h2><p class="muted small">' + esc(p.nombre) + ' entra al embudo como «Registrado», con fuente «Prospección» y la tarea de la evaluación sin costo.</p>' +
       '<div class="grid g2" style="gap:10px"><div><label class="lb" for="pr-cc">CONTACTO <span class="muted">(si lo dio)</span></label><input class="in" id="pr-cc" placeholder="Nombre de quien atiende"></div>' +
       '<div><label class="lb" for="pr-cg">CARGO</label><input class="in" id="pr-cg" placeholder="Administradora"></div></div>' +
       '<label class="lb" for="pr-cf">EVALUACIÓN SIN COSTO</label><input class="in" type="date" id="pr-cf" value="' + esc(p.rutaFecha && p.rutaFecha > hoy() ? p.rutaFecha : MK.masDias(hoy(), 2)) + '">' +
       (p.rutaDia ? '<p class="small muted" style="margin-top:4px">El camión pasa por ahí el ' + esc(p.rutaDia) + (p.rutaFecha ? ' (' + esc(MK.fechaCorta(p.rutaFecha)) + ')' : '') + '.</p>' : '') +
       '<label class="lb" for="pr-cn">NOTA</label><input class="in" id="pr-cn" placeholder="Lo que dijo, lo que necesita">' +
-      '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="pr-cok">Pasar a Oportunidades</button></div>');
+      '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="pr-cok">Pasar a Prospectos</button></div>');
     $('pr-cok').onclick = function () {
       var b = this; MK.ocupado(b, true);
       MK.api('api_prosConvertir', MK.pin, id, { contacto: $('pr-cc').value, cargo: $('pr-cg').value, fecha: $('pr-cf').value, nota: $('pr-cn').value }).then(function (r) {
         MK.ocupado(b, false);
         if (!r || !r.ok) { MK.aviso((r && r.error) || 'No se pudo.'); return; }
         MK.cerrarHoja(); MK.cerrarLado(); MK.cambio({ tipo: 'captura', codigo: r.codigoPropuesta });
-        MK.hoja('<h2>Ya está en Oportunidades</h2><p class="muted" style="margin-top:6px">' + esc(p.nombre) + ' quedó como «Registrado» (' + esc(r.codigoPropuesta) + ')' + (r.tarea ? ', con la evaluación sin costo para el ' + esc(MK.fechaCorta(r.tarea.fecha)) : '') + '.</p>' +
-          '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Seguir en Prospección</button><button class="btn pri" onclick="MK.irOportunidad(\'' + esc(r.codigoPropuesta) + '\')">Abrir la oportunidad</button></div>');
+        MK.hoja('<h2>Ya está en Prospectos</h2><p class="muted" style="margin-top:6px">' + esc(p.nombre) + ' quedó como «Registrado» (' + esc(r.codigoPropuesta) + ')' + (r.tarea ? ', con la evaluación sin costo para el ' + esc(MK.fechaCorta(r.tarea.fecha)) : '') + '.</p>' +
+          '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Seguir buscando</button><button class="btn pri" onclick="MK.irOportunidad(\'' + esc(r.codigoPropuesta) + '\')">Abrir su carpeta</button></div>');
         cargar();
       }, function (e) { MK.ocupado(b, false); MK.aviso('Sin conexión: ' + e.message); });
     };
@@ -1953,7 +1849,7 @@ body.op-tablero .ord-m{display:none}
   function hojaGoogle() {
     var g = P.google || {}, libres = Math.max(0, (g.tope || 0) - (g.usadas || 0));
     MK.hoja('<h2>Buscar cerca de las rutas</h2><p class="muted small">Google trae las clínicas, odontologías, laboratorios y veterinarias que están a menos de 800 m de los clientes por donde el camión pasa seguido (primero donde más pasamos). ' +
-      'Se cruzan solos contra la cartera, Oportunidades y lo ya cargado. Cada punto de búsqueda cuenta: hoy quedan ' + libres + ' de ' + (g.tope || 0) + '. Un mismo lugar no se vuelve a buscar en 30 días.</p>' +
+      'Se cruzan solos contra la cartera, Prospectos y lo ya cargado. Cada punto de búsqueda cuenta: hoy quedan ' + libres + ' de ' + (g.tope || 0) + '. Un mismo lugar no se vuelve a buscar en 30 días.</p>' +
       '<label class="lb">¿ALREDEDOR DE QUÉ RUTAS?</label>' + MK.chips('dia', [['', 'Todas']].concat((P.dias || []).map(function (d) { return [d.dia, 'Las del ' + d.dia]; })), F.dia && F.dia !== '—' ? F.dia : '') +
       '<div id="pr-gm" class="small" style="margin-top:10px"></div>' +
       '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button><button class="btn pri" id="pr-gok"' + (libres ? '' : ' disabled') + '>' + SV('buscar') + ' Buscar (hasta ' + Math.min(g.porVez || 8, libres) + ' puntos)</button></div>');
@@ -1979,7 +1875,7 @@ body.op-tablero .ord-m{display:none}
     MK.hoja('<h2>' + (c.nuevos + (c.revividos || 0) ? (c.nuevos + (c.revividos || 0)) + ' por descubrir' : 'Nada nuevo') + '</h2><ul class="pr-res">' +
       li(c.nuevos, c.nuevos === 1 ? 'establecimiento nuevo en la lista' : 'establecimientos nuevos en la lista') + li(c.revividos, 'volvieron con datos nuevos') +
       li(c.yaClientes.length, 'ya son clientes' + (c.yaClientes.length ? ': ' + esc(c.yaClientes.slice(0, 5).join(', ')) + (c.yaClientes.length > 5 ? '…' : '') : '')) +
-      li(c.yaProspectos.length, 'ya están en Oportunidades' + (c.yaProspectos.length ? ': ' + esc(c.yaProspectos.slice(0, 5).join(', ')) : '')) +
+      li(c.yaProspectos.length, 'ya están en Prospectos' + (c.yaProspectos.length ? ': ' + esc(c.yaProspectos.slice(0, 5).join(', ')) : '')) +
       li(c.repetidos, 'ya estaban cargados') + li(c.fueraDeTipo, 'no son de peligrosos (hoteles, restaurantes…) o no se supo el tipo') + li(c.cerrados, 'cerraron') + li(c.sinNombre, 'sin nombre') + '</ul>' +
       (quedan ? '<p class="small muted">Quedan ' + quedan + ' puntos de ruta sin buscar: se pueden buscar otro día.</p>' : '') +
       '<div class="pie"><button class="btn pri" onclick="MK.cerrarHoja()">Ver la lista</button></div>');

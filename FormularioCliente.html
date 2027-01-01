@@ -932,7 +932,7 @@ var MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','
 var DIAS = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 var FRANJA = {
   espera: 'Sus datos se usan solo para su propuesta', propuesta: 'Su propuesta es solo para usted', vencida: 'Su propuesta es solo para usted',
-  documentos: 'Sus documentos se usan solo para su contrato', revision: 'Sus documentos se usan solo para su contrato',
+  documentos: 'Sus documentos se usan solo para su contrato', revision: 'Sus documentos se usan solo para su contrato', cartera: 'Sus documentos se usan solo para su expediente de cliente',
   contrato: 'Sus datos se usan solo para su contrato', aceptada: 'Sus datos se usan solo para su servicio',
   bienvenida: 'Bienvenido a ECOVSA', noacepto: 'Sus datos no se usan para nada más'
 };
@@ -969,11 +969,11 @@ function llamarApi(fn, args){
 /* ── pintar el paso ── */
 function pintarEnlace(e){
   if (e) E = e;
-  ENL = true; enviado = true; FR_ACTUAL = FRANJA[E.paso] || '';
+  ENL = true; enviado = true; FR_ACTUAL = FRANJA[E.cartera ? 'cartera' : E.paso] || '';
   $('cargando').hidden = true;
   DOCS = E.docs || null;
   var P = { espera: pEspera, propuesta: FLASH === 'luego' ? pLuego : pPropuesta, vencida: pVencida, documentos: pDocs, revision: pDocs,
-            contrato: pContrato, aceptada: pAceptada, bienvenida: pBienvenida, noacepto: pNoAcepto }[E.paso];
+            cartera: pCartera, contrato: pContrato, aceptada: pAceptada, bienvenida: pBienvenida, noacepto: pNoAcepto }[E.paso];
   if (!P) return pantallaAviso('No se pudo abrir el enlace', 'Intente más tarde o llámenos al ' + TEL + '.');
   $('app').innerHTML = P();
   if (E.paso === 'documentos' || E.paso === 'revision') activarDocs();
@@ -1128,16 +1128,16 @@ function pDocs(){
   var rev = E.paso === 'revision', flash = FLASH === 'acepto';
   var h = marca() + '<main class="bc" style="padding-top:18px">' +
     (flash ? '<div class="okb"><span class="i2">' + ic('check') + '</span><div><b>¡Gracias! Propuesta aceptada</b><small>' + esc(txt(E.aceptoPor).replace(' · ', ', ')) + ' · ' + esc(aseNom()) + ' ya lo sabe.</small></div></div>' : '') +
-    '<h2 tabindex="-1"' + (flash ? ' style="margin-top:20px"' : '') + '>' + (flash ? 'Siguiente paso: sus documentos' : 'Documentos para su contrato') + '</h2>' +
+    '<h2 tabindex="-1"' + (flash ? ' style="margin-top:20px"' : '') + '>' + (flash ? 'Siguiente paso: sus documentos' : E.cartera ? 'Documentos para su expediente' : 'Documentos para su contrato') + '</h2>' +
     '<p class="ex">' + (rev ? 'Recibimos sus documentos. ' + esc(asePri()) + ' los revisa y aquí verá si quedaron aceptados.'
-      : 'Para preparar el contrato necesitamos estos documentos. Cada uno es <b>un solo archivo</b>: una foto con el celular o un PDF que ya tenga. En el orden que quiera, uno a la vez.') + '</p>' +
+      : (E.cartera ? 'Para tener al día el expediente de <b>' + esc(empresa()) + '</b> necesitamos ' + (L.length === 1 ? 'este documento' : 'estos documentos') : 'Para preparar el contrato necesitamos estos documentos') + '. ' + (L.length === 1 ? 'Es' : 'Cada uno es') + ' <b>un solo archivo</b>: una foto con el celular o un PDF que ya tenga.' + (L.length === 1 ? '' : ' En el orden que quiera, uno a la vez.')) + '</p>' +
     '<div class="dprog"><div><i style="width:' + Math.round(ok / Math.max(1, L.length) * 100) + '%"></i></div><span>' + (rev || ok ? ok + ' de ' + L.length + ' aceptados' : env + ' de ' + L.length + ' enviados') + '</span></div>' +
     '<div class="dlis">' + L.map(filaDoc).join('') + '</div>' +
     '<input type="file" id="dfile" accept="' + ((window.ARCH && ARCH.acepta) || '.pdf,image/*') + '" hidden><input type="file" id="dfoto" accept="image/*" capture="environment" hidden>' +
     '<div id="derr"></div>' +
     (rev ? '<div class="aviso2">' + ic('info') + '<span>Si hay algo que corregir, aquí verá el motivo y el botón para volver a cargarlo.</span></div>'
          : '<div class="notita" style="margin-top:12px">' + ic('info') + '<span>¿No los tiene a mano? Puede volver a este mismo enlace cuando quiera: lo que ya envió queda guardado.</span></div>') +
-    '<div class="notita">' + ic('candado') + '<span>Sus documentos se usan solo para verificar sus datos y preparar su contrato, y quedan guardados en su expediente de cliente.</span></div>' +
+    '<div class="notita">' + ic('candado') + '<span>Sus documentos se usan solo para verificar sus datos' + (E.cartera ? '' : ' y preparar su contrato') + ', y quedan guardados en su expediente de cliente.</span></div>' +
     bloqueAse() + pie() + '</main>';
   return h;
 }
@@ -1238,6 +1238,12 @@ function pContrato(){
     '<div class="ok"><b>' + (conDocs ? 'Datos y documentos' : 'Propuesta aceptada') + '</b><small>' + (conDocs ? 'Aceptados' : (E.respuestaEn ? fLarga(E.respuestaEn) : 'Aceptada')) + '</small></div>' +
     '<div class="ah"><b>Su contrato</b><small>' + esc(aseNom()) + ' se lo envía para firmar' + (conDocs ? '' : ' y le indica qué documentos necesita') + '.</small></div>' +
     '<div class="gr"><b>Primera recolección</b><small>La coordinamos al recibir el contrato firmado.</small></div></div>' + bloqueAse() + pie() + '</main>';
+}
+/* cliente en cartera: ya no se le pide nada */
+function pCartera(){
+  var n = Number(E.recibidos) || 0;
+  return finHtml('check', '', n ? '¡Listo! Recibimos todo' : 'No hay nada pendiente', n ? 'Sus documentos quedaron aceptados en el expediente de <b>' + esc(empresa()) + '</b>. Gracias.' : 'Por ahora no necesitamos documentos de <b>' + esc(empresa()) + '</b>.',
+    '<div class="notita" style="margin-top:18px">' + ic('info') + '<span>Este enlace se abre solo cuando le pedimos algún documento.</span></div>' + bloqueAse());
 }
 /* 2b · visita única aceptada: se coordina la fecha, sin documentos */
 function pAceptada(){
