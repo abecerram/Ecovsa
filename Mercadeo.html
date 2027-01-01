@@ -187,8 +187,8 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
 @media (max-width:900px){.a-grid>.a-col:last-child{order:-1}.dia373{padding:16px;border-radius:22px}.cad373{grid-template-columns:repeat(2,minmax(0,1fr))}.dia373 .ph .btn{flex:1 1 auto}}
 @media (max-width:560px){.a-grid .a-kpis{grid-template-columns:1fr 1fr}}
 </style>
-<link rel="stylesheet" href="aurora-interna.css?v=3231">
-<script src="aurora-interna.js?v=3231" data-modulo="alta"></script>
+<link rel="stylesheet" href="aurora-interna.css?v=3239">
+<script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
 </head>
 <body class="mk">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
@@ -258,7 +258,8 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
       '<div id="i-susp"></div><div id="i-docs"></div><div id="i-enc"></div>' +
       '<div class="card"><h3>Lo que te espera <span class="sp"></span><span class="l muted" id="i-alcount"></span></h3><div id="i-alertas"><div class="cargando">Cargando…</div></div></div>' +
       '<div class="card"><h3>Este mes <span class="sp"></span><a href="MerReportes.html">Ver reportes</a></h3><div class="a-kpis" id="i-kpis"><div class="cargando" style="padding:6px">Cargando cifras del mes…</div></div></div>' +
-      '<div class="card"><h3>Mis solicitudes de compra <span class="sp"></span><a href="MerCompras.html">Ver todas</a></h3><div id="i-compras"><div class="cargando">Cargando…</div></div></div>' +
+      /* 3.239 · pedir y pagar vive en Finanzas desde la 3.189: esta tarjeta queda solo para supervisión, igual que en el menú. Llevaba a MerCompras, que volvía a cargar todo para llegar a Finanzas */
+      (/^(admin|gerente|mercadeo)$/.test((MK.usuario || {}).rol || '') ? '' : '<div class="card"><h3>Mis solicitudes de compra <span class="sp"></span><a href="MerCompras.html">Ver todas</a></h3><div id="i-compras"><div class="cargando">Cargando…</div></div></div>') +
       '<div class="card"><h3>Actividad reciente <span class="sp"></span><a href="MerAgenda.html?vista=actividades">Ver el diario</a></h3><div id="i-feed"><div class="cargando">Cargando…</div></div></div>' +
       '</div>' +
       '<div class="a-col">' +
@@ -765,7 +766,7 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
 
   /* ═══ compras ═══ */
   function pintarCompras() {
-    var c = D.compras || [];
+    var c = D.compras || []; if (!$('i-compras')) return;
     if (!c.length) { $('i-compras').innerHTML = MK.vacio('No tienes solicitudes por aprobar ni por pagar.'); return; }
     $('i-compras').innerHTML = '<div class="lst">' + c.slice(0, 5).map(function (s) {
       /* api 3.4: la etiqueta la da el servidor según la regla de Configuración */

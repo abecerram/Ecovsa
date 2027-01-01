@@ -164,8 +164,8 @@ tr.reemp td{opacity:.6}
 }
 @media(max-width:560px){.sysbar .mk{display:none}}
 </style>
-<link rel="stylesheet" href="aurora-interna.css?v=3231">
-<script src="aurora-interna.js?v=3231" data-modulo="alta"></script>
+<link rel="stylesheet" href="aurora-interna.css?v=3239">
+<script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
 </head>
 <body class="mk">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
@@ -770,11 +770,16 @@ var QR = (function(){
     $('el-q').oninput = function () { $('el-l').innerHTML = pinta(this.value); enl(); };
   }
   function urlCert(folio) { return 'CertificadoVista.html?p=vercert&folio=' + encodeURIComponent(folio); }
-  function cargarCerts() {
-    return MK.api('api_certificadosEmitidos', MK.pin, 500).then(function (r) {
+  /* 3.239 · al entrar se ve de una vez lo último que se leyó y lo nuevo se funde encima. Después de emitir, borrar o marcar se espera la lista nueva, sin pasar por la copia */
+  function lee(fn, args, alEntrar, pinta) {
+    if (alEntrar) return MK.leerConCopia(fn, [MK.pin].concat(args), pinta);
+    return MK.api.apply(null, [fn, MK.pin].concat(args)).then(function (r) { if (r && r.ok) MK.copia.guardar(MK.copia.clave(fn, args), r); pinta(r); });
+  }
+  function cargarCerts(alEntrar) {
+    return lee('api_certificadosEmitidos', [500], alEntrar, function (r) {
       if (!r || !r.ok) { CERTS = CERTS || []; $('c-lista').innerHTML = '<div class="aviso rj" style="margin:0 16px 16px">' + esc((r && r.error) || 'No se pudo cargar la lista.') + '</div>'; return; }
       CERTS = r.certificados || []; pintarCerts(); pintarSug(); contadores();
-    }, function () { $('c-lista').innerHTML = '<div class="aviso rj" style="margin:0 16px 16px">Sin conexión: no se pudo cargar la lista.</div>'; });
+    }).then(null, function () { $('c-lista').innerHTML = '<div class="aviso rj" style="margin:0 16px 16px">Sin conexión: no se pudo cargar la lista.</div>'; });
   }
   function pintarCerts() {
     if (!CERTS) return;
@@ -865,14 +870,14 @@ var QR = (function(){
   }
 
   /* ═════════════ DISTINTIVOS ═════════════ */
-  function cargarDistintivos() {
-    return MK.api('api_distintivos', MK.pin).then(function (r) {
+  function cargarDistintivos(alEntrar) {
+    /* api 3.17 · el certificado de servicio de cada cliente */
+    MK.api('api_certServEstado', MK.pin).then(function (x) { if (x && x.ok) { CSERV = x.clientes; if (DIST) pintarPrevDist(); } }, function () {});
+    return lee('api_distintivos', [], alEntrar, function (r) {
       if (!r || !r.ok) { $('d-tabla').innerHTML = '<tbody><tr><td>' + MK.vacio((r && r.error) || 'No se pudo cargar.') + '</td></tr></tbody>'; return; }
       DIST = r; if (r.empresa) DIST_EMP = r.empresa;
       pintarDist(); contadores();
-      /* api 3.17 · el certificado de servicio de cada cliente */
-      MK.api('api_certServEstado', MK.pin).then(function (x) { if (x && x.ok) { CSERV = x.clientes; pintarPrevDist(); } }, function () {});
-    }, function () { $('d-tabla').innerHTML = '<tbody><tr><td><div class="aviso rj">Sin conexión con el servidor.</div></td></tr></tbody>'; });
+    }).then(null, function () { $('d-tabla').innerHTML = '<tbody><tr><td><div class="aviso rj">Sin conexión con el servidor.</div></td></tr></tbody>'; });
   }
   function distFiltrados() {
     if (!DIST) return [];
@@ -1140,8 +1145,8 @@ var QR = (function(){
       $('dl-cli').innerHTML = NOMBRES.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
     }, function () {});
     var pCli = MK.api('api_crmClientes', MK.pin).then(function (r) { CLIS = (r && r.clientes) || []; CLI_N = {}; CLIS.forEach(function (c) { CLI_N[clave(c.nombre)] = c; }); }, function () { CLIS = []; });
-    Promise.all([cargarCerts(), pCli]).then(function () { pintarSug(); });
-    cargarDistintivos();
+    Promise.all([cargarCerts(true), pCli]).then(function () { pintarSug(); });
+    cargarDistintivos(true);
     if ($('c-cli').value) previa();
   }
   var tRec = null;

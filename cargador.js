@@ -24,6 +24,7 @@
   var MOD = (yo && yo.getAttribute('data-modulo')) || '';
   var MANUAL = !!(yo && yo.hasAttribute('data-manual'));
   var SOLO = !!(yo && yo.hasAttribute('data-solo'));   /* solo el emblema (documentos y páginas del cliente) */
+  var ARRIBA = true; try { ARRIBA = window.top === window; } catch (e) { ARRIBA = false; }   /* no está dentro de otra página */
   var QUIETO = false; try { QUIETO = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   /* App 1.6.6 · en la tablet del conductor (quiosco) la entrada de ECOVSA ya la pone la APK, que se queda hasta que la página abre:
      esta segunda cortina quedaba como otra pantalla de carga distinta justo después. Allí no se pone. */
@@ -91,7 +92,7 @@
     if (C && C.parentNode) C.parentNode.removeChild(C);
     cerrando = false;
     C = document.createElement('div'); C.id = 'eco-cortina'; C.className = 'orb'; C.setAttribute('role', 'status'); C.setAttribute('aria-live', 'polite');
-    C.appendChild(ECO_ORBITAL.escena(op.modulo || MOD, true)); if (op.mensaje) mensaje(op.mensaje);
+    C.appendChild(ECO_ORBITAL.escena(op.modulo || (MOD === 'Dirección' && /^#f/.test(location.hash) ? 'Finanzas' : MOD), true)); if (op.mensaje) mensaje(op.mensaje);
     (document.body || document.documentElement).appendChild(C);
     t0 = Date.now(); clearTimeout(tMax);
     /* nunca se queda pegada: a los 25 s se levanta igual */
@@ -156,7 +157,7 @@
     try {
       var ant = sessionStorage.getItem('eco_modulo') || '';
       var mismo = document.referrer && document.referrer.indexOf(location.origin) === 0;
-      sessionStorage.setItem('eco_modulo', MOD);
+      if (ARRIBA) sessionStorage.setItem('eco_modulo', MOD);
       return !!(MOD && ant === MOD && mismo);
     } catch (e) { return false; }
   }
@@ -174,7 +175,9 @@
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrir); else abrir();
     }
   }
-  if (MANUAL) try { sessionStorage.setItem('eco_modulo', MOD); } catch (e) {}
+  /* 3.239 · solo una página de módulo deja anotado dónde se está. Los documentos que se abren dentro de otra pantalla (vista previa, vista rápida,
+     carpetas) comparten esta memoria: borraban el módulo y la página siguiente entraba con la escena completa, como si se cambiara de módulo */
+  if (MANUAL && !SOLO && MOD && ARRIBA) try { sessionStorage.setItem('eco_modulo', MOD); } catch (e) {}
 
   window.ECOCARGA = { cortina: cortina, listo: listo, mensaje: mensaje, logo: logo, pestana: pestana,
                       ocupado: ocupado, desocupado: desocupado, base: BASE };

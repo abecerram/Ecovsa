@@ -650,11 +650,14 @@
     actualizarMenuUsuario();
   }
 
+  const fijo = () => { document.body.dataset.pgFijo = String((memoria.get(claveRiel) ?? (rielAbierto ? '1' : '0')) === '1'); };
+  /* 3.239 · en Mercadeo la barra y el menú se visten en el mismo momento en que se pintan. Antes, al pasar de una pantalla a otra, se veía por un instante el menú viejo abierto y la barra sin logo */
+  if (recursos.pagina === 'alta') recursos.vestir = () => { if (!document.body.dataset.pgFijo) fijo(); decorar(); };
   document.addEventListener('DOMContentLoaded', () => {
     if (esDocumento) return;
     recursos.vestir = decorar;   /* 3.225 · el menú se viste al pintarse, no un instante después */
     if (llegaIris && (recursos.pagina !== 'campo' || !window.EcovsaApp)) recibirIris();
-    document.body.dataset.pgFijo = String((memoria.get(claveRiel) ?? (rielAbierto ? '1' : '0')) === '1');
+    fijo();
     decorar();
     let pendiente = false;
     new MutationObserver(() => {
@@ -1018,7 +1021,8 @@
   document.head.prepend(estilo);
   const script = document.createElement('script');
   script.id = 'ag119b-script';
-  script.src = 'agenda-barra3119b.js?v=3191';
+  script.src = 'agenda-barra3119b.js?v=3239';
+  script.setAttribute('blocking', 'render');
   script.async = false;
   /* 3.149: los mensajes van antes que la barra, que los usa. */
   const estiloBuzon = document.createElement('link');

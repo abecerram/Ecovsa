@@ -459,6 +459,16 @@
     BM.refrescar();
   }
 
+  /* 3.239 · si en este ingreso ya se supo que la persona tiene Buzón, el botón sale de una vez y la barra no se corre al cambiar de pantalla */
+  function recuerdo(si) {
+    try {
+      const t = localStorage.getItem('eco_login_t') || '';
+      if (si === undefined) return !!t && sessionStorage.getItem('eco_bz_si') === t;
+      if (si && t) sessionStorage.setItem('eco_bz_si', t); else sessionStorage.removeItem('eco_bz_si');
+    } catch {}
+    return false;
+  }
+
   function montar() {
     const activa = sesion();
     if (llave && activa !== llave) limpiar();
@@ -487,7 +497,7 @@
       barra.classList.add('ag119b-con-agenda');
       pintarBoton();
     }
-    boton.hidden = !acceso;
+    boton.hidden = !acceso && !recuerdo();
     if (!base && !cargando && !ultima) consultar(false);
   }
 
@@ -523,6 +533,7 @@
       const permisos = await aurora.permisos();
       if (!vigente()) return;
       acceso = !!permisos && aurora.permitidos.includes('agenda');
+      recuerdo(acceso);
       if (boton) boton.hidden = !acceso;
       if (!acceso) { cerrar(false); ocultarAviso(); base = null; return; }
       const respuesta = await consultarBase(pin);
