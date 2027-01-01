@@ -154,7 +154,7 @@
   /* ── qué es una espera ── */
   var VERBO = 'Abriendo|Achicando|Activando|Actualizando|Agregando|Analizando|Anotando|Anulando|Aplicando|Aprobando|Armando|Asignando|Autorizando|Avisando|Bajando|Borrando|Buscando|Calculando|Cambiando|Cancelando|Cargando|Cerrando|Cifrando|Completando|Comprobando|Conectando|Confirmando|Consultando|Convirtiendo|Copiando|Cortando|Creando|Deshaciendo|Desbloqueando|Descargando|Devolviendo|Duplicando|Eliminando|Entrando|Enviando|Escribiendo|Firmando|Generando|Guardando|Imprimiendo|Iniciando|Instalando|Leyendo|Limpiando|Mandando|Marcando|Midiendo|Moviendo|Obteniendo|Ordenando|Pasando|Pensando|Pidiendo|Poniendo|Preparando|Procesando|Programando|Publicando|Quitando|Reasignando|Recalculando|Recibiendo|Registrando|Reintentando|Renovando|Restaurando|Reuniendo|Revisando|Sacando|Saliendo|Sincronizando|Subiendo|Terminando|Trayendo|Ubicando|Uniendo|Validando|Verificando';
   var ESPERA = new RegExp('^(?:(?:' + VERBO + ')(?![\\wáéíóúñ])|Un momento|Espere? (?:un|a que))', 'i'),
-    HAY = new RegExp('(?:' + VERBO + '|Un momento|Espere? |Reintentar|Volver a intentar)'), PUNTOS = /(?:…|\.\.\.)\s*$/,
+    HAY = new RegExp('(?:' + VERBO + '|Un momento|Espere? |Reintentar|Volver a intentar)', 'i'), PUNTOS = /(?:…|\.\.\.)\s*$/,
     FALLA = /no se pud|no pud|sin conexi|sin señal|se cort[oó]|no hay conexi|no contest|no respond|error|fall[oó]|no carg|tard[oó]/i,
     REIN = /^\s*[↻⟳]?\s*(?:Reintentar(?: ahora)?|Volver a intentar|Intentar (?:de nuevo|otra vez))\s*$/i,
     ZONA = /(?:^|[\s_-])(?:cargando|vacio|vacia|vac|espera|esp|carga|centro|nada)(?:[\s_-]|$)|(?:cargando|vacio|-esp|espera)(?:\s|$)/i,

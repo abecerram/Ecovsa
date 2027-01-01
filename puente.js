@@ -53,6 +53,13 @@
   document.documentElement.setAttribute('data-esperas', (v ? v !== '1' : t === '0') ? 'quieta' : '');
   var s = document.createElement('script'); s.src = base + 'esperas.js?v=3226'; s.onerror = function () { window.ECO_ESPERAS = 0; };
   (document.head || document.documentElement).appendChild(s);
+  /* la franja de arriba sale en cualquier página cada vez que alguien pide algo al servidor, también en los documentos */
+  var franja = function () {
+    if (window.ECOCARGA || document.querySelector('script[src*="cargador.js"]')) return;
+    var c = document.createElement('script'); c.src = base + 'cargador.js?v=3226'; c.setAttribute('data-solo', ''); c.setAttribute('data-manual', '');
+    (document.head || document.documentElement).appendChild(c);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', franja); else franja();
 })();
 (function () {
   'use strict';
