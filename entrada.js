@@ -474,7 +474,7 @@
   
     '#et{position:fixed;inset:0;z-index:2147483001;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Archivo,system-ui,sans-serif;transition:opacity .6s ease;' +
       'background:radial-gradient(920px 620px at 14% 8%,rgba(59,111,212,.14) 0%,transparent 60%),radial-gradient(840px 580px at 88% 92%,rgba(47,158,68,.13) 0%,transparent 60%),var(--tm-papel,#f7fafc)}' +
-    '#et.noche{background:radial-gradient(980px 620px at 18% 14%,rgba(37,99,214,.42) 0%,transparent 60%),linear-gradient(165deg,var(--tm-navy,#0f2a57) 0%,var(--tm-noche-a,#0b1f42) 52%,var(--tm-noche-b,#07142b) 100%)}' +
+    '#et.noche{background:radial-gradient(980px 620px at 18% 14%,rgba(37,99,214,.44) 0%,transparent 60%),radial-gradient(820px 560px at 84% 86%,rgba(28,138,88,.30) 0%,transparent 62%),linear-gradient(165deg,var(--tm-navy,#0f2a57) 0%,var(--tm-noche-a,#0b1f42) 52%,var(--tm-noche-b,#07142b) 100%)}' +
     '#et.fuera{opacity:0;pointer-events:none}#et.llega{background:none!important}#et.llega::before,#et.llega::after{opacity:0!important}' +
     '#ei.sale .em,#ei.sale .eco-lg,#ec.sale .eco-lg{visibility:hidden}#et.llega h1{opacity:0;animation:none}#ei.sale::before,#ei.sale>*,#ec.sale>*{opacity:0!important;transition:opacity .22s ease!important}' +
     '#et .em{position:relative;width:146px;height:146px;transition:transform .85s cubic-bezier(.3,.8,.3,1)}' +

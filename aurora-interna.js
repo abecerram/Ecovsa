@@ -166,12 +166,16 @@
     return el;
   }
 
+  /* 3.231 · cada persona guarda su tema: si dos usan la misma computadora, a cada una le sale el suyo al entrar */
+  function claveMia() { try { const n = JSON.parse(localStorage.getItem('ecovsa_usuario') || 'null')?.nombre; return n ? clavePiel + ':' + String(n).trim().toLowerCase() : ''; } catch { return ''; } }
+  recursos.temaPropio = () => { const v = claveMia() && memoria.get(claveMia()); if (esTema(v) && v !== html.dataset.pgPiel) cambiarTema(v, true); };
+
   function cambiarTema(valor, persistir) {
     if (!esTema(valor)) return;
     html.dataset.pgPiel = valor;
     const tablero = document.getElementById('tablero');
     if (tablero) tablero.dataset.piel = valor;
-    if (persistir) memoria.set(clavePiel, valor);
+    if (persistir) { memoria.set(clavePiel, valor); if (claveMia()) memoria.set(claveMia(), valor); }
     for (const b of document.querySelectorAll('#tm-menu-us [data-piel]')) {
       b.setAttribute('aria-pressed', String(b.dataset.piel === valor));
     }
@@ -179,7 +183,7 @@
 
   html.dataset.pgVista = vista;
   if (vista === 'piel' && pruebaBarra) html.dataset.pgBarra = pruebaBarra;
-  const temaInicial = esTema(params.get('tema')) ? params.get('tema') : memoria.get(clavePiel);
+  const temaInicial = esTema(params.get('tema')) ? params.get('tema') : (claveMia() && memoria.get(claveMia())) || memoria.get(clavePiel);
   cambiarTema(temaInicial === 'clara' ? 'clara' : 'noche', !!temaInicial);
   window.addEventListener('storage', e => { if (e.key === clavePiel) cambiarTema(e.newValue, false); });
 

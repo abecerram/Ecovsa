@@ -408,6 +408,7 @@
       if (MK.op.alCargar) { try { MK.op.alCargar(b); } catch (e) { console.error(e); } }
       pintarBarra(); pintarMenu();
       MK.repintar();
+      if (primera && MK.op.listoAlPintar && window.ECOCARGA) ECOCARGA.listo();   /* 3.231 · la escena se va con la información ya puesta, sin esperar lo que llega por detrás */
     }, function (e) { if (main && primera) MK.error(main, 'No se pudo abrir. ' + e.message); else MK.aviso('No se pudo actualizar.' + (MK.baseEn ? ' Lo que ves es de las ' + MK.baseEn.toLocaleTimeString('es-PA', { hour: 'numeric', minute: '2-digit' }) + '.' : ' Lo que ves es lo último que se leyó.')); });
   };
 })();
