@@ -258,7 +258,7 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
       '<div id="i-susp"></div><div id="i-docs"></div><div id="i-enc"></div>' +
       '<div class="card"><h3>Lo que te espera <span class="sp"></span><span class="l muted" id="i-alcount"></span></h3><div id="i-alertas"><div class="cargando">Cargando…</div></div></div>' +
       '<div class="card"><h3>Este mes <span class="sp"></span><a href="MerReportes.html">Ver reportes</a></h3><div class="a-kpis" id="i-kpis"><div class="cargando" style="padding:6px">Cargando cifras del mes…</div></div></div>' +
-      '<div class="card"><h3>Mis solicitudes de compra <span class="sp"></span><a href="MerCompras.html">Ver todas</a></h3><div id="i-compras"><div class="cargando">Cargando…</div></div></div>' +
+      '<div class="card"><h3>Mis solicitudes de compra <span class="sp"></span><a href="MerCompras.html" onclick="verCompras(event)">Ver todas</a></h3><div id="i-compras"><div class="cargando">Cargando…</div></div></div>' +
       '<div class="card"><h3>Actividad reciente <span class="sp"></span><a href="MerAgenda.html?vista=actividades">Ver el diario</a></h3><div id="i-feed"><div class="cargando">Cargando…</div></div></div>' +
       '</div>' +
       '<div class="a-col">' +
@@ -764,6 +764,13 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
   }
 
   /* ═══ compras ═══ */
+  /* 3.239 · quien ve Finanzas va derecho a Solicitudes de pago. Antes pasaba por MerCompras, que volvía a cargar la pantalla entera para llegar al mismo sitio.
+     Cada solicitud de la lista se abre en la vista rápida, sin salir de Mercadeo. */
+  window.verCompras = function (e) {
+    var A = window.EcovsaAurora;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !A || !A.abrirRuta || !/^(admin|gerente|mercadeo)$/.test((MK.usuario || {}).rol || '') || (A.permitidos || []).indexOf('finanzas') < 0) return;
+    e.preventDefault(); A.abrirRuta('Inicio.html#fsol', e);
+  };
   function pintarCompras() {
     var c = D.compras || [];
     if (!c.length) { $('i-compras').innerHTML = MK.vacio('No tienes solicitudes por aprobar ni por pagar.'); return; }
@@ -771,9 +778,9 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
       /* api 3.4: la etiqueta la da el servidor según la regla de Configuración */
       var et = s.etiqueta || (s.estado === 'SOLICITADA' ? 'Por aprobar' : 'Aprobada · por pagar');
       var est = '<span class="tag ' + (/aprobar|visto/i.test(et) ? 't-warn' : 't-info') + '">' + esc(et) + '</span>' + (s.notaGerencia ? ' <span class="tag t-warn" title="' + esc(s.notaGerencia) + '">nota de gerencia</span>' : '');
-      return '<a class="it" href="MerCompras.html"><div class="ico-c">' + MK.ic('carrito', 16) + '</div><div class="tx"><b>' + esc(s.proveedor || 'Sin proveedor') + '</b><small>N.º ' + esc(s.numero || s.solicitudId) + ' · ' + esc(MK.fechaCorta(s.fecha)) + (s.dias ? ' · hace ' + s.dias + ' día' + (s.dias === 1 ? '' : 's') : '') + '</small></div>' +
+      return '<a class="it" href="SolicitudVista.html?id=' + encodeURIComponent(s.solicitudId) + '"><div class="ico-c">' + MK.ic('carrito', 16) + '</div><div class="tx"><b>' + esc(s.proveedor || 'Sin proveedor') + '</b><small>N.º ' + esc(s.numero || s.solicitudId) + ' · ' + esc(MK.fechaCorta(s.fecha)) + (s.dias ? ' · hace ' + s.dias + ' día' + (s.dias === 1 ? '' : 's') : '') + '</small></div>' +
         '<div style="text-align:right"><b class="num">' + MK.dinero(s.total) + '</b><br>' + est + (/URG/i.test(s.urgencia || '') ? ' <span class="tag t-bad">Urge</span>' : '') + '</div></a>';
-    }).join('') + '</div>' + (c.length > 5 ? '<div class="small muted" style="margin-top:6px">y ' + (c.length - 5) + ' más · <a href="MerCompras.html">ver todas</a></div>' : '');
+    }).join('') + '</div>' + (c.length > 5 ? '<div class="small muted" style="margin-top:6px">y ' + (c.length - 5) + ' más · <a href="MerCompras.html" onclick="verCompras(event)">ver todas</a></div>' : '');
   }
 
   /* ═══ actividad reciente ═══ */

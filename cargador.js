@@ -91,7 +91,7 @@
     if (C && C.parentNode) C.parentNode.removeChild(C);
     cerrando = false;
     C = document.createElement('div'); C.id = 'eco-cortina'; C.className = 'orb'; C.setAttribute('role', 'status'); C.setAttribute('aria-live', 'polite');
-    C.appendChild(ECO_ORBITAL.escena(op.modulo || MOD, true)); if (op.mensaje) mensaje(op.mensaje);
+    C.appendChild(ECO_ORBITAL.escena(op.modulo || (MOD === 'Dirección' && /^#f/.test(location.hash) ? 'Finanzas' : MOD), true)); if (op.mensaje) mensaje(op.mensaje);
     (document.body || document.documentElement).appendChild(C);
     t0 = Date.now(); clearTimeout(tMax);
     /* nunca se queda pegada: a los 25 s se levanta igual */
