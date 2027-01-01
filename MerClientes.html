@@ -9,10 +9,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap">
 <script>window.PUENTE_CONFIG={sinCopia:/./,indicador:'oculto',enSupabase:/^api_(?!optimizarRuta$)/,
-  escritura:/^api_(crm(Guardar|Completar|Anular|Captura|Mover|Reasignar|Borrar|Subir|Usar)|guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|reabrir|emitir|pasar|pedir)/i};</script>
+  sinCola:/^api_(guardarLote|asignarFolios|reportarIncidencia|subirFotoIncidencia|registrarFotoIncidencia|enlaceCorreo|altaCorreo|expediente\w+)$/,
+  escritura:/^api_(enlaceCorreo$|altaCorreo$|expediente(Pedir|Pedido|Revisar|Armar)$|crm(Guardar|Completar|Anular|Captura|Mover|Reasignar|Borrar|Subir|Usar)|guardar|marcar|abrir|cerrar|registrar|borrar|eliminar|crear|actualizar|enviar|corregir|dar|anular|confirmar|aprobar|rechazar|subir|asignar|mover|cambiar|agregar|nuevo|editar|reabrir|emitir|pasar|pedir)/i};</script>
 <script src="puente.js"></script>
 <link rel="stylesheet" href="mercadeo-kit.css">
 <script src="mercadeo-kit.js"></script>
+<script src="archivador.js"></script>
 <style>
 /* ── Clientes · api 3.55: la página por empresa, con buscador, cifras y «Para hoy» (Maqueta_clientes_pagina) ── */
 .sysbar .srch{min-width:0}
@@ -143,9 +145,10 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
 @media(max-width:560px){.c-fx{grid-template-columns:1fr}.c-top h1{font-size:21px}.c-top .bt-txt{display:none}}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3230">
+<link rel="stylesheet" href="lista.css">
 <script src="aurora-interna.js?v=3230" data-modulo="alta"></script>
 </head>
-<body class="mk">
+<body class="mk li-n">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
@@ -157,7 +160,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
   var F = nuevoF();
   var ROL = '';
 
-  function nuevoF() { return { q: '', salud: '', region: '', sit: '', estado: '', ficha: '', frec: '', bajas: false, kpi: '', hoy: '', ord: 'at' }; }
+  function nuevoF() { return { q: '', salud: '', region: '', sit: '', estado: '', ficha: '', frec: '', tipo: '', bajas: false, kpi: '', hoy: '', ord: 'at' }; }
 
   /* ── niveles y situaciones ── */
   var NIV = { sano: ['Sano', 'ok'], atencion: ['Atención', 'warn'], riesgo: ['En riesgo', 'bad'], crecer: ['Puede crecer', 'info'] };
@@ -208,6 +211,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
   MK.iniciar('clientes', function (base) {
     ROL = (base.usuario && base.usuario.rol) || '';
     if (/^#altas/.test(location.hash)) TAB = 'altas';
+    window.addEventListener('mk:altas', function (e) { verAlta(e.detail); });
     pintarEsqueleto();
     cargar();
     if (ROL !== 'gerente') cargarAltas();
@@ -249,15 +253,30 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
       s._reenviada = nueva ? nueva.fechaSolicitud : '';
     });
   }
+  /* los que acaban de pasar de Prospectos: ya están aquí aunque Logística todavía no los apruebe */
+  var LLEGA = (/^#nuevo=([^&]+)/.exec(location.hash) || [])[1] || '';
+  /* desde cuándo espera a Logística: a los 2 días hábiles avisa */
+  function espera(a) { return a.g === 'log' && a.paso === 1 ? MK.habiles(a.enviada, MK.hoy) : 0; }
+  function tarda(a) { return espera(a) >= 2; }
+  function verAlta(cod) { TAB = 'altas'; AL_FIL = ''; AL_VE = cod || ''; try { history.replaceState(null, '', '#altas'); } catch (e) {} pintarTabs(); scrollTo(0, 0); }
+  function pintarNuevos() {
+    var el = document.getElementById('c-nue'); if (!el) return; var P = palabras ? palabras() : [], L = ((ALTAS && ALTAS.altas) || []).filter(function (a) { return a.codigoPropuesta && !a.clienteId && (a.g === 'log' || a.dev) && (!P.length || encaja(a.empresa + ' ' + a.codigoPropuesta)); });
+    if (F.hoy || F.kpi || F.tipo || SELEC) L = [];
+    L.sort(function (a, b) { var n = function (x) { return x.dev ? 0 : tarda(x) ? 1 : 2; }; return n(a) - n(b); });
+    var h = L.length ? '<div class="nu"><h3>Recién llegados de Prospectos</h3>' + L.map(function (a) { return '<button type="button" class="nu-r' + (a.dev ? ' mal' : tarda(a) ? ' tar' : '') + (LLEGA && decodeURIComponent(LLEGA) === a.codigoPropuesta ? ' ll' : '') + '" data-alta="' + E(a.codigoPropuesta) + '" data-n="' + E(a.empresa) + '"><i class="nu-c" aria-hidden="true"></i><span><b>' + E(a.empresa) + '</b><small>' + E(tarda(a) ? 'Logística no ha respondido' : a.que) + '</small></span><em>' + E(a.dev ? 'Devuelta: corregir' : tarda(a) ? 'Lleva ' + espera(a) + ' días hábiles' : a.estado) + '</em>' + IC('flecha', 15) + '</button>'; }).join('') + '</div>' : '';
+    if (el._h === h) return; el._h = h; el.innerHTML = h; var n = el.querySelector('.ll'); if (n) { setTimeout(function () { n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 250); setTimeout(function () { LLEGA = ''; }, 2500); }
+    [].forEach.call(el.querySelectorAll('[data-alta]'), function (b) { b.onclick = function () { if (b.classList.contains('mal')) { verAlta(b.getAttribute('data-alta')); return; } ARCHIVO.abre(b.getAttribute('data-alta'), { n: b.getAttribute('data-n') }); }; });
+  }
   function pintarTabs() {
+    pintarNuevos();
     var mias = (ALTA && ALTA.mias) || []; marcarReenviadas(mias);
     /* api 3.31: el número es lo que te toca atender (devueltas y por iniciar) */
     var dev = ALTAS && ALTAS.cuentas ? ALTAS.cuentas.accion : mias.filter(function (s) { return String(s.estado).toUpperCase() === 'DEVUELTA' && !s._reenviada; }).length;
     var emps = {}; LISTA.forEach(function (c) { if (grupoSit(c) !== 'baja') emps[c.cuenta || ('#' + c.id)] = 1; });
-    var t = [['cartera', 'Cartera', CRM ? Object.keys(emps).length : '']];
+    var t = [['cartera', 'Todos los clientes', CRM ? Object.keys(emps).length : '']];
     if (ROL !== 'gerente') t.push(['altas', 'Altas enviadas', dev ? dev + ' por atender' : ((ALTAS && ALTAS.altas ? ALTAS.altas.length : mias.length) || '')]);
     var el = document.getElementById('tabs');
-    el.innerHTML = t.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (TAB === x[0] ? 'on' : '') + '">' + x[1] + (x[2] !== '' ? '<span class="n"' + (dev && x[0] === 'altas' ? ' style="background:var(--bad-bg);color:var(--bad)"' : '') + '>' + x[2] + '</span>' : '') + '</button>'; }).join('');
+    el.innerHTML = t.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (TAB === x[0] ? 'on' : '') + '">' + x[1] + (x[2] !== '' ? '<span class="n' + (dev && x[0] === 'altas' ? ' rj' : '') + '">' + x[2] + '</span>' : '') + '</button>'; }).join('');
     [].forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { TAB = b.getAttribute('data-t'); try { history.replaceState(null, '', TAB === 'altas' ? '#altas' : location.pathname.split('/').pop()); } catch (e) {} verTab(); }; });
     verTab();
   }
@@ -436,10 +455,9 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     if (!p.querySelector('#c-lista')) {
       p.innerHTML = '<div class="c-sti"><div class="c-bus">' + IC('buscar', 18) + '<input id="c-q" autocomplete="off" aria-label="Buscar clientes" placeholder="' + (window.innerWidth < 900 ? 'Buscar empresa, sede, RUC…' : 'Buscar empresa, sede, RUC, contacto o teléfono') + '"><span class="k">tecla /</span><button class="x" id="c-x" hidden aria-label="Borrar la búsqueda">×</button></div><div class="c-res" id="c-res"></div></div>' +
         '<div class="c-sum" id="c-sum"></div><div class="c-hoy" id="c-hoy"></div><div id="c-trab"></div>' +
-        '<div class="c-act"><button class="chip" id="c-btf">Filtros ▾</button><span id="c-chips" class="c-chips"></span><span class="c-ord">Ordenar <select class="sel" id="c-ord" aria-label="Ordenar">' + ORDS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></span></div>' +
+        '<div class="c-act"><button class="chip" id="c-btf">Filtros ▾</button><span id="c-chips" class="c-chips"></span><div class="c-ley"><span>Kilos al mes contra su plan:</span><span><i style="background:#14306b"></i>dentro del plan</span><span><i style="background:#3b6fd4"></i>sobre el plan (puede crecer)</span><span><i style="background:#a9b3c2"></i>usa menos de la mitad</span><span><u></u>los kilos que incluye su plan</span></div><span class="c-ord">Ordenar <select class="sel" id="c-ord" aria-label="Ordenar">' + ORDS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') + '</select></span></div>' +
         '<div class="c-fx" id="c-fx"></div>' +
-        '<div class="c-ley"><span>Kilos al mes contra su plan:</span><span><i style="background:#14306b"></i>dentro del plan</span><span><i style="background:#3b6fd4"></i>sobre el plan (puede crecer)</span><span><i style="background:#a9b3c2"></i>usa menos de la mitad</span><span><u></u>los kilos que incluye su plan</span></div>' +
-        '<div class="bulk" id="bulk"></div><div class="c-l" id="c-lista"></div>';
+        '<div id="c-nue"></div><div class="bulk" id="bulk"></div><div class="c-l" id="c-lista"></div>';
       var q = document.getElementById('c-q');
       q.value = F.q;
       q.addEventListener('input', function () { F.q = q.value; TOPE = 120; pintarLista(); });
@@ -461,6 +479,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     if (F.salud && nivel(c) !== F.salud) return false;
     if (F.region) { var rg = norm(c.region); if (norm(F.region) === 'sin región' ? (rg && rg !== 'sin región') : rg !== norm(F.region)) return false; }
     if (F.sit && gs !== F.sit) return false;
+    if (F.tipo && (F.tipo === 'gob') !== !!c.gob) return false;
     if (F.estado && norm(c.estado) !== norm(F.estado)) return false;
     if (F.frec && norm(c.frecuencia) !== norm(F.frec)) return false;
     if (F.ficha) {
@@ -489,13 +508,13 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     var vivos = LISTA.filter(esActivo);
     var emp = {}; vivos.forEach(function (c) { emp[c.cuenta || ('#' + c.id)] = 1; });
     var cob = vivos.reduce(function (a, c) { return a + (c.saldo || 0); }, 0), ven = LISTA.reduce(function (a, c) { return a + (c.vencido || 0); }, 0);
-    var C = [['', N(Object.keys(emp).length), 'empresas'], ['', N(vivos.filter(function (c) { return grupoSit(c) === 'activo'; }).length), 'sedes en servicio'],
+    var C = [['', N(Object.keys(emp).length), 'empresas'], ['', N(vivos.filter(function (c) { return grupoSit(c) === 'activo'; }).length), 'sedes en servicio'], ['gob', N(Object.keys(vivos.reduce(function (a, c) { if (c.gob) a[c.cuenta || ('#' + c.id)] = 1; return a; }, {})).length), 'de gobierno'],
       ['susp', N(vivos.filter(function (c) { return grupoSit(c) === 'susp'; }).length), 'suspendidas'], ['cobrar', D(cob), 'por cobrar'], ['vencido', D(ven), 'vencido', ven > 0 ? 'rj' : '']];
     var s = document.getElementById('c-sum');
-    s.innerHTML = C.map(function (c) { return '<button type="button" class="' + (c[3] || '') + (c[0] ? (F.kpi === c[0] ? ' on' : '') : ' fijo') + '"' + (c[0] ? ' data-k="' + c[0] + '"' : ' tabindex="-1"') + '><b class="num">' + E(c[1]) + '</b>' + c[2] + '</button>'; }).join('');
-    [].forEach.call(s.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-k'); F.kpi = F.kpi === k ? '' : k; TOPE = 120; pintarLista(); }; });
+    s.innerHTML = C.map(function (c) { return '<button type="button" class="' + (c[3] || '') + (c[0] ? ((c[0] === 'gob' ? F.tipo : F.kpi) === c[0] ? ' on' : '') : ' fijo') + '"' + (c[0] ? ' data-k="' + c[0] + '"' : ' tabindex="-1"') + '><b class="num">' + E(c[1]) + '</b>' + c[2] + '</button>'; }).join('');
+    [].forEach.call(s.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-k'); if (k === 'gob') { F.tipo = F.tipo === 'gob' ? '' : 'gob'; pintarFiltros(); } else F.kpi = F.kpi === k ? '' : k; TOPE = 120; pintarLista(); }; });
     var h = document.getElementById('c-hoy'), ks = Object.keys(HOYS).map(function (k) { return [k, LISTA.filter(HOYS[k].f).length]; }).filter(function (x) { return x[1]; });
-    h.innerHTML = ks.length ? '<span>PARA HOY</span>' + ks.map(function (x) { return '<button type="button" class="' + HOYS[x[0]].cl + (F.hoy === x[0] ? ' on' : '') + '" data-h="' + x[0] + '">' + HOYS[x[0]].t + ' <b>' + x[1] + '</b></button>'; }).join('') : '';
+    h.innerHTML = ks.length ? '<span>PARA HOY</span>' + ks.map(function (x) { return '<button type="button" class="' + HOYS[x[0]].cl + (F.hoy === x[0] ? ' on' : '') + '" data-h="' + x[0] + '" aria-pressed="' + (F.hoy === x[0]) + '"><i>' + IC({ ren: 'renovar', venc: 'billete', ries: 'alerta', conf: 'caja', cobro: 'moneda', fich: 'lapiz' }[x[0]], 20) + '</i><span>' + HOYS[x[0]].t + '</span> <b>' + x[1] + '</b></button>'; }).join('') : '';
     [].forEach.call(h.querySelectorAll('[data-h]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-h'); F.hoy = F.hoy === k ? '' : k; TOPE = 120; pintarLista(); }; });
     var t = document.getElementById('c-trab'), s2 = (CAR && CAR.resumen) || {};
     t.innerHTML = F.hoy && HOYS[F.hoy] ? '<div class="c-trab"><div class="tx"><b>' + HOYS[F.hoy].t + '</b>' + E(HOYS[F.hoy].d) +
@@ -514,6 +533,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
       sel('frec', 'FRECUENCIA', uniq('frecuencia').map(function (v) { return [v, v + ' · ' + cuenta('frecuencia', v)]; })) +
       sel('salud', 'SALUD', [['riesgo', 'En riesgo'], ['atencion', 'Atención'], ['crecer', 'Puede crecer'], ['sano', 'Sanos']].map(function (o) { return [o[0], o[1] + ' · ' + vivos.filter(function (c) { return nivel(c) === o[0]; }).length]; })) +
       sel('sit', 'SITUACIÓN', [['activo', 'Activas'], ['susp', 'Suspendidas (mora o pausa)'], ['baja', 'De baja']]) +
+      sel('tipo', 'TIPO DE CLIENTE', [['gob', 'Gobierno · ' + vivos.filter(function (c) { return c.gob; }).length], ['priv', 'Privado · ' + vivos.filter(function (c) { return !c.gob; }).length]]) +
       sel('estado', 'ESTADO OPERATIVO', Object.keys(est).sort().map(function (x) { return [x, titulo(x)]; })) +
       sel('ficha', 'FICHA Y CONTRATO', [['falta', 'Con datos incompletos'], ['sininicio', 'Sin fecha de inicio'], ['sinruc', 'Sin RUC'], ['sinvenc', 'Sin fecha de vencimiento'], ['vencido', 'Contrato vencido'], ['porvencer', 'Contrato por vencer (60 días)']]) +
       '<div class="c-fxb"><label class="chk"><input type="checkbox" id="cf-bajas"' + (F.bajas ? ' checked' : '') + '> Mostrar también las de baja</label></div>';
@@ -521,8 +541,8 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     document.getElementById('cf-bajas').onchange = function () { F.bajas = this.checked; TOPE = 120; pintarLista(); };
   }
   function pintarChips() {
-    var NOM = { region: 'Región', frec: 'Frecuencia', salud: 'Salud', sit: 'Situación', estado: 'Estado', ficha: 'Ficha' };
-    var VAL = { riesgo: 'en riesgo', atencion: 'atención', crecer: 'puede crecer', sano: 'sanos', activo: 'activas', susp: 'suspendidas', baja: 'de baja', falta: 'datos incompletos', sininicio: 'sin fecha de inicio', sinruc: 'sin RUC', sinvenc: 'sin vencimiento', vencido: 'contrato vencido', porvencer: 'contrato por vencer' };
+    var NOM = { tipo: 'Tipo', region: 'Región', frec: 'Frecuencia', salud: 'Salud', sit: 'Situación', estado: 'Estado', ficha: 'Ficha' };
+    var VAL = { gob: 'gobierno', priv: 'privado', riesgo: 'en riesgo', atencion: 'atención', crecer: 'puede crecer', sano: 'sanos', activo: 'activas', susp: 'suspendidas', baja: 'de baja', falta: 'datos incompletos', sininicio: 'sin fecha de inicio', sinruc: 'sin RUC', sinvenc: 'sin vencimiento', vencido: 'contrato vencido', porvencer: 'contrato por vencer' };
     var ks = Object.keys(NOM).filter(function (k) { return F[k]; });
     var n = ks.length + (F.bajas ? 1 : 0);
     var el = document.getElementById('c-chips');
@@ -572,7 +592,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
 
   var GRUPOS = [];
   function pintarLista() {
-    var el = document.getElementById('c-lista'); if (!el) return;
+    var el = document.getElementById('c-lista'); if (!el) return; pintarNuevos();
     var P = palabras(), hayQ = P.length > 0;
     var l = LISTA.filter(function (c) { return pasa(c); });
     /* por empresa: una empresa con varias sedes es un grupo; un cliente de un solo lugar, una fila */
@@ -595,7 +615,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     var bx = document.getElementById('c-x'); if (bx) bx.hidden = !F.q;
     var h = '<div class="c-h"><span></span><span>EMPRESA / SEDE</span><span>KILOS AL MES</span><span>CONTRATO</span><span>SALDO</span><span>SALUD</span><span></span></div>';
     if (!L.length) h += '<div class="c-sin">' + (hayQ ? 'No encontré «' + E(F.q.trim()) + '».<br>Pruebe con una sola palabra, el RUC o el teléfono.' : 'Nada en esta lista.') +
-      (F.kpi || F.hoy || F.region || F.frec || F.salud || F.sit || F.estado || F.ficha ? '<br><a href="#" id="c-lim2">Quitar los filtros</a>' : '') + '</div>';
+      (F.kpi || F.hoy || F.tipo || F.region || F.frec || F.salud || F.sit || F.estado || F.ficha ? '<br><a href="#" id="c-lim2">Quitar los filtros</a>' : '') + '</div>';
     var filas = 0, cortado = false;
     L.forEach(function (g) {
       if (filas >= TOPE) { cortado = true; return; }
@@ -607,13 +627,13 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
         var c0 = g.items[0], nAct = ci.act.length;
         var todosSel = SELEC && g.items.every(function (x) { return ELEGIDOS[x.id]; });
         var mv = Math.min.apply(null, g.items.map(function (x) { return x.diasVence === null || x.diasVence === undefined || x.diasVence === '' ? 99999 : x.diasVence; }));
-        h += '<div class="c-r" data-emp="' + E(c0.id) + '" data-g="' + E(g.cuenta) + '"><span class="c1">' + (SELEC ? '<input type="checkbox" data-gsel="' + E(g.cuenta) + '"' + (todosSel ? ' checked' : '') + ' aria-label="Elegir toda la empresa">' :
-            '<button type="button" class="c-chev' + (ab ? ' ab' : '') + '" data-chev="' + E(g.cuenta) + '" title="' + (ab ? 'Cerrar' : 'Ver sus sedes') + '" aria-expanded="' + ab + '">' + IC('flecha', 13) + '</button>') + '</span>' +
-          '<div class="nm"><a class="ir" href="MerCliente.html?id=' + encodeURIComponent(c0.id) + '#empresa" title="Abrir la empresa">' + resal(g.cuenta) + '</a><small><span class="tag t-info" style="padding:0 6px">' + nAct + ' sede' + (nAct === 1 ? '' : 's') + '</span> · ' + resal(c0.razon || '') + (c0.ruc ? ' · RUC ' + resal(c0.ruc) : ' · <span class="falta">sin RUC</span>') + (ci.compartido ? ' · plan de la empresa' : '') + '</small>' +
-            lineaCel(barra(ci.kg, ci.planKg, '', true), ci.saldo, ci.vencido, salTxt(peor), resumen) + '</div>' +
+        h += '<div class="c-r emp n-' + nivel(peor) + '" data-emp="' + E(c0.id) + '" data-g="' + E(g.cuenta) + '"><span class="c1">' + (SELEC ? '<input type="checkbox" data-gsel="' + E(g.cuenta) + '"' + (todosSel ? ' checked' : '') + ' aria-label="Elegir toda la empresa">' :
+            '<i class="cf pila">' + IC('carpetas', 20) + '</i>') + '</span>' +
+          '<div class="nm"><a class="ir" href="MerCliente.html?id=' + encodeURIComponent(c0.id) + '#empresa" title="Abrir la empresa">' + resal(g.cuenta) + '</a>' + (c0.gob ? GOB : '') + '<small><button type="button" class="c-sdb' + (ab ? ' ab' : '') + '" data-chev="' + E(g.cuenta) + '" title="' + (ab ? 'Ocultar sus sedes' : 'Ver sus sedes aquí') + '" aria-expanded="' + ab + '">' + nAct + ' sede' + (nAct === 1 ? '' : 's') + IC('flecha', 11) + '</button> · ' + resal(c0.razon || '') + (c0.ruc ? ' · RUC ' + resal(c0.ruc) : ' · <span class="falta">sin RUC</span>') + (ci.compartido ? ' · plan de la empresa' : '') + '</small>' +
+            lineaCel(barra(ci.kg, ci.planKg, '', true), ci.saldo, ci.vencido, salTxt(peor), (c0.gob && c0.gob.pago ? c0.gob.pago.t + ' · ' : '') + resumen) + '</div>' +
           '<div class="c3">' + barra(ci.kg, ci.planKg, ci.compartido ? 'plan de la empresa' : 'entre sus sedes') + '</div>' +
           '<div class="c4">' + conT(mv === 99999 ? g.items[0] : g.items.filter(function (x) { return x.diasVence === mv; })[0]) + '</div>' +
-          '<div class="c5 num">' + (ci.saldo ? D(ci.saldo) : '—') + (ci.vencido > 0 ? '<div class="kgtx" style="color:var(--bad)">' + D(ci.vencido) + ' vencido</div>' : '') + '</div>' +
+          '<div class="c5 num">' + (ci.saldo ? D(ci.saldo) : '—') + (c0.gob ? pagoTx(c0.gob) : ci.vencido > 0 ? '<div class="kgtx" style="color:var(--bad)">' + D(ci.vencido) + ' vencido</div>' : '') + '</div>' +
           '<div class="c6">' + salTxt(peor) + '<div class="kgtx">' + E(resumen) + '</div></div>' +
           '<div class="c7 act"><button type="button" class="ib" data-ver="' + E(c0.id) + '" data-vemp="1" title="Vistazo de la empresa" aria-label="Vistazo">' + IC('ojo', 15) + '</button></div></div>';
         filas++;
@@ -650,7 +670,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
             mis.forEach(function (x) { if (todos) delete ELEGIDOS[x.id]; else ELEGIDOS[x.id] = 1; }); pintarLista(); return; }
           var c2 = r.querySelector('input'); c2.checked = !c2.checked; if (c2.checked) ELEGIDOS[id] = 1; else delete ELEGIDOS[id]; r.classList.toggle('sel', c2.checked); pintarBulk(); return;
         }
-        if (emp) location.href = 'MerCliente.html?id=' + encodeURIComponent(emp) + '#empresa';
+        if (emp) MK.irCliente(emp, 'empresa');
         else MK.irCliente(id);
       };
     });
@@ -662,8 +682,8 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     else if (a === 'tarea') tareaRenovacion(c);
     else if (a === 'msj') mensajeRenovacion(c);
     else if (a === 'gc') MK.actividad({ tipo: 'llamada', ref: c.id, refTipo: 'cli', cuenta: c.nombre, contacto: c.contacto, texto: 'Gestión de cobro: ' });
-    else if (a === 'conf') location.href = 'MerCliente.html?id=' + encodeURIComponent(c.id) + '#s-contratado';
-    else if (a === 'cobro') location.href = 'MerCliente.html?id=' + encodeURIComponent(c.id) + '#cobro';   // api 3.56
+    else if (a === 'conf') MK.irCliente(c.id, 's-contratado');
+    else if (a === 'cobro') MK.irCliente(c.id, 'cobro');   // api 3.56
     else if (a === 'comp') completarFicha(c);
   }
   function abrirUnico() {
@@ -671,9 +691,12 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     var g = GRUPOS[0];
     if (!g.multi) MK.irCliente(g.items[0].id);
     else if (g.hits.length === 1) MK.irCliente(g.hits[0].id);
-    else location.href = 'MerCliente.html?id=' + encodeURIComponent(g.items[0].id) + '#empresa';
+    else MK.irCliente(g.items[0].id, 'empresa');
   }
 
+  /* los de gobierno se distinguen, y en vez de «vencido» dicen en qué paso va su pago */
+  var GOB = '<span class="c-go">' + IC('sello', 12) + 'Gobierno</span>';
+  function pagoTx(g) { return g.pago ? '<div class="kgtx' + (g.pago.c === 'bad' ? ' pb' : '') + '">' + E(g.pago.t) + '</div>' : ''; }
   function fila(c, sub, ci, hit) {
     var gs = grupoSit(c), sinRec = !c.kgMes && !c.visitas90, comp = sub && ci && ci.compartido;
     var kg = gs === 'baja' ? '<span class="muted">de baja</span>' : sinRec ? '<span class="tag t-gris">' + (norm(c.estado) === 'por iniciar' ? 'Sin recolecciones aún' : 'Sin recolección en 90 días') + '</span>'
@@ -695,13 +718,13 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     if (F.hoy === 'conf' && g2) tr = '<div class="tr"><div class="ac"><button type="button" class="btn sm pri" data-a="conf">' + IC('check', 14) + 'Confirmar lo contratado</button></div></div>';
     if (F.hoy === 'cobro' && g2) tr = '<div class="tr"><div class="ac"><button type="button" class="btn sm pri" data-a="cobro">' + IC('moneda', 14) + 'Revisar</button></div></div>';   // api 3.56
     if (F.hoy === 'fich') tr = '<div class="tr"><div class="small"><b>Falta:</b> ' + E(faltanDe(c).join(', ')) + '</div>' + (g2 ? '<div class="ac"><button type="button" class="btn sm pri" data-a="comp">' + IC('lapiz', 14) + 'Completar</button></div>' : '') + '</div>';
-    return '<div class="c-r' + (sub ? ' sd' : '') + (sel ? ' sel' : '') + (hit ? ' hl' : '') + (gs === 'baja' ? ' baja' : '') + '" data-id="' + E(c.id) + '"><span class="c1">' +
-      (SELEC ? '<input type="checkbox"' + (sel ? ' checked' : '') + ' aria-label="Elegir ' + E(c.nombre) + '">' : '') + '</span>' +
-      '<div class="nm"><a class="ir" href="MerCliente.html?id=' + encodeURIComponent(c.id) + '" title="Abrir la hoja de ' + E(c.nombre) + '">' + resal(nom) + '</a><small>' + sub2 + '</small>' +
-        lineaCel(kgCel, c.saldo, c.vencido, salTxt(c), motivo(c), c) + tr + '</div>' +
+    return '<div class="c-r' + (sub ? ' sd' : '') + (sel ? ' sel' : '') + (hit ? ' hl' : '') + (gs === 'baja' ? ' baja' : '') + ' n-' + nivel(c) + '" data-id="' + E(c.id) + '"><span class="c1">' +
+      (SELEC ? '<input type="checkbox"' + (sel ? ' checked' : '') + ' aria-label="Elegir ' + E(c.nombre) + '">' : '<i class="cf">' + IC('carpeta', 20) + '</i>') + '</span>' +
+      '<div class="nm"><a class="ir" href="MerCliente.html?id=' + encodeURIComponent(c.id) + '" title="Abrir la hoja de ' + E(c.nombre) + '">' + resal(nom) + '</a>' + (c.gob && !sub ? GOB : '') + '<small>' + sub2 + '</small>' +
+        lineaCel(kgCel, c.saldo, c.vencido, salTxt(c), (c.gob && !sub && c.gob.pago ? c.gob.pago.t + ' · ' : '') + motivo(c), c) + tr + '</div>' +
       '<div class="c3">' + kg + '</div>' +
       '<div class="c4">' + conT(c) + '<div class="kgtx">' + E(c.vencimiento ? MK.fechaCorta(c.vencimiento) : (c.contrato || '')) + '</div></div>' +
-      '<div class="c5 num">' + (c.saldo ? D(c.saldo) : '—') + (c.vencido > 0 ? '<div class="kgtx" style="color:var(--bad)">' + D(c.vencido) + ' vencido</div>' : '') + '</div>' +
+      '<div class="c5 num">' + (c.saldo ? D(c.saldo) : '—') + (c.gob && !sub ? pagoTx(c.gob) : c.vencido > 0 ? '<div class="kgtx" style="color:var(--bad)">' + D(c.vencido) + ' vencido</div>' : '') + '</div>' +
       '<div class="c6">' + salTxt(c) + '<div class="kgtx" title="' + E(((c.salud && c.salud.motivos) || []).join(' · ')) + '">' + E(motivo(c)) + '</div></div>' +
       '<div class="c7 act">' + (c.telefono && c.telefono.replace(/\D/g, '').length >= 7 ? '<button type="button" class="ib" data-a="wa" title="WhatsApp" aria-label="WhatsApp">' + IC('whatsapp', 15) + '</button>' : '') +
         '<button type="button" class="ib" data-ver="' + E(c.id) + '" title="Vistazo" aria-label="Vistazo">' + IC('ojo', 15) + '</button></div></div>';
@@ -720,7 +743,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
       }).join('') + '</div>' +
       '<div class="row w" style="margin-top:16px;gap:8px"><button class="btn pri" id="ld-emp">' + IC('edificio', 16) + 'Abrir la empresa</button></div>';
     var l = MK.lado(h);
-    l.querySelector('#ld-emp').onclick = function () { location.href = 'MerCliente.html?id=' + encodeURIComponent(c0.id) + '#empresa'; };
+    l.querySelector('#ld-emp').onclick = function () { MK.irCliente(c0.id, 'empresa'); };
     [].forEach.call(l.querySelectorAll('[data-her]'), function (x) { x.onclick = function () { abrirCli(x.getAttribute('data-her')); }; });
   }
 
@@ -844,7 +867,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
   /* ── cliente nuevo ── */
   function clienteNuevo() {
     MK.hoja('<h2>Cliente nuevo</h2><p class="muted small">¿Cómo entra?</p><div class="elige">' +
-      '<button id="cn-op"><b>' + IC('embudo', 16) + 'Como oportunidad</b><small>Lo normal: pasa por propuesta, contrato y documentos, y al firmar se envía a logística con todo lo que ya sabe.</small></button>' +
+      '<button id="cn-op"><b>' + IC('embudo', 16) + 'Como prospecto</b><small>Lo normal: pasa por propuesta, contrato y documentos, y al firmar se envía a logística con todo lo que ya sabe.</small></button>' +
       '<button id="cn-dir"><b>' + IC('camion', 16) + 'Alta directa a logística</b><small>Para una sucursal nueva de un cliente que ya tenemos o un caso que no necesita propuesta. Logística lo revisa antes de meterlo a rutas.</small></button></div>' +
       '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button></div>', { ancha: true });
     document.getElementById('cn-op').onclick = function () { MK.cerrarHoja(); MK.captura(); };
@@ -864,7 +887,8 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
       pintarTabs();
     }, function (e) { ALTAS = { altas: [], error: 'Sin conexión: ' + e.message }; pintarTabs(); });
   }
-  var ALTAS = null, AL_FIL = 'accion';
+  var ALTAS = null, AL_FIL = '', AL_VE = (/^#altas=([^&]+)/.exec(location.hash) || [])[1] || '';   /* sin elegir: abre donde hay algo que ver */
+  try { AL_VE = decodeURIComponent(AL_VE); } catch (e) {}
   function alCss() {
     if (document.getElementById('al31-css')) return;
     var st = document.createElement('style'); st.id = 'al31-css';
@@ -881,7 +905,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     document.head.appendChild(st);
   }
   function camino(a) {
-    var E5 = (ALTAS && ALTAS.etapas) || ['Enviada', 'Revisión de Logística', 'Aprobada', 'En planificación', 'Primera recolección'];
+    var E5 = ((ALTAS && ALTAS.etapas) || ['Enviada', 'Revisión de Logística', 'Aprobada', 'En planificación', 'Primera recolección']).map(function (t) { return t === 'Aprobada' ? 'Verificada' : t; });   /* Logística verifica los datos, no aprueba al cliente */
     return '<div class="cam">' + E5.map(function (t, i) {
       var c = i < a.paso ? 'h' : i === a.paso ? (a.marca || 'a') : '';
       if (a.paso >= 5) c = 'h';
@@ -895,6 +919,8 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     if (ALTAS.error) { MK.error(p, ALTAS.error); return; }
     var L = ALTAS.altas || [], K = ALTAS.cuentas || {};
     var F = [['accion', 'Necesitan tu acción'], ['log', 'Con Logística'], ['plan', 'En planificación'], ['todas', 'Todas']];
+    var ve = AL_VE && L.filter(function (a) { return a.codigoPropuesta === AL_VE; })[0], hay = function (g) { return L.some(function (a) { return a.g === g; }); };
+    if (ve) AL_FIL = ve.g === 'marcha' ? 'todas' : ve.g; else if (!AL_FIL) AL_FIL = ['accion', 'log', 'plan'].filter(hay)[0] || 'todas';
     var l = L.filter(function (a) { return AL_FIL === 'todas' || a.g === AL_FIL; });
     var av = ALTAS.aviso;
     var h = '<div class="row w" style="margin-bottom:10px"><p class="muted small" style="flex:1;min-width:240px">Cada cliente que enviaste a Logística y en qué va, hasta su primera recolección. Lo que te toca a ti sale primero.</p>' +
@@ -906,12 +932,14 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
         '<button data-f="plan"' + (AL_FIL === 'plan' ? ' class="on"' : '') + '><b>' + (K.plan || 0) + '</b><span>En planificación</span></button>' +
         '<button data-f="todas"' + (AL_FIL === 'todas' ? ' class="on"' : '') + '><b>' + (K.marcha || 0) + '</b><span>Ya arrancaron este mes</span></button></div>' +
       '<div class="al-chips">' + F.map(function (f) { var n = f[0] === 'todas' ? L.length : L.filter(function (a) { return a.g === f[0]; }).length; return '<button data-f="' + f[0] + '"' + (AL_FIL === f[0] ? ' class="on"' : '') + '>' + f[1] + ' · ' + n + '</button>'; }).join('') + '</div>';
-    if (!l.length) h += '<div class="card">' + MK.vacio(AL_FIL === 'accion' ? 'Nada te espera aquí por ahora.' : L.length ? 'Nada en este grupo.' : 'Todavía no has enviado clientes. Cuando una oportunidad pasa a cartera o haces un alta directa, aparece aquí.') + '</div>';
+    if (!l.length) h += '<div class="card">' + MK.vacio(AL_FIL === 'accion' ? 'Nada te espera aquí por ahora.' : L.length ? 'Nada en este grupo.' : 'Todavía no has enviado clientes. Cuando un prospecto pasa a Clientes o haces un alta directa, aparece aquí.') + '</div>';
+    l.sort(function (a, b) { return tarda(b) - tarda(a); });
     h += l.map(function (a) {
       var i = L.indexOf(a);
-      var x = '<div class="sol ' + (a.tono === 'bad' ? 'bad' : a.g === 'marcha' || a.g === 'plan' ? 'ok' : '') + '"><div class="top"><div style="flex:1;min-width:200px"><b>' + E(a.empresa) + '</b><div class="det">' + E(a.desc) + '</div></div>' +
-        '<span class="tag t-' + E(a.tono || 'gris') + '">' + E(a.estado) + '</span></div>' + camino(a) +
+      var x = '<div class="sol ' + (a.tono === 'bad' ? 'bad' : a.g === 'marcha' || a.g === 'plan' ? 'ok' : a.g === 'log' && !tarda(a) ? 'az' : '') + (ve === a ? ' ll' : '') + '"><div class="top"><div style="flex:1;min-width:200px"><b>' + E(a.empresa) + '</b><div class="det">' + E(a.desc) + '</div></div>' +
+        '<span class="tag t-' + E(a.g === 'log' && !tarda(a) ? 'info' : a.tono || 'gris') + '">' + E(a.estado) + '</span></div>' + camino(a) +
         '<div class="al-q"><b>Qué pasa ahora:</b> ' + E(a.que) + '</div>';
+      if (tarda(a)) x += '<div class="al-box am"><b>Lleva ' + espera(a) + ' días hábiles sin respuesta de Logística.</b> La enviaste el ' + E(MK.fechaCorta(a.enviada)) + '.</div>';
       if (a.dev) x += '<div class="al-box rj"><b>Qué tienes que corregir:</b> ' + (a.corregir && a.corregir.length ? E(a.corregir.map(function (c) { return c.t; }).join(' · ').toLowerCase()) : 'ver la nota') + '.' + (a.motivo ? ' Nota de Logística: «' + E(a.motivo) + '».' : '') + '</div>';
       if (a.porIniciar) x += '<div class="al-box am"><b>Por iniciar · sin fecha de ' + (a.unica ? 'visita' : 'primera recolección') + '.</b>' +
         (a.ultimo ? ' Último contacto: ' + E(a.ultimo.fecha) + ', ' + E(a.ultimo.tipo) + ' — «' + E(a.ultimo.texto) + '».' : ' Sin contactos anotados todavía.') +
@@ -921,13 +949,13 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
       if (a.g === 'plan') x += '<div class="al-box vd">Listo de tu lado: ya está en ruta. Sale de tu seguimiento; queda en «Todas» como historial.</div>';
       x += '<div class="ac">' +
         (a.dev && ROL !== 'gerente' ? '<button class="btn sm pri" data-cor="' + i + '">' + IC('lapiz', 14) + 'Corregir y reenviar</button>' : '') +
-        (a.codigoPropuesta ? '<button class="btn sm" data-op="' + E(a.codigoPropuesta) + '">' + IC('embudo', 14) + 'Abrir la oportunidad</button>' : '') +
+        (a.codigoPropuesta ? '<button class="btn sm" data-op="' + E(a.codigoPropuesta) + '">' + IC('embudo', 14) + 'Abrir su carpeta</button>' : '') +
         (a.clienteId ? '<button class="btn sm" data-cli="' + E(a.clienteId) + '">' + IC('persona', 14) + 'Abrir la ficha del cliente</button>' : '') + '</div></div>';
       return x;
     }).join('');
-    p.innerHTML = h;
+    p.innerHTML = h; if (ve) { setTimeout(function () { AL_VE = ''; }, 3000); setTimeout(function () { var n = p.querySelector('.sol.ll'); if (n) n.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 80); }
     document.getElementById('al-nueva').onclick = function () { formAlta(null); };
-    [].forEach.call(p.querySelectorAll('[data-f]'), function (b) { b.onclick = function () { AL_FIL = b.getAttribute('data-f'); pintarAltas(); }; });
+    [].forEach.call(p.querySelectorAll('[data-f]'), function (b) { b.onclick = function () { AL_VE = ''; AL_FIL = b.getAttribute('data-f'); pintarAltas(); }; });
     [].forEach.call(p.querySelectorAll('[data-cor]'), function (b) { b.onclick = function () { formAlta(L[+b.getAttribute('data-cor')]); }; });
     [].forEach.call(p.querySelectorAll('[data-op]'), function (b) { b.onclick = function () { MK.irOportunidad(b.getAttribute('data-op')); }; });
     [].forEach.call(p.querySelectorAll('[data-cli]'), function (b) { b.onclick = function () { MK.irCliente(b.getAttribute('data-cli')); }; });
@@ -1031,7 +1059,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
           if (!r || !r.ok) { msg.textContent = (r && r.error) || 'No se pudo enviar.'; return; }
           if (dev) MK.api('api_marcarNovedadVista', MK.pin, 'dev:' + s.solicitudId).catch(function () {});
           MK.cerrarHoja(); MK.aviso(r.duplicado ? 'Enviado · ojo: ya existe un cliente con ese nombre' : 'Enviado a logística');
-          TAB = 'altas'; try { history.replaceState(null, '', '#altas'); } catch (e) {}
+          TAB = 'altas'; AL_FIL = 'log'; try { history.replaceState(null, '', '#altas'); } catch (e) {}
           cargarAltas(); pintarTabs();
         }, function (e) { MK.ocupado(b, false); msg.textContent = 'Sin conexión: no se envió. ' + e.message; });
       };

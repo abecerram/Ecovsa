@@ -1,25 +1,18 @@
-/* Novedades de Mercadeo · contenido de la versión 3.77 (lo que está en vivo de la 3.62 a la 3.77).
+/* Novedades de Mercadeo · contenido de la versión 3.232 (carpetas de Clientes y Prospectos).
    Para la próxima actualización: cambiar «version» y las láminas; quien ya vio esta, verá la nueva una vez. */
 ECO_NOV.registrar('mercadeo', {
-  version: '3.77',
+  version: '3.232',
   laminas: [
-    { icono: 'estrella', titulo: 'Hola, {nombre}. Esto es lo nuevo en Mercadeo',
-      puntos: ['Mi día comercial, rehecho: la cadena de sus oportunidades.', 'Todo Mercadeo abre más rápido y cambia de pantalla sin brincos.', 'Oportunidades: lo contratado, la regla de cobro y las fechas de inicio.', 'Licitaciones de punta a punta: seguimiento, oferta y licitación ganada.', 'Cobros al Estado: el cobro de los contratos con el gobierno.'],
-      pie: 'Son 5 láminas cortas más. Puedes volver a verlas cuando quieras en el menú, en «Novedades».' },
-    { icono: 'casa', titulo: 'Mi día comercial', img: 'novedades/mercadeo-1.jpg', leyenda: 'Datos ficticios',
-      puntos: ['Arriba, «La cadena de sus oportunidades»: un paso por etapa, con cuántas hay y su valor.', 'En ámbar, las etapas con alguna oportunidad que pasó su límite de días.', 'Toca un paso y se abre Oportunidades en esa etapa.', 'Debajo, lo que te espera y tu agenda del día, como siempre.'],
-      boton: { t: 'Ir a Mi día comercial', href: 'Mercadeo.html' } },
-    { icono: 'rayo', titulo: 'Más rápido y a tu medida', img: 'novedades/mercadeo-2.jpg', leyenda: 'El menú oculto: queda como íconos · datos ficticios',
-      puntos: ['Mi día comercial, Oportunidades, Clientes y Agenda abren al instante con lo último que viste y se actualizan solas.', 'Al cambiar de pantalla, la barra de arriba y el menú se quedan quietos; solo cambia el centro (en Chrome y Edge).', 'Al final del menú está «Ocultar el menú solo»: encendido, el menú queda como íconos y se abre al pasar el ratón.'],
-      pie: 'La primera vez de cada día, cada pantalla todavía espera al servidor.' },
-    { icono: 'embudo', titulo: 'Oportunidades', img: 'novedades/mercadeo-3.jpg', leyenda: 'Nueva oportunidad · datos ficticios',
-      puntos: ['Nueva oportunidad: recurrente o especial; el cliente llena su formulario o lo completas tú.', 'En la ficha, «Lo contratado» por sede y la regla de cobro.', 'La fumigación y los insumos cuentan desde la fecha de inicio que confirma Logística; Sólidos lleva frecuencia y precio.', 'El cliente ve en su portal «Sus servicios» de cada sede, sin precios.'],
-      boton: { t: 'Ir a Oportunidades', href: 'MerOportunidades.html' } },
-    { icono: 'sello', titulo: 'Licitaciones', img: 'novedades/mercadeo-4.jpg', leyenda: 'Ficha de una licitación · datos ficticios',
-      puntos: ['Pestaña «Licitaciones», aparte del Embudo, con su cronograma y avisos en la Agenda.', 'Documentos de la empresa con aviso para renovarlos y el expediente de cada acto.', 'La oferta: renglones con ITBMS, fianzas, propuesta económica en PDF y expediente final.', 'Ganada: adjudicada, refrendo, orden de proceder y «Pasar a cartera», un alta por lugar del pliego.'],
-      boton: { t: 'Ir a Licitaciones', href: 'MerOportunidades.html?vista=licitaciones' } },
-    { icono: 'moneda', titulo: 'Cobros al Estado', img: 'novedades/mercadeo-5.jpg', leyenda: 'Así lo ve Cobros · datos ficticios',
-      puntos: ['Cuando pasas a cartera una licitación ganada, Cobros lleva su cobro por periodo: tesorería, refrendo y pago por ACH.', 'Lo que anota Cobros aparece en la Actividad de la licitación, en su ficha.', 'Las entidades de gobierno ya no se mezclan con la cartera normal.'],
-      pie: 'Listo. Toca «Entendido» y sigue trabajando.' }
+    { icono: 'estrella', titulo: 'Hola, {nombre}. Clientes y Prospectos ahora son carpetas',
+      puntos: ['Están las mismas herramientas de siempre, ordenadas en hojas.', 'Cada cliente y cada prospecto tiene su carpeta; las que abres quedan arriba, como pestañas.', 'Los documentos del cliente quedan guardados en su carpeta.', 'El enlace del cliente y el correo del cliente nuevo salen solos, sin abrir Outlook.'],
+      pie: 'Son 3 láminas más. Si prefieres trabajar como antes, al final del menú dice «Verlos como antes».' },
+    { icono: 'carpeta', titulo: 'Clientes', img: 'novedades/mercadeo-6.jpg', leyenda: 'Datos ficticios',
+      puntos: ['La lista es la misma; toca un cliente y se abre su carpeta.', 'En «Resumen» está lo primero que hay que atender y dónde anotar lo que hablaron.', 'Volver a la lista no carga de nuevo: la deja donde estaba.', 'Una empresa con varias sedes tiene una sola carpeta, con sus sedes adentro.'],
+      boton: { t: 'Ir a Clientes', href: 'MerClientes.html' } },
+    { icono: 'clip', titulo: 'Los documentos', img: 'novedades/mercadeo-7.jpg', leyenda: 'Datos ficticios',
+      puntos: ['Se ven, se imprimen y se descargan desde la carpeta; también el expediente completo en un PDF.', '«Pedir al cliente» le manda un enlace para que los suba desde su celular.', 'Cuando llegan, la carpeta avisa: los revisas y quedan guardados.'] },
+    { icono: 'embudo', titulo: 'Prospectos', img: 'novedades/mercadeo-8.jpg', leyenda: 'Datos ficticios',
+      puntos: ['Es lo que se llamaba Oportunidades. El color de la carpeta dice cómo va; en verde, el firmado que ya puede pasar a Clientes.', 'El enlace por correo sale desde noreply, con copia para ti.', '«Confirmar el alta» avisa a Logística y manda el correo del cliente nuevo, todo a la vez.', 'El prospecto sale de la lista y queda en Clientes, en «Recién llegados».'],
+      boton: { t: 'Ir a Prospectos', href: 'MerOportunidades.html' } }
   ]
 });

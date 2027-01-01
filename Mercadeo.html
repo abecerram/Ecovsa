@@ -246,11 +246,11 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
       '<div class="ph"><div><div class="lema">Ecología · Vida · Salud</div><h1>Mi día comercial</h1><p>' + esc(MK.fechaLarga(MK.hoy).replace(/^./, function (c) { return c.toUpperCase(); })) + ' · ' + saludo() + ', ' + esc(nombrePila(u.nombre)) + ' <span id="i-copia"></span></p></div>' +
       '<div class="sp"></div><button class="btn sm" id="i-act" title="Volver a leer todo">' + MK.ic('renovar', 15) + 'Actualizar</button>' +
       '<button class="btn sm" data-a="nueva-tarea">' + MK.ic('mas', 15) + 'Tarea</button>' +
-      '<button class="btn sm pri" data-a="captura">' + MK.ic('mas', 15) + 'Nueva oportunidad</button></div>' +
+      '<button class="btn sm pri" data-a="captura">' + MK.ic('mas', 15) + 'Nuevo prospecto</button></div>' +
       '<div class="a-ql">' +
       '<span class="lb2">Registrar rápido:</span>' +
       ['llamada', 'visita', 'whatsapp', 'correo'].map(function (k) { return '<button class="btn sm" data-a="ql" data-tipo="' + k + '">' + MK.ic(ICO[k], 15) + MK.TIPOS[k] + '</button>'; }).join('') + '</div>' +
-      '<div class="cad-t"><span class="lbl">La cadena de sus oportunidades · toque un paso para verlas</span><span class="sp"></span><span class="tot" id="i-cadtot"></span></div>' +
+      '<div class="cad-t"><span class="lbl">La cadena de sus prospectos · toque un paso para verlos</span><span class="sp"></span><span class="tot" id="i-cadtot"></span></div>' +
       '<div class="cad373" id="i-emb"><div class="cargando">Cargando…</div></div>' +
       '</section>' +
       '<div class="a-grid">' +
@@ -353,12 +353,12 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
       var L = r.porRevisar || [], e = r.espacio || {}, h = '';
       if (e.aviso) h += '<div class="card" style="border-left:4px solid var(--amber)"><h3>' + MK.ic('clip', 16) + ' Espacio de archivos</h3><div class="small">' + (e.clientes >= e.clientesAviso ? 'Ya son ' + e.clientes + ' clientes' : 'Va en ' + MK.num(e.pct, 1) + ' % del espacio') + ': es momento de pasar Supabase al plan Pro. <a href="MerAjustes.html#espacio">Ver el medidor</a></div></div>';
       if (L.length) {
-        var porCod = {}; L.forEach(function (x) { (porCod[x.cod] = porCod[x.cod] || { cod: x.cod, empresa: x.empresa, docs: [] }).docs.push(x); });
+        var porCod = {}; L.forEach(function (x) { (porCod[x.cod] = porCod[x.cod] || { cod: x.cod, cli: x.clienteId || '', empresa: x.empresa, docs: [] }).docs.push(x); });
         h += '<div class="card" style="border-left:4px solid var(--navy2)"><h3>' + MK.ic('subir', 16) + ' Documentos por revisar <span class="sp"></span><span class="l muted">' + L.length + '</span></h3>' +
           Object.keys(porCod).map(function (k) {
             var o = porCod[k];
             return '<div style="padding:9px 0;border-top:1px solid var(--line2)" class="row"><div style="flex:1;min-width:0"><b>' + esc(o.empresa || o.cod) + '</b><div class="small muted">' + o.docs.map(function (d) { return esc(d.n); }).join(' · ') + ' · los subió el cliente</div></div>' +
-              '<a class="btn sm" href="MerOportunidad.html?id=' + encodeURIComponent(o.cod) + '#documentos">Revisar</a></div>';
+              '<a class="btn sm" href="' + (o.cli ? 'MerCliente.html?id=' + encodeURIComponent(o.cli) + '#s-docs' : 'MerOportunidad.html?id=' + encodeURIComponent(o.cod) + '#documentos') + '">Revisar</a></div>';
           }).join('') + '</div>';
       }
       /* api 3.9 · la bandeja temporal: lo que se borra primero, arriba */
@@ -455,7 +455,7 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
     };
     var pctMeta = meta ? Math.round((m.valorGanado || 0) / meta * 100) : 0;
     $('i-kpis').innerHTML =
-      k(MK.num(m.nuevas), 'Nuevas oportunidades', delta(m.nuevas, a.nuevas), ant + ': ' + MK.num(a.nuevas)) +
+      k(MK.num(m.nuevas), 'Prospectos nuevos', delta(m.nuevas, a.nuevas), ant + ': ' + MK.num(a.nuevas)) +
       k(MK.num(m.ganadas), 'Ganadas', delta(m.ganadas, a.ganadas), ant + ': ' + MK.num(a.ganadas)) +
       k(MK.dinero(m.valorGanado).replace('.00', ''), 'Valor ganado', delta(m.valorGanado, a.valorGanado, 'dinero'),
         meta ? pctMeta + ' % de la meta de ' + MK.dinero(meta).replace('.00', '') : ant + ': ' + MK.dinero(a.valorGanado).replace('.00', '') + ' · <a href="MerAjustes.html">poner meta</a>',
@@ -589,14 +589,14 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
     });
     Object.keys(porCat).map(function (c) { return porCat[c]; }).sort(function (a, b) { return a.pri - b.pri || b.items.length - a.items.length; }).forEach(function (g) { G.push(g); });
     var ex = D.excedidas || [];
-    if (ex.length) G.push({ k: 'exc', t: 'Pasadas de su límite de días', i: 'reloj', tag: 't-warn', items: ex.map(function (o) {
+    if (ex.length) G.push({ k: 'exc', t: 'Pasados de su límite de días', i: 'reloj', tag: 't-warn', items: ex.map(function (o) {
       return { tit: o.empresa, sub: o.dias + ' días en «' + o.etapa + '» · el límite es ' + o.limite,
         acc: '<button class="btn sm pri" data-a="op-act" data-ref="' + esc(o.codigo) + '" data-cuenta="' + esc(o.empresa) + '">Registrar seguimiento</button>' +
           '<button class="btn sm" data-a="op-tarea" data-ref="' + esc(o.codigo) + '" data-cuenta="' + esc(o.empresa) + '">Crear tarea</button>' +
           '<button class="btn sm gh" data-a="ficha" data-rt="op" data-ref="' + esc(o.codigo) + '">Abrir ficha</button>' };
     }) });
     var st = D.sinTarea || [];
-    if (st.length) G.push({ k: 'sint', t: 'Abiertas sin próxima tarea', i: 'tarea', tag: 't-gris', items: st.map(function (o) {
+    if (st.length) G.push({ k: 'sint', t: 'Abiertos sin próxima tarea', i: 'tarea', tag: 't-gris', items: st.map(function (o) {
       return { tit: o.empresa, sub: 'En «' + o.etapa + '» y sin ningún paso programado.',
         acc: '<button class="btn sm pri" data-a="op-tarea" data-ref="' + esc(o.codigo) + '" data-cuenta="' + esc(o.empresa) + '">Crear tarea</button>' +
           '<button class="btn sm gh" data-a="ficha" data-rt="op" data-ref="' + esc(o.codigo) + '">Abrir ficha</button>' };
@@ -605,7 +605,7 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
   }
   function pintarAlertas() {
     var G = grupos(), total = G.reduce(function (s, g) { return s + g.items.length; }, 0);
-    $('i-alcount').textContent = total ? total + ' abiertas' : '';
+    $('i-alcount').textContent = total ? total + ' abiertos' : '';
     if (ABIERTOS === null) { ABIERTOS = {}; var acum = 0; G.forEach(function (g, i) { if (i < 2 || acum + g.items.length <= 6) ABIERTOS[g.k] = 1; acum += g.items.length; }); }
     if (!G.length) { $('i-alertas').innerHTML = MK.vacio('Nada pendiente. Buen trabajo.'); return; }
     var TOPE = 4;
@@ -715,7 +715,7 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
       if (z) { irRef(z.tipo === 'cliente' ? 'cli' : 'op', z.id); return; }
       if (!l.length) { MK.aviso('No encontré una ficha con ese nombre.'); return; }
       MK.hoja('<h2>¿Cuál es?</h2><p class="muted small">Hay varias fichas parecidas a «' + esc(nombre) + '».</p><div class="ql-lista" style="margin-top:10px">' +
-        l.slice(0, 12).map(function (y) { return '<button data-rt="' + (y.tipo === 'cliente' ? 'cli' : 'op') + '" data-ref="' + esc(y.id) + '">' + MK.ic(y.tipo === 'cliente' ? 'edificio' : 'embudo', 15) + '<span>' + esc(y.nombre) + '<small>' + (y.tipo === 'cliente' ? 'Cliente' : 'Oportunidad') + (y.detalle ? ' · ' + esc(y.detalle) : '') + '</small></span></button>'; }).join('') +
+        l.slice(0, 12).map(function (y) { return '<button data-rt="' + (y.tipo === 'cliente' ? 'cli' : 'op') + '" data-ref="' + esc(y.id) + '">' + MK.ic(y.tipo === 'cliente' ? 'edificio' : 'embudo', 15) + '<span>' + esc(y.nombre) + '<small>' + (y.tipo === 'cliente' ? 'Cliente' : 'Prospecto') + (y.detalle ? ' · ' + esc(y.detalle) : '') + '</small></span></button>'; }).join('') +
         '</div><div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cerrar</button></div>');
       [].forEach.call(document.querySelectorAll('#hoja .ql-lista button'), function (b) { b.onclick = function () { irRef(b.getAttribute('data-rt'), b.getAttribute('data-ref')); }; });
     }, function (e) { MK.ocupado(btn, false); MK.aviso(e.message); });
@@ -728,15 +728,15 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
     'Propuesta enviada': 'esperando respuesta', 'En negociación': 'conversando', 'Contrato en proceso': 'por firmar', 'Stand-by': 'en pausa' };
   function pintarEmbudo() {
     var e = (D.embudo || []).filter(function (x) { return x.etapa !== 'Stand-by' || x.n; }), t = D.totales || {}, m = D.mes || {};
-    $('i-cadtot').innerHTML = t.abiertas ? '<b class="num">' + MK.dinero(t.ponderado).replace('.00', '') + '</b> ponderado · de ' + MK.dinero(t.valor).replace('.00', '') + ' en juego · ' + t.abiertas + ' abierta' + (t.abiertas === 1 ? '' : 's') : '';
+    $('i-cadtot').innerHTML = t.abiertas ? '<b class="num">' + MK.dinero(t.ponderado).replace('.00', '') + '</b> ponderado · de ' + MK.dinero(t.valor).replace('.00', '') + ' en juego · ' + t.abiertas + ' abierto' + (t.abiertas === 1 ? '' : 's') : '';
     var pasos = e.map(function (x) {
       return '<a class="paso' + (x.excedidas ? ' hl' : '') + '" href="MerOportunidades.html?etapa=' + encodeURIComponent(x.etapa) + '" data-et="' + esc(x.etapa) + '" title="' + esc(x.etapa) + ': ' + x.n + (x.valor ? ' · ' + MK.dinero(x.valor) : '') + '">' +
         '<span class="t">' + esc(x.etapa) + '</span><span class="n num">' + x.n + '</span><small>' + (x.valor ? MK.dinero(x.valor, true).replace('.00', '') : esc(QUE_ES[x.etapa] || '')) + '</small>' +
-        (x.excedidas ? '<span class="al">' + x.excedidas + ' pasada' + (x.excedidas === 1 ? '' : 's') + ' del límite</span>' : '') + '</a>';
+        (x.excedidas ? '<span class="al">' + x.excedidas + ' pasado' + (x.excedidas === 1 ? '' : 's') + ' del límite</span>' : '') + '</a>';
     });
-    pasos.push('<a class="paso fin" href="MerOportunidades.html?etapa=' + encodeURIComponent('Firmado') + '" data-et="ganadas" title="Ganadas este mes"><span class="t">Ganadas este mes</span><span class="n num">' + MK.num(m.ganadas || 0) + '</span><small>' + (m.valorGanado ? MK.dinero(m.valorGanado, true).replace('.00', '') : 'firmadas o en cartera') + '</small></a>');
+    pasos.push('<a class="paso fin" href="MerOportunidades.html?etapa=' + encodeURIComponent('Firmado') + '" data-et="ganadas" title="Ganados este mes"><span class="t">Ganados este mes</span><span class="n num">' + MK.num(m.ganadas || 0) + '</span><small>' + (m.valorGanado ? MK.dinero(m.valorGanado, true).replace('.00', '') : 'firmadas o en cartera') + '</small></a>');
     $('i-emb').innerHTML = pasos.join('');
-    if (!t.abiertas && !SOLO_VER) $('i-emb').insertAdjacentHTML('beforeend', '<div class="vac373">No hay oportunidades abiertas. <a href="#" data-a="captura">Crear una</a></div>');
+    if (!t.abiertas && !SOLO_VER) $('i-emb').insertAdjacentHTML('beforeend', '<div class="vac373">No hay prospectos abiertos. <a href="#" data-a="captura">Crear uno</a></div>');
   }
 
   /* las burbujitas verdes y azules de la entrada del portal, dentro de la tarjeta; quietas con «reducir movimiento» */
@@ -824,7 +824,7 @@ body.mk .main>.a-grid .card{border-color:#e6ebf2;border-radius:22px;box-shadow:0
           if (!l.length) { lst.innerHTML = '<div class="vac">Nada con «' + esc(v) + '».</div>'; return; }
           lst.innerHTML = l.slice(0, 15).map(function (z, i) {
             var ic = z.tipo === 'cliente' ? 'edificio' : z.tipo === 'oportunidad' ? 'embudo' : 'persona';
-            return '<button type="button" data-i="' + i + '">' + MK.ic(ic, 15) + '<span>' + esc(z.nombre) + '<small>' + (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Oportunidad' : 'Contacto') + (z.detalle ? ' · ' + esc(z.detalle) : '') + '</small></span></button>';
+            return '<button type="button" data-i="' + i + '">' + MK.ic(ic, 15) + '<span>' + esc(z.nombre) + '<small>' + (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Prospecto' : 'Contacto') + (z.detalle ? ' · ' + esc(z.detalle) : '') + '</small></span></button>';
           }).join('');
           [].forEach.call(lst.querySelectorAll('button'), function (b) {
             b.onclick = function () {
