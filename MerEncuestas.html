@@ -14,27 +14,22 @@
 <style>
 /* ═══ Encuestas de satisfacción · bandeja de Mercadeo (api 3.16) ═══ */
 .sysbar .srch{min-width:0}
-.kp4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
-.kp4 .kpi{cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
-.kp4 .kpi em{display:block;margin:2px 0 0;font-weight:500;color:var(--muted2);font-size:11.5px;font-style:normal}
-.kp4 .kpi.on{border-color:var(--navy2);box-shadow:inset 0 0 0 1px var(--navy2)}
 .fila{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 4px;border-top:1px solid var(--line2)}
 .fila:first-child{border-top:0}
 .fila b{font-size:14px;display:block}.fila small{font-size:12px;color:var(--muted);display:block;margin-top:2px}
 .fila .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .prom{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .cmt{font-size:12.5px;color:var(--ink);margin-top:4px}
-.nt{background:var(--hover);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;color:var(--muted);margin-top:12px}
 .rsp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px 14px;font-size:13px;margin-top:10px}
 .rsp span{color:var(--muted)}.rsp b{font-weight:600;word-break:break-word}
-.bus{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:#fff;color:var(--muted);max-width:340px;margin-bottom:10px}
-.bus input{border:0;outline:0;padding:8px 0;font:500 13.5px Archivo,sans-serif;flex:1;min-width:0;background:none;color:var(--ink)}
-@media(max-width:860px){.kp4{grid-template-columns:1fr 1fr}.fila{grid-template-columns:minmax(0,1fr)}.fila .ac{justify-content:flex-start}}
+@media(max-width:860px){.fila{grid-template-columns:minmax(0,1fr)}.fila .ac{justify-content:flex-start}}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
+<link rel="stylesheet" href="mer-paginas.css?v=3241">
+<script src="mer-paginas.js?v=3241"></script>
 </head>
-<body class="mk">
+<body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
@@ -47,6 +42,9 @@
     cambiar: 'Una cosa que cambiaría', aviso: 'Cómo prefiere que le avisemos', sueno: 'Lo que le quita el sueño', otros: 'Lo que le pasó con otros proveedores',
     conocio: '¿Cómo supo de ECOVSA?', valora: 'Lo que más valora', novedades: 'Por dónde quiere novedades', servicios: 'Le interesa conocer', contar: '¿Le escribimos para contarle más?', algo: 'Algo más' };
   var SVC = { fumig: 'Fumigación', punzo: 'Contenedores para punzocortantes', solido: 'Desechos sólidos', especial: 'Servicios de una sola visita' };
+  var NOTA = { por: '«Enviar» abre WhatsApp o el correo con el mensaje y el enlace del cliente listos; tú lo revisas y lo mandas. Queda anotado en la actividad del cliente. «Saltar» la deja para el próximo turno.',
+    env: 'El cliente puede dejarla a medias y seguir donde se quedó. El enlace muere cuando la envía.',
+    res: 'Las que piden atención salen también en Mi día comercial. El análisis completo (pregunta por pregunta) está en Calidad › Satisfacción del cliente.' };
   function fc(f) { return f ? MK.fechaCorta(String(f).slice(0, 10)) : ''; }
   function coma(n) { return n === null || n === undefined ? '—' : String(n).replace('.', ','); }
   function cargar() {
@@ -58,43 +56,41 @@
   function filtro(l) { var q = Q.trim().toLowerCase(); return q ? l.filter(function (x) { return String(x.cliente).toLowerCase().indexOf(q) >= 0; }) : l; }
   function pintar() {
     var K = B.kpis, puede = B.puedeEnviar;
-    var h = '<div class="ph"><div><h1>Encuestas de satisfacción</h1><p>A quién le toca, quién ya la recibió y qué respondió · F-VEN-07</p></div><div class="sp"></div>' +
-      '<a class="btn sm" href="MerAjustes.html#encuesta">' + MK.ic('ajustes', 15) + 'Cuándo le toca</a></div>' +
-      '<div class="kp4">' +
-      '<button class="kpi' + (VISTA === 'por' ? ' on' : '') + '" data-v="por"><span>Por enviar</span><b>' + K.porEnviar + '</b><em>' + (function () { var nu = B.porEnviar.filter(function (z) { return z.nunca; }).length, at = K.atrasadas - nu; return [nu ? nu + ' nunca la han recibido' : '', at ? at + ' atrasadas' : ''].filter(Boolean).join(' · ') || 'al día'; })() + '</em></button>' +
-      '<button class="kpi' + (VISTA === 'env' ? ' on' : '') + '" data-v="env"><span>Enviadas, sin responder</span><b>' + K.enviadas + '</b><em>' + (K.paraRecordar ? K.paraRecordar + ' para recordar' : 'ninguna para recordar') + '</em></button>' +
-      '<button class="kpi' + (VISTA === 'res' ? ' on' : '') + '" data-v="res"><span>Respondidas (3 meses)</span><b>' + K.respondidas + '</b><em>' + (K.promedio !== null ? 'promedio ' + coma(K.promedio) + ' / 5' : 'sin respuestas todavía') + '</em></button>' +
-      '<button class="kpi' + (VISTA === 'ate' ? ' on' : '') + '" data-v="ate"><span>Piden atención</span><b' + (K.atencion ? ' style="color:var(--bad)"' : '') + '>' + K.atencion + '</b><em>respuestas bajas o queja sin resolver</em></button>' +
-      '</div><div class="bus">' + MK.ic('buscar', 15) + '<input id="enc-q" placeholder="Buscar cliente…" value="' + E(Q) + '" autocomplete="off"></div>';
+    var h = '<div class="mp-cab"><div class="ph"><div><h1>Encuestas de satisfacción ' + MP.duda('enc') + '</h1></div><div class="sp"></div>' +
+      '<a class="btn sm" href="MerAjustes.html#encuesta">' + MK.ic('ajustes', 15) + 'Cuándo le toca</a></div>' + MP.nota('enc', '<p>A quién le toca, quién ya la recibió y qué respondió · F-VEN-07</p><p>' + NOTA[VISTA === 'ate' ? 'res' : VISTA] + '</p>') +
+      '<div class="mp-et">Para hoy · toque uno para ver esos clientes</div><div class="mp-cu">' +
+      '<button type="button" class="' + (VISTA === 'por' ? 'on' : '') + '" data-v="por"><b>' + K.porEnviar + '</b><span>Por enviar</span><small>' + (function () { var nu = B.porEnviar.filter(function (z) { return z.nunca; }).length, at = K.atrasadas - nu; return [nu ? nu + ' nunca la han recibido' : '', at ? at + ' atrasadas' : ''].filter(Boolean).join(' · ') || 'al día'; })() + '</small></button>' +
+      '<button type="button" class="' + (VISTA === 'env' ? 'on' : '') + '" data-v="env"><b>' + K.enviadas + '</b><span>Enviadas, sin responder</span><small>' + (K.paraRecordar ? K.paraRecordar + ' para recordar' : 'ninguna para recordar') + '</small></button>' +
+      '<button type="button" class="' + (VISTA === 'res' ? 'on' : '') + '" data-v="res"><b>' + K.respondidas + '</b><span>Respondidas (3 meses)</span><small>' + (K.promedio !== null ? 'promedio ' + coma(K.promedio) + ' / 5' : 'sin respuestas todavía') + '</small></button>' +
+      '<button type="button" class="' + (VISTA === 'ate' ? 'on' : '') + '' + (K.atencion ? ' rj' : '') + '" data-v="ate"><b>' + K.atencion + '</b><span>Piden atención</span><small>respuestas bajas o queja sin resolver</small></button>' +
+      '</div></div><label class="mp-bus">' + MK.ic('buscar', 17) + '<input id="enc-q" placeholder="Buscar cliente…" value="' + E(Q) + '" autocomplete="off"></label>';
     if (VISTA === 'por') {
       var P = filtro(B.porEnviar);
       h += '<div class="card">' + (P.length ? P.map(function (x) {
-        return '<div class="fila"><div><b><a href="MerCliente.html?id=' + encodeURIComponent(x.clienteId) + '">' + E(x.cliente) + '</a></b><small>' + (x.motivo === 'primera' ? 'Primera encuesta' : 'Encuesta periódica') + ' · ' + E(x.desde.replace(/(\d{4}-\d{2}-\d{2})/, function (m) { return fc(m); })) + '</small></div>' +
+        return '<div class="fila">' + MP.carpeta(!x.nunca && x.atrasada ? 'ojo' : 'info') + '<div><b><a href="MerCliente.html?id=' + encodeURIComponent(x.clienteId) + '">' + E(x.cliente) + '</a></b><small>' + (x.motivo === 'primera' ? 'Primera encuesta' : 'Encuesta periódica') + ' · ' + E(x.desde.replace(/(\d{4}-\d{2}-\d{2})/, function (m) { return fc(m); })) + '</small></div>' +
           '<div><span class="tag ' + (x.nunca ? 't-info' : x.atrasada ? 't-warn' : 't-info') + '">' + (x.nunca ? 'nunca la ha recibido' : x.atrasada ? 'le tocaba el ' + fc(x.toca) : x.toca === B.hoy ? 'le toca hoy' : 'le toca el ' + fc(x.toca)) + '</span><small>' + E(x.contacto || 'sin contacto') + ' · ' + (x.telefono ? 'WhatsApp' : x.correo ? 'correo' : '<span style="color:var(--bad)">sin teléfono ni correo</span>') + '</small></div>' +
           '<div class="ac">' + (puede ? '<button class="btn sm gh" data-saltar="' + E(x.clienteId) + '" title="Esta vez no; le vuelve a tocar más adelante">Saltar</button><button class="btn sm pri" data-enviar="' + E(x.clienteId) + '">' + MK.ic(x.telefono ? 'whatsapp' : 'correo', 14) + 'Enviar</button>' : '') + '</div></div>';
-      }).join('') : MK.vacio(Q ? 'Nadie con ese nombre.' : 'No le toca a nadie por ahora.')) + '</div>' +
-        '<div class="nt">«Enviar» abre WhatsApp o el correo con el mensaje y el enlace del cliente listos; tú lo revisas y lo mandas. Queda anotado en la actividad del cliente. «Saltar» la deja para el próximo turno.</div>';
+      }).join('') : MK.vacio(Q ? 'Nadie con ese nombre.' : 'No le toca a nadie por ahora.')) + '</div>';
     }
     if (VISTA === 'env') {
       var V = filtro(B.enviadas);
       h += '<div class="card">' + (V.length ? V.map(function (x, i) {
         var va = x.progreso ? 'va en la pregunta ' + x.progreso + ' de ' + x.total : x.abierta ? 'la abrió, sin responder' : 'no la ha abierto';
-        return '<div class="fila"><div><b>' + E(x.cliente) + '</b><small>Enviada el ' + fc(x.enviada) + ' por ' + (x.canal === 'correo' ? 'correo' : 'WhatsApp') + (x.recordatorios ? ' · recordada ' + fc(x.ultimoRecordatorio) : '') + '</small></div>' +
+        return '<div class="fila">' + MP.carpeta(x.progreso || x.abierta ? 'info' : 'gris') + '<div><b>' + E(x.cliente) + '</b><small>Enviada el ' + fc(x.enviada) + ' por ' + (x.canal === 'correo' ? 'correo' : 'WhatsApp') + (x.recordatorios ? ' · recordada ' + fc(x.ultimoRecordatorio) : '') + '</small></div>' +
           '<div><span class="tag ' + (x.progreso || x.abierta ? 't-info' : 't-gris') + '">' + va + '</span>' + (x.recordar ? '<small style="color:#8a6300">ya pasaron ' + B.cfg.recordar + ' días</small>' : '') + '</div>' +
           '<div class="ac"><button class="btn sm" data-copiar="' + i + '">' + MK.ic('enlace', 14) + 'Copiar enlace</button>' + (x.recordar && puede ? '<button class="btn sm pri" data-recordar="' + i + '">' + MK.ic('whatsapp', 14) + 'Recordar</button>' : '') + '</div></div>';
-      }).join('') : MK.vacio('Ninguna esperando respuesta.')) + '</div><div class="nt">El cliente puede dejarla a medias y seguir donde se quedó. El enlace muere cuando la envía.</div>';
+      }).join('') : MK.vacio('Ninguna esperando respuesta.')) + '</div>';
     }
     if (VISTA === 'res' || VISTA === 'ate') {
       var L = filtro(VISTA === 'ate' ? B.atencion : B.respondidas);
       h += '<div class="card">' + (L.length ? L.map(function (x) {
-        var pide = x.atencion && !x.atendidaPor;
-        return '<div class="fila"><div><b>' + E(x.cliente) + (pide ? ' <span class="tag t-bad">pide atención</span>' : x.atencion ? ' <span class="tag t-ok">atendida</span>' : '') + '</b>' +
+        var pide = x.atencion && !x.atendidaPor, tn = x.promedio === null ? 'gris' : x.promedio < 3 ? 'mal' : x.promedio < 4 ? 'ojo' : 'ok';
+        return '<div class="fila">' + MP.carpeta(tn) + '<div><b>' + E(x.cliente) + (pide ? ' <span class="tag t-bad">pide atención</span>' : x.atencion ? ' <span class="tag t-ok">atendida</span>' : '') + '</b>' +
           '<small>Respondió el ' + fc(x.respondida) + (x.nps !== null ? ' · recomendaría: ' + x.nps + ' de 10' : '') + (x.motivoAtencion && pide ? ' · ' + E(x.motivoAtencion) : '') + (x.atendidaPor ? ' · atendió ' + E(x.atendidaPor) : '') + '</small>' +
           (x.comentario ? '<div class="cmt">«' + E(x.comentario) + '»</div>' : '') + '</div>' +
-          '<div class="prom" style="color:' + (x.promedio === null ? 'var(--muted)' : x.promedio < 3 ? 'var(--bad)' : x.promedio < 4 ? '#8a6300' : 'var(--ok)') + '">' + coma(x.promedio) + ' <small style="display:inline;font-size:12px;font-weight:600">/ 5</small></div>' +
+          '<div class="prom ' + tn + '">' + coma(x.promedio) + ' <small style="display:inline;font-size:12px;font-weight:600">/ 5</small></div>' +
           '<div class="ac"><button class="btn sm" data-ver="' + E(x.encuestaId) + '">Ver respuestas</button>' + (pide && puede ? '<button class="btn sm pri" data-atender="' + E(x.encuestaId) + '">' + MK.ic('check', 14) + 'Ya lo atendí</button>' : '') + '</div></div>';
-      }).join('') : MK.vacio(VISTA === 'ate' ? 'Ninguna respuesta pide atención.' : 'Todavía no hay respuestas en los últimos 3 meses.')) + '</div>' +
-        '<div class="nt">Las que piden atención salen también en Mi día comercial. El análisis completo (pregunta por pregunta) está en Calidad › Satisfacción del cliente.</div>';
+      }).join('') : MK.vacio(VISTA === 'ate' ? 'Ninguna respuesta pide atención.' : 'Todavía no hay respuestas en los últimos 3 meses.')) + '</div>';
     }
     var m = document.getElementById('main'); m.innerHTML = h;
     [].forEach.call(m.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { VISTA = b.getAttribute('data-v'); pintar(); }; });
