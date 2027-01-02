@@ -45,7 +45,7 @@ window.EPPA = (function () {
       (as.length ? '<h4>Insumos de aseo y desinfección</h4>' + tabla(['Insumo', 'Cantidad'], as.map(function (i) { return [es(i.nombre), es(i.cant + ' ' + (i.unidad || ''))]; }), [60, 40], x && as.map(x)) : '') +
       '<p class="c"><b>Declaración de compromiso del colaborador</b></p><ol>' + (solo ? ASEO : COMPROMISOS).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
       '<div class="f"><div>' + (c.firma && c.firma.url ? '<img src="' + es(c.firma.url) + '" alt="Firma de ' + es(c.nombre) + '">' : '') + '<i></i><b>' + es(c.nombre) + '</b><small>Recibe · cédula ' + es(c.ced || '—') + '</small></div><div><i></i><b>' + es(c.porConfirmar ? 'Por confirmar' : c.entregadoPor) + '</b><small>' + (c.porConfirmar ? 'Logística confirma la entrega' : 'Entrega') + '</small></div></div>' +
-      (sin ? '' : '<div class="p">' + (c.originalId ? 'La hoja firmada a mano está guardada con esta constancia' : c.firmaId ? 'Firmada en pantalla por quien recibe' : 'Falta la firma de quien recibe') + '</div>'));
+      (sin ? '' : '<div class="p">' + (c.originalId ? 'La hoja firmada a mano está guardada con esta constancia' : c.firmaId ? 'Firmada en pantalla por quien recibe' + (c.tablet && c.tablet !== c.nombre ? ', en la tablet de ' + es(c.tablet) : '') : 'Falta la firma de quien recibe') + '</div>'));
   }
   /* r = lo que responde api_invAuditor */
   var FI = { pantalla: 'En pantalla', papel: 'En papel, con la hoja guardada', si: 'Firmada, sin la imagen', '': 'Falta la firma' };

@@ -272,7 +272,7 @@
   function confirma(p) {
     var L = porC(p), po = poco(p);
     return (po.length ? '<p class="i-nt avi">Avisó que le queda poco: ' + es(po.map(function (i) { return i.n.toLowerCase(); }).join(', ')) + '</p>' : '') + (L.length ? '<h3>Por confirmar</h3>' : '') + L.map(function (e) {
-      return '<div class="i-cf"><p><b>' + es(e.num) + '</b><small>Firmó ' + fc(e.f) + (e.h ? ' a las ' + h12(e.h) : '') + ' en su equipo</small></p><ul>' + e.todo.map(function (x) { var i = ins(x.i); return '<li><span>' + es(x.n) + (x.t ? ', talla ' + es(x.t) : '') + '</span><b>' + (i ? cu(i, x.q) : num(x.q)) + '</b></li>'; }).join('') + '</ul>' + (e.rv ? '<p class="i-nt mal">' + es(e.rv) + '. Cuenta lo que queda en la bodega.</p>' : '') +
+      return '<div class="i-cf"><p><b>' + es(e.num) + '</b><small>Firmó ' + fc(e.f) + (e.h ? ' a las ' + h12(e.h) : '') + ' en ' + (e.tb && e.tb !== e.n ? 'la tablet de ' + es(e.tb) : 'su equipo') + '</small></p><ul>' + e.todo.map(function (x) { var i = ins(x.i); return '<li><span>' + es(x.n) + (x.t ? ', talla ' + es(x.t) : '') + '</span><b>' + (i ? cu(i, x.q) : num(x.q)) + '</b></li>'; }).join('') + '</ul>' + (e.rv ? '<p class="i-nt mal">' + es(e.rv) + '. Cuenta lo que queda en la bodega.</p>' : '') +
         '<button type="button" class="i-b p w" data-k="confc" data-c="' + e.id + '">Confirmar que se le entregó</button><div class="i-ab"><button type="button" class="i-b" data-k="nocoin" data-c="' + e.id + '">No coincide</button><button type="button" class="i-b" data-k="acta" data-c="' + e.id + '">Ver la constancia</button></div></div>'; }).join('');
   }
   function abreNo(id) {
