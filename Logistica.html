@@ -19243,7 +19243,20 @@ ENT38.cargar = function(cb){
   s.onload = cb; s.onerror = function(){ cb(); };
   document.head.appendChild(s);
 };
+/* 3.249 · en el navegador ya no sale la pantalla azul del PIN: era la entrada de octubre y tapaba la nueva al recargar.
+   Bloqueada por inactividad: queda el bloqueo de todo el sistema (entrada.js), que pide la contraseña y vuelve aquí mismo.
+   Sin sesión: a la entrada del sistema, como los demás módulos. La app ECOVSA sigue igual. */
+function entradaNavegador_(){
+  var bloq = false; try{ bloq = localStorage.getItem("eco_bloqueado") === "1" && !!localStorage.getItem("eco_bloq_usr") && window.top === window; }catch(e){}
+  var irEntrada = function(){ try{ localStorage.removeItem(K_PIN); }catch(e){} location.replace("index.html"); };
+  if(!bloq){ irEntrada(); return; }
+  ENT38.cargar(function(){
+    if(!window.EntradaECOVSA){ irEntrada(); return; }
+    EntradaECOVSA.vigiar(); cargaLista_(true);
+  });
+}
 pedirPin = (function(o){ return function(){
+  if(!window.EcovsaApp){ entradaNavegador_(); return; }
   cargaLista_(true);
   ENT38.cargar(function(){
     if(!window.EntradaECOVSA){ o(); return; }
