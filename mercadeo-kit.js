@@ -470,6 +470,8 @@
     var sb = document.getElementById('sysbar');
     if (sb) {
       var u = MK.usuario || { nombre: '' };
+      /* 3.245 · la barra se vuelve a pintar cuando llegan los datos: lo que ya se estaba escribiendo en el buscador se conserva */
+      var qA = document.getElementById('mk-q'), antes = qA && { v: qA.value, foco: document.activeElement === qA, abre: qA.parentNode.classList.contains('abre') };
       sb.className = 'sysbar';
       sb.innerHTML = '<button class="ham" onclick="MK.menuCel()" aria-label="Menú">' + MK.ic('menu', 22) + '</button>' +
         '<div class="lg"></div><div class="mk"><b>ECOVSA</b><span>Sistema de operaciones</span></div><div class="sep"></div><span class="mod">Mercadeo</span>' +
@@ -482,6 +484,10 @@
       /* 3.241 · en el celular solo cabe la lupa: al tocarla el buscador se abre a lo ancho de la barra */
       var caja = q.parentNode; caja.insertAdjacentHTML('beforeend', '<button type="button" class="srch-x" aria-label="Cerrar el buscador">' + MK.ic('x', 18) + '</button>');
       caja.addEventListener('click', function (e) { if (e.target.closest('.srch-x')) return cierraBusqueda(true); if (e.target.closest('.res')) return; if (q.offsetWidth < 90) caja.classList.add('abre'); q.focus(); });
+      if (antes && (antes.v || antes.foco)) {
+        q.value = antes.v; if (antes.abre) caja.classList.add('abre');
+        if (antes.foco) q.focus();
+      }
       if (!buscarLigado) {
         buscarLigado = true;
         document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.srch')) cierraBusqueda(); });
@@ -505,36 +511,57 @@
   }
 
   /* ── búsqueda global ── */
-  var tBus = null, resBus = [], selBus = -1, nBus = 0, buscarLigado = false;
+  var tBus = null, resBus = [], selBus = -1, nBus = 0, buscarLigado = false, abreAlLlegar = false;
   function cierraBusqueda(limpia) {
     var q = document.getElementById('mk-q'), r = document.getElementById('mk-res'); clearTimeout(tBus); nBus++;
     if (r) r.hidden = true;
     if (q) { q.parentNode.classList.remove('abre'); if (limpia) { q.value = ''; resBus = []; q.blur(); } }
   }
+  /* 3.245 · las palabras valen en cualquier orden y sin tildes. El servidor busca la frase tal cual: si son varias palabras
+     se le pide además la más larga y aquí se dejan los que las tienen todas. */
+  function palabras(t) { return String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b(S\.?\s?A\.?|INC|CORP|CORPORACION)(?![A-Z0-9])/g, ' ').split(/[^A-Z0-9]+/).filter(Boolean); }
+  function pideBusqueda(q) {
+    var w = palabras(q), larga = w.slice().sort(function (a, b) { return b.length - a.length; })[0] || '';
+    var l = [MK.api('api_crmBuscar', MK.pin, q)];
+    if (w.length > 1 && larga.length > 2 && !/[\d@]/.test(q)) l.push(MK.api('api_crmBuscar', MK.pin, larga));
+    return Promise.all(l).then(function (rs) {
+      var ya = {}, orden = { cliente: 0, oportunidad: 1, contacto: 2 }, mal = rs.filter(function (x) { return !x || x.ok === false; })[0];
+      if (mal) throw new Error(mal.error || 'Sin respuesta');
+      return rs.reduce(function (todo, x, i) {
+        return todo.concat((x.resultados || []).filter(function (z) {
+          var k = z.tipo + '|' + z.id + '|' + z.nombre; if (ya[k]) return false;
+          if (i) { var n = palabras(z.nombre + ' ' + z.detalle).join(' '); if (!w.every(function (p) { return n.indexOf(p) >= 0; })) return false; }
+          return (ya[k] = true);
+        }));
+      }, []).sort(function (a, b) { return orden[a.tipo] - orden[b.tipo]; });
+    });
+  }
   function buscar() {
     var q = document.getElementById('mk-q').value.trim(), r = document.getElementById('mk-res');
-    clearTimeout(tBus); var n = ++nBus; resBus = []; selBus = -1;
+    clearTimeout(tBus); var n = ++nBus; resBus = []; selBus = -1; abreAlLlegar = false;
     if (q.length < 2) { r.hidden = true; return; }
+    r.hidden = false; r.innerHTML = '<div class="vac">Buscando…</div>';
+    if (palabras(q).join('').length < 2) { r.innerHTML = '<div class="vac">Escribe un poco más del nombre.</div>'; return; }
     tBus = setTimeout(function () {
-      r.hidden = false; r.innerHTML = '<div class="vac">Buscando…</div>';
-      MK.api('api_crmBuscar', MK.pin, q).then(function (x) {
+      pideBusqueda(q).then(function (l) {
         if (n !== nBus) return;   // ya se escribió otra cosa o se cerró
-        resBus = (x && x.resultados) || []; selBus = -1;
+        resBus = l; selBus = -1;
         if (!resBus.length) { r.innerHTML = '<div class="vac">Nada con «' + MK.esc(q) + '». <a href="#" onclick="MK._creaDeBusqueda();return false">Crear prospecto</a></div>'; return; }
         r.innerHTML = resBus.map(function (z, i) {
           var ic = z.tipo === 'cliente' ? 'edificio' : z.tipo === 'oportunidad' ? 'embudo' : 'persona';
           return '<a href="#" data-i="' + i + '" onclick="MK._abrirRes(' + i + ');return false">' + MK.ic(ic, 16) + '<span><b>' + MK.esc(z.nombre) + '</b><small>' +
             (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Prospecto' : 'Contacto') + (z.detalle ? ' · ' + MK.esc(z.detalle) : '') + '</small></span></a>';
         }).join('');
-      }, function () { if (n === nBus) r.innerHTML = '<div class="vac">Sin conexión.</div>'; });
+        if (abreAlLlegar) MK._abrirRes(0);
+      }).catch(function () { if (n === nBus) r.innerHTML = '<div class="vac">No se pudo buscar. Prueba otra vez.</div>'; });
     }, 250);
   }
   function teclasBusqueda(e) {
     if (e.key === 'Escape') { e.stopPropagation(); cierraBusqueda(true); return; }
-    var r = document.getElementById('mk-res'); if (r.hidden || !resBus.length) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); selBus = (selBus + (e.key === 'ArrowDown' ? 1 : -1) + resBus.length) % resBus.length;
+    var r = document.getElementById('mk-res'); if (r.hidden) return;
+    if (e.key === 'Enter') { e.preventDefault(); if (resBus.length) MK._abrirRes(selBus < 0 ? 0 : selBus); else abreAlLlegar = true; return; }   // Enter antes de que llegue la respuesta: abre el primero al llegar
+    if (resBus.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); selBus = (selBus + (e.key === 'ArrowDown' ? 1 : -1) + resBus.length) % resBus.length;
       [].forEach.call(r.querySelectorAll('a'), function (a, i) { a.classList.toggle('on', i === selBus); }); }
-    else if (e.key === 'Enter') { e.preventDefault(); MK._abrirRes(selBus < 0 ? 0 : selBus); }
   }
   MK._creaDeBusqueda = function () { var t = document.getElementById('mk-q').value; cierraBusqueda(true); MK.captura({ empresa: t }); };
   MK._abrirRes = function (i) {
