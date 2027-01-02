@@ -12,22 +12,17 @@
 <link rel="stylesheet" href="mercadeo-kit.css">
 <script src="mercadeo-kit.js"></script>
 <style>
-/* ═══ Encuestas de satisfacción · bandeja de Mercadeo (api 3.16) ═══ */
-.sysbar .srch{min-width:0}
-.fila{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 4px;border-top:1px solid var(--line2)}
-.fila:first-child{border-top:0}
-.fila b{font-size:14px;display:block}.fila small{font-size:12px;color:var(--muted);display:block;margin-top:2px}
-.fila .ac{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.prom{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.cmt{font-size:12.5px;color:var(--ink);margin-top:4px}
-.rsp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:6px 14px;font-size:13px;margin-top:10px}
-.rsp span{color:var(--muted)}.rsp b{font-weight:600;word-break:break-word}
-@media(max-width:860px){.fila{grid-template-columns:minmax(0,1fr)}.fila .ac{justify-content:flex-start}}
+/* ═══ Encuestas de satisfacción (api 3.16; lista y panel, 3.246). Lo común está en mer-gestion.css ═══ */
+.nt{font-size:16px;font-variant-numeric:tabular-nums}.nt.ok{color:var(--tm-ok)}.nt.ojo{color:var(--tm-warn-tx)}.nt.mal,.g-ce .mal,.g-n .mal,.su .mal{color:var(--tm-rojo)}
+.g-es button{flex:1;min-width:0;border:0;background:none;padding:4px 2px;font:inherit;font-size:12px;color:var(--tm-gris);cursor:pointer;border-radius:8px;text-align:center}.g-es button.on{background:var(--tm-info-bg);color:var(--tm-tinta)}.g-es button b{display:block;color:var(--tm-tinta)}.g-es{height:auto}
+.g-dl.ancho{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
 <link rel="stylesheet" href="mer-paginas.css?v=3243">
+<link rel="stylesheet" href="mer-gestion.css?v=3246">
 <script src="mer-paginas.js?v=3243"></script>
+<script src="mer-gestion.js?v=3246"></script>
 </head>
 <body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
@@ -35,7 +30,7 @@
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
 <script>
 (function () {
-  var E = MK.esc, VISTA = 'por', B = null, Q = '';
+  var E = MK.esc, B = null, S = { t: 'hoy', k: 'por', q: '', m: {}, ch: 'todos' }, R = {}, ABRE = '';
   var TIT = { quien: '¿Con quién tenemos el gusto?', general: 'En general, ¿cómo se siente?', puntual: '¿Llegamos cuando quedamos?', trato: '¿Cómo lo trata nuestro equipo?',
     docs: 'Recibos, actas y certificados', contacto: '¿Qué tan fácil es ubicarnos?', limpio: '¿Su área queda limpia?', quejas: 'Si tuvo un problema, ¿cómo lo resolvimos?',
     seguro: '¿Qué tan tranquilo está con el tratamiento legal?', compara: 'Frente a otros proveedores', nps: '¿Nos recomendaría? (0 a 10)', complica: 'Lo que más le complica',
@@ -47,87 +42,106 @@
     res: 'Las que piden atención salen también en Mi día comercial. El análisis completo (pregunta por pregunta) está en Calidad › Satisfacción del cliente.' };
   function fc(f) { return f ? MK.fechaCorta(String(f).slice(0, 10)) : ''; }
   function coma(n) { return n === null || n === undefined ? '—' : String(n).replace('.', ','); }
+  function tono(n) { return n === null || n === undefined ? 'gris' : n < 3 ? 'mal' : n < 4 ? 'ojo' : 'ok'; }
   function cargar() {
-    MK.api('api_encBandeja', MK.pin).then(function (r) {
+    return MK.api('api_encBandeja', MK.pin).then(function (r) {
       if (!r || !r.ok) { document.getElementById('main').innerHTML = '<div class="aviso rj">' + E((r && r.error) || 'No se pudo abrir.') + '</div>'; return; }
-      B = r; pintar();
+      B = r; R = {}; if (!B.todos) S.t = 'hoy'; var m = S.m; S.m = {}; B.porEnviar.forEach(function (x) { if (m[x.clienteId]) S.m[x.clienteId] = 1; }); rep(); MG.repanel();
     }, function (e) { MK.error('main', 'Sin conexión: ' + e.message); });
   }
-  function filtro(l) { var q = Q.trim().toLowerCase(); return q ? l.filter(function (x) { return String(x.cliente).toLowerCase().indexOf(q) >= 0; }) : l; }
-  function pintar() {
-    var K = B.kpis, puede = B.puedeEnviar;
-    var h = '<div class="mp-cab"><div class="ph"><div><h1>Encuestas de satisfacción ' + MP.duda('enc') + '</h1></div><div class="sp"></div>' +
-      '<a class="btn sm" href="MerAjustes.html#encuesta">' + MK.ic('ajustes', 15) + 'Cuándo le toca</a></div>' + MP.nota('enc', '<p>A quién le toca, quién ya la recibió y qué respondió · F-VEN-07</p><p>' + NOTA[VISTA === 'ate' ? 'res' : VISTA] + '</p>') +
-      '<div class="mp-et">Para hoy · toque uno para ver esos clientes</div><div class="mp-cu">' +
-      '<button type="button" class="' + (VISTA === 'por' ? 'on' : '') + '" data-v="por"><b>' + K.porEnviar + '</b><span>Por enviar</span><small>' + (function () { var nu = B.porEnviar.filter(function (z) { return z.nunca; }).length, at = K.atrasadas - nu; return [nu ? nu + ' nunca la han recibido' : '', at ? at + ' atrasadas' : ''].filter(Boolean).join(' · ') || 'al día'; })() + '</small></button>' +
-      '<button type="button" class="' + (VISTA === 'env' ? 'on' : '') + '" data-v="env"><b>' + K.enviadas + '</b><span>Enviadas, sin responder</span><small>' + (K.paraRecordar ? K.paraRecordar + ' para recordar' : 'ninguna para recordar') + '</small></button>' +
-      '<button type="button" class="' + (VISTA === 'res' ? 'on' : '') + '" data-v="res"><b>' + K.respondidas + '</b><span>Respondidas (3 meses)</span><small>' + (K.promedio !== null ? 'promedio ' + coma(K.promedio) + ' / 5' : 'sin respuestas todavía') + '</small></button>' +
-      '<button type="button" class="' + (VISTA === 'ate' ? 'on' : '') + '' + (K.atencion ? ' rj' : '') + '" data-v="ate"><b>' + K.atencion + '</b><span>Piden atención</span><small>respuestas bajas o queja sin resolver</small></button>' +
-      '</div></div><label class="mp-bus">' + MK.ic('buscar', 17) + '<input id="enc-q" placeholder="Buscar cliente…" value="' + E(Q) + '" autocomplete="off"></label>';
-    if (VISTA === 'por') {
-      var P = filtro(B.porEnviar);
-      h += '<div class="card">' + (P.length ? P.map(function (x) {
-        return '<div class="fila">' + MP.carpeta(!x.nunca && x.atrasada ? 'ojo' : 'info') + '<div><b><a href="MerCliente.html?id=' + encodeURIComponent(x.clienteId) + '">' + E(x.cliente) + '</a></b><small>' + (x.motivo === 'primera' ? 'Primera encuesta' : 'Encuesta periódica') + ' · ' + E(x.desde.replace(/(\d{4}-\d{2}-\d{2})/, function (m) { return fc(m); })) + '</small></div>' +
-          '<div><span class="tag ' + (x.nunca ? 't-info' : x.atrasada ? 't-warn' : 't-info') + '">' + (x.nunca ? 'nunca la ha recibido' : x.atrasada ? 'le tocaba el ' + fc(x.toca) : x.toca === B.hoy ? 'le toca hoy' : 'le toca el ' + fc(x.toca)) + '</span><small>' + E(x.contacto || 'sin contacto') + ' · ' + (x.telefono ? 'WhatsApp' : x.correo ? 'correo' : '<span style="color:var(--bad)">sin teléfono ni correo</span>') + '</small></div>' +
-          '<div class="ac">' + (puede ? '<button class="btn sm gh" data-saltar="' + E(x.clienteId) + '" title="Esta vez no; le vuelve a tocar más adelante">Saltar</button><button class="btn sm pri" data-enviar="' + E(x.clienteId) + '">' + MK.ic(x.telefono ? 'whatsapp' : 'correo', 14) + 'Enviar</button>' : '') + '</div></div>';
-      }).join('') : MK.vacio(Q ? 'Nadie con ese nombre.' : 'No le toca a nadie por ahora.')) + '</div>';
-    }
-    if (VISTA === 'env') {
-      var V = filtro(B.enviadas);
-      h += '<div class="card">' + (V.length ? V.map(function (x, i) {
-        var va = x.progreso ? 'va en la pregunta ' + x.progreso + ' de ' + x.total : x.abierta ? 'la abrió, sin responder' : 'no la ha abierto';
-        return '<div class="fila">' + MP.carpeta(x.progreso || x.abierta ? 'info' : 'gris') + '<div><b>' + E(x.cliente) + '</b><small>Enviada el ' + fc(x.enviada) + ' por ' + (x.canal === 'correo' ? 'correo' : 'WhatsApp') + (x.recordatorios ? ' · recordada ' + fc(x.ultimoRecordatorio) : '') + '</small></div>' +
-          '<div><span class="tag ' + (x.progreso || x.abierta ? 't-info' : 't-gris') + '">' + va + '</span>' + (x.recordar ? '<small style="color:#8a6300">ya pasaron ' + B.cfg.recordar + ' días</small>' : '') + '</div>' +
-          '<div class="ac"><button class="btn sm" data-copiar="' + i + '">' + MK.ic('enlace', 14) + 'Copiar enlace</button>' + (x.recordar && puede ? '<button class="btn sm pri" data-recordar="' + i + '">' + MK.ic('whatsapp', 14) + 'Recordar</button>' : '') + '</div></div>';
-      }).join('') : MK.vacio('Ninguna esperando respuesta.')) + '</div>';
-    }
-    if (VISTA === 'res' || VISTA === 'ate') {
-      var L = filtro(VISTA === 'ate' ? B.atencion : B.respondidas);
-      h += '<div class="card">' + (L.length ? L.map(function (x) {
-        var pide = x.atencion && !x.atendidaPor, tn = x.promedio === null ? 'gris' : x.promedio < 3 ? 'mal' : x.promedio < 4 ? 'ojo' : 'ok';
-        return '<div class="fila">' + MP.carpeta(tn) + '<div><b>' + E(x.cliente) + (pide ? ' <span class="tag t-bad">pide atención</span>' : x.atencion ? ' <span class="tag t-ok">atendida</span>' : '') + '</b>' +
-          '<small>Respondió el ' + fc(x.respondida) + (x.nps !== null ? ' · recomendaría: ' + x.nps + ' de 10' : '') + (x.motivoAtencion && pide ? ' · ' + E(x.motivoAtencion) : '') + (x.atendidaPor ? ' · atendió ' + E(x.atendidaPor) : '') + '</small>' +
-          (x.comentario ? '<div class="cmt">«' + E(x.comentario) + '»</div>' : '') + '</div>' +
-          '<div class="prom ' + tn + '">' + coma(x.promedio) + ' <small style="display:inline;font-size:12px;font-weight:600">/ 5</small></div>' +
-          '<div class="ac"><button class="btn sm" data-ver="' + E(x.encuestaId) + '">Ver respuestas</button>' + (pide && puede ? '<button class="btn sm pri" data-atender="' + E(x.encuestaId) + '">' + MK.ic('check', 14) + 'Ya lo atendí</button>' : '') + '</div></div>';
-      }).join('') : MK.vacio(VISTA === 'ate' ? 'Ninguna respuesta pide atención.' : 'Todavía no hay respuestas en los últimos 3 meses.')) + '</div>';
-    }
-    var m = document.getElementById('main'); m.innerHTML = h;
-    [].forEach.call(m.querySelectorAll('[data-v]'), function (b) { b.onclick = function () { VISTA = b.getAttribute('data-v'); pintar(); }; });
-    var qi = document.getElementById('enc-q'); qi.oninput = function () { Q = qi.value; var p = qi.selectionStart; pintar(); var n = document.getElementById('enc-q'); n.focus(); try { n.setSelectionRange(p, p); } catch (e) {} };
-    [].forEach.call(m.querySelectorAll('[data-enviar]'), function (b) { b.onclick = function () { MK.encEnviar(b.getAttribute('data-enviar'), { alEnviar: cargar }); }; });
-    [].forEach.call(m.querySelectorAll('[data-saltar]'), function (b) { b.onclick = function () {
-      var id = b.getAttribute('data-saltar'), x = B.porEnviar.filter(function (z) { return z.clienteId === id; })[0];
-      MK.confirmar('«' + (x ? x.cliente : '') + '» sale de «Por enviar» y le vuelve a tocar en ' + B.cfg.cada + ' meses.', function () {
-        MK.api('api_encSaltar', MK.pin, id).then(function (r) { if (r && r.ok) { MK.aviso('La dejamos para el próximo turno'); cargar(); } else MK.aviso((r && r.error) || 'No se pudo'); });
-      }, { titulo: '¿Saltar esta vez?', boton: 'Sí, saltar' }); }; });
-    [].forEach.call(m.querySelectorAll('[data-copiar]'), function (b) { b.onclick = function () { copiar(filtro(B.enviadas)[+b.getAttribute('data-copiar')].enlace); }; });
-    [].forEach.call(m.querySelectorAll('[data-recordar]'), function (b) { b.onclick = function () { MK.encRecordar(filtro(B.enviadas)[+b.getAttribute('data-recordar')], { alEnviar: cargar }); }; });
-    [].forEach.call(m.querySelectorAll('[data-ver]'), function (b) { b.onclick = function () { verRespuestas(b.getAttribute('data-ver')); }; });
-    [].forEach.call(m.querySelectorAll('[data-atender]'), function (b) { b.onclick = function () { atender(b.getAttribute('data-atender')); }; });
+  /* ── lo que se sabe de un cliente ── */
+  function de(l, id) { return (l || []).filter(function (x) { return String(x.clienteId) === String(id); })[0]; }
+  function cliente(id) {
+    var t = de(B.todos, id), x = { por: de(B.porEnviar, id), env: de(B.enviadas, id), ate: de(B.atencion, id) }, c = t || x.por || x.env || x.ate || de(B.respondidas, id);
+    return c && { id: String(id), n: c.cliente, c: c, x: x, notas: t ? t.notas : B.respondidas.filter(function (r) { return String(r.clienteId) === String(id); }).reverse(), proxima: t ? t.proxima : '' };
   }
-  function copiar(t) {
-    var hoja = function () { MK.hoja('<h2>Enlace de la encuesta</h2><input class="in" id="cp-e" readonly value="' + E(t) + '"><div class="pie"><button class="btn pri" onclick="MK.cerrarHoja()">Listo</button></div>'); var i = document.getElementById('cp-e'); i.focus(); i.select(); };
-    try { navigator.clipboard.writeText(t).then(function () { MK.aviso('Enlace copiado'); }, hoja); } catch (e) { hoja(); }
+  function ultima(c) { return c.notas[c.notas.length - 1]; }
+  function nota(u) { return u && u.promedio !== null ? '<b class="nt ' + tono(u.promedio) + '">' + coma(u.promedio) + '</b> / 5<small>' + fc(u.respondida) + '</small>' : '<small>sin respuestas</small>'; }
+  function contacto(x) { return E(x.contacto || 'sin contacto') + ' · ' + (x.telefono ? 'WhatsApp' : x.correo ? 'correo' : '<span class="mal">sin teléfono ni correo</span>'); }
+  function cuando(x) { return x.nunca ? 'nunca la ha recibido' : x.atrasada ? 'le tocaba el ' + fc(x.toca) : x.toca === B.hoy ? 'le toca hoy' : 'le toca el ' + fc(x.toca); }
+  function avance(x) { return x.progreso ? 'va en la pregunta ' + x.progreso + ' de ' + x.total : x.abierta ? 'la abrió, sin responder' : 'no la ha abierto'; }
+  function estado(c) {
+    return c.x.ate ? MG.tag('bad', 'Pide atención') : c.x.por ? MG.tag(c.x.por.nunca ? 'info' : c.x.por.atrasada ? 'warn' : 'info', c.x.por.nunca ? 'Nunca la ha recibido' : 'Por enviar') : c.x.env ? MG.tag('info', 'Esperando respuesta') : c.notas.length || c.proxima ? MG.tag('ok', 'Al día') : MG.tag('gris', 'Sin encuesta todavía');
   }
+  function bEnviar(x) { return MG.b('Enviar', 'envia', 'pri', x.telefono ? 'whatsapp' : 'correo', x.clienteId); }
+  function bEnv(x) { return MG.b('Copiar enlace', 'copia', '', 'enlace', x.encuestaId) + (x.recordar && B.puedeEnviar ? MG.b('Recordar', 'recuerda', 'pri', x.canal === 'correo' || !x.telefono ? 'correo' : 'whatsapp', x.encuestaId) : ''); }
+
+  function rep(solo) {
+    if (!B) return;
+    var K = B.kpis, puede = B.puedeEnviar, nu = B.porEnviar.filter(function (z) { return z.nunca; }).length, at = K.atrasadas - nu, h, bar, ms = Object.keys(S.m), pasa = function (x) { return MG.pasa(x.cliente + ' ' + (x.contacto || ''), S.q); };
+    var cab = MG.cab('Encuestas de satisfacción', 'enc', '<p>A quién le toca, quién ya la recibió y qué respondió · F-VEN-07. «Para hoy» tiene lo pendiente' + (B.todos ? '; «Todos los clientes» muestra cómo va cada uno, aunque no le toque encuesta' : '') + '.</p><p>' + NOTA[S.k === 'ate' ? 'res' : S.k] + '</p>',
+      [['hoy', 'Para hoy']].concat(B.todos ? [['todos', 'Todos los clientes', B.todos.length]] : []), S.t, '<a class="btn" href="MerAjustes.html#encuesta">' + MK.ic('ajustes', 15) + ' Cuándo le toca</a>',
+      [['por', K.porEnviar, 'Por enviar', [nu ? nu + ' nunca la han recibido' : '', at > 0 ? at + ' atrasadas' : ''].filter(Boolean).join(' · ') || 'al día'], ['env', K.enviadas, 'Enviadas, sin responder', K.paraRecordar ? K.paraRecordar + ' para recordar' : 'ninguna para recordar'],
+        ['res', K.respondidas, 'Respondidas en 3 meses', K.promedio !== null ? 'promedio ' + coma(K.promedio) + ' / 5' : 'sin respuestas todavía'], ['ate', K.atencion, 'Piden atención', 'nota baja o queja sin resolver', 1]], S.t === 'hoy' ? S.k : '');
+    if (S.t === 'hoy') {
+      var mk = S.k === 'por' && puede, L = (S.k === 'por' ? B.porEnviar : S.k === 'env' ? B.enviadas : S.k === 'ate' ? B.atencion : B.respondidas).filter(pasa);
+      var todas = mk && L.length && L.every(function (x) { return S.m[x.clienteId]; });
+      bar = '<div class="g-bar">' + MG.bus('Buscar cliente', S.q) + '</div>';
+      h = MG.lista((mk ? '22px ' : '') + 'minmax(0,1.4fr) minmax(0,1.3fr) minmax(0,.6fr) ' + (S.k === 'por' ? 230 : 310) + 'px', (mk ? ['<input type="checkbox" data-a="todas" aria-label="Marcar todos"' + (todas ? ' checked' : '') + '>'] : []).concat(['Cliente', S.k === 'res' ? 'Qué dijo' : S.k === 'ate' ? 'Qué pasó' : 'Situación', S.k === 'por' || S.k === 'env' ? 'Última nota' : 'Nota', '']), L.map(function (x) {
+        var id = x.clienteId, c = cliente(id), resp = S.k === 'res' || S.k === 'ate', pide = x.atencion && !x.atendidaPor, sit = S.k === 'por' ? MG.tag(!x.nunca && x.atrasada ? 'warn' : 'info', cuando(x), (x.motivo === 'primera' ? 'Primera encuesta' : 'Encuesta periódica') + ' · ' + E(x.desde.replace(/(\d{4}-\d{2}-\d{2})/, fc))) :
+          S.k === 'env' ? MG.tag(x.progreso || x.abierta ? 'info' : 'gris', avance(x), 'enviada el ' + fc(x.enviada) + ' por ' + (x.canal === 'correo' ? 'correo' : 'WhatsApp') + (x.recordatorios ? ' · recordada ' + fc(x.ultimoRecordatorio) : x.recordar ? ' · ya pasaron ' + B.cfg.recordar + ' días' : '')) :
+          (pide ? MG.tag('bad', S.k === 'ate' && x.motivoAtencion ? E(x.motivoAtencion) : 'pide atención') : x.atencion ? MG.tag('ok', 'atendida' + (x.atendidaPor ? ' por ' + E(x.atendidaPor) : '')) : '') + '<small>' + (x.comentario ? '«' + E(x.comentario) + '»' : 'sin comentario') + '</small>';
+        return '<div class="g-f' + (mk ? ' con' : '') + (mk && S.m[id] ? ' on' : '') + '" data-fila="' + E(id) + '">' + (mk ? '<input class="ck" type="checkbox" data-a="marca" data-d="' + E(id) + '"' + (S.m[id] ? ' checked' : '') + ' aria-label="Marcar ' + E(x.cliente) + '">' : '') +
+          '<div class="g-n">' + MP.carpeta(resp ? tono(x.promedio) : S.k === 'por' ? (!x.nunca && x.atrasada ? 'ojo' : 'info') : x.recordar ? 'ojo' : 'info') + '<div>' + MG.nombre(x.cliente, id) + '<small>' + contacto(x) + '</small></div></div>' + MG.ce('Situación', sit) + MG.ce(resp ? 'Nota' : 'Última nota', nota(resp ? x : c && ultima(c)) + (resp && x.nps !== null ? '<small>recomendaría ' + x.nps + ' de 10</small>' : '')) +
+          '<div class="g-ac">' + (S.k === 'por' ? (puede ? MG.b('Saltar', 'salta', 'gh', '', id, 'Esta vez no; le vuelve a tocar más adelante') + bEnviar(x) : '') : S.k === 'env' ? bEnv(x) : MG.b('Ver respuestas', 'ver', '', 'ojo', x.encuestaId) + (pide && puede ? MG.b('Ya lo atendí', 'atiende', 'pri', 'check', x.encuestaId) : '')) + '</div></div>';
+      }), S.q ? 'Nadie con «' + E(S.q) + '».' : { por: 'No le toca a nadie por ahora.', env: 'Ninguna esperando respuesta.', res: 'Todavía no hay respuestas en los últimos 3 meses.', ate: 'Ninguna respuesta pide atención.' }[S.k]) +
+        (mk ? MG.marcados(ms.length, MG.b('Enviar, una por una', 'enviaV', '', 'whatsapp') + MG.b('Saltar', 'saltaV', 'cl')) : '');
+    } else {
+      var T = B.todos.map(function (t) { return cliente(t.clienteId); }), F = { todos: function () { return true; }, baja: function (c) { var u = ultima(c); return !!u && u.promedio !== null && u.promedio < 4; }, nunca: function (c) { return !c.notas.length; } };
+      bar = '<div class="g-bar">' + MG.bus('Buscar cliente', S.q) + MG.chips([['todos', 'Todos'], ['baja', 'Nota menor de 4'], ['nunca', 'Nunca han respondido']].map(function (x) { return [x[0], x[1], T.filter(F[x[0]]).length]; }), S.ch) + '</div>';
+      h = MG.lista('minmax(0,1.5fr) minmax(0,1fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.8fr) 110px', ['Cliente', 'Estado', 'Última nota', 'Recomendaría', 'Próxima', ''], T.filter(F[S.ch]).filter(function (c) { return MG.pasa(c.n + ' ' + (c.c.contacto || ''), S.q); }).map(function (c) {
+        var u = ultima(c); return '<div class="g-f" data-fila="' + E(c.id) + '"><div class="g-n">' + MP.carpeta(tono(u && u.promedio)) + '<div>' + MG.nombre(c.n, c.id) + '<small>' + contacto(c.c) + '</small></div></div>' + MG.ce('Estado', estado(c)) + MG.ce('Última nota', nota(u)) + MG.ce('Recomendaría', u && u.nps !== null ? u.nps + ' de 10' : '—') + MG.ce('Próxima', c.x.por ? 'ahora' : c.x.env ? 'al responder' : c.proxima ? MK.fechaCorta(c.proxima) : '—') + '<div class="g-ac">' + MG.b('Abrir', 'abre', '', 'carpeta', c.id) + '</div></div>';
+      }), S.q ? 'Nadie con «' + E(S.q) + '».' : 'Nadie con ese filtro.');
+    }
+    MG.pinta(cab, bar, h, solo === true);
+  }
+
+  /* ── el panel: cómo ha ido el cliente y lo que respondió ── */
   function valor(k, v) {
     if (Array.isArray(v)) return v.map(function (s) { return E(k === 'servicios' ? (SVC[s] || s) : s); }).join(' · ');
     if (['general', 'trato', 'seguro'].indexOf(k) >= 0) return v + ' de 5 ' + ['', '(Nada bien)', '(Flojo)', '(Normal)', '(Bien)', '(¡Excelente!)'][v];
     if (['puntual', 'contacto'].indexOf(k) >= 0) return v + ' estrella' + (v === 1 ? '' : 's');
     return E(v);
   }
-  window.verRespuestas = function (id) {
-    MK.lado('<div class="cargando">Cargando…</div>');
-    MK.api('api_encRespuestas', MK.pin, id).then(function (r) {
-      if (!r || !r.ok) { MK.lado('<div class="aviso rj">' + E((r && r.error) || 'No se pudo') + '</div>'); return; }
-      var x = r.encuesta, R = x.respuestas || {};
-      MK.lado('<h2 style="font-size:18px;margin-top:6px;padding-right:34px">' + E(x.cliente) + '</h2><div class="small muted">Respondió el ' + E(MK.fechaLarga(String(x.respondida).slice(0, 10))) + ' · promedio ' + coma(x.promedio) + ' / 5' + (x.nps !== null ? ' · recomendaría ' + x.nps + ' de 10' : '') + '</div>' +
-        (x.atencion ? '<div class="aviso ' + (x.atendidaPor ? 'vd' : 'rj') + '" style="margin-top:10px">' + (x.atendidaPor ? 'Atendida por ' + E(x.atendidaPor) + (x.notaAtencion ? ': «' + E(x.notaAtencion) + '»' : '') : 'Pide atención: ' + E(x.motivoAtencion)) + '</div>' : '') +
-        '<div class="rsp">' + Object.keys(TIT).filter(function (k) { return R[k] !== undefined && R[k] !== '' && !(Array.isArray(R[k]) && !R[k].length); }).map(function (k) { return '<span>' + E(TIT[k]) + '</span><b>' + valor(k, R[k]) + '</b>'; }).join('') + '</div>' +
-        '<p class="small muted" style="margin-top:14px">Lo que no aparece, el cliente prefirió no responderlo.</p>' +
-        '<div class="row w" style="margin-top:10px"><a class="btn sm" href="MerCliente.html?id=' + encodeURIComponent(x.clienteId) + '">Abrir la ficha</a></div>');
-    });
-  };
+  function panel(id, enc) { ABRE = { id: String(id), enc: enc || '' }; MG.panel(detalle); }
+  function trae(enc) {
+    R[enc] = 'cargando';
+    MK.api('api_encRespuestas', MK.pin, enc).then(function (r) { R[enc] = r && r.ok ? r.encuesta : { error: (r && r.error) || 'No se pudo abrir.' }; MG.repanel(); }, function (e) { R[enc] = { error: e.message || 'Sin conexión' }; MG.repanel(); });
+  }
+  function detalle() {
+    var c = cliente(ABRE.id); if (!c) return '<p class="su">Ese cliente ya no está en la lista.</p>';
+    var u = ultima(c), enc = ABRE.enc || (c.x.ate ? c.x.ate.encuestaId : u ? u.encuestaId : ''), N = c.notas, x = enc && R[enc], puede = B.puedeEnviar; if (enc && !x) { trae(enc); x = 'cargando'; }
+    var q = x && x.respuestas || {}, pide = x && x.atencion && !x.atendidaPor;
+    return '<h2>' + E(c.n) + '</h2><p class="su">' + contacto(c.c) + ' ' + estado(c) + '</p><div class="g-acc">' + (puede && c.x.por ? bEnviar(c.x.por) + MG.b('Saltar esta vez', 'salta', '', '', c.id) : '') + (c.x.env ? bEnv(c.x.env) : '') + (puede && pide ? MG.b('Ya lo atendí', 'atiende', 'pri', 'check', enc) : '') + MG.b('Abrir la carpeta del cliente', 'carpeta', '', 'carpeta', c.id) + '</div>' +
+      (c.x.env ? '<p class="su">Tiene una encuesta enviada el ' + fc(c.x.env.enviada) + ': ' + avance(c.x.env) + '.</p>' : c.x.por ? '<p class="su">' + (c.x.por.motivo === 'primera' ? 'Primera encuesta' : 'Encuesta periódica') + ': ' + cuando(c.x.por) + '.</p>' : c.proxima ? '<p class="su">Le vuelve a tocar el ' + fc(c.proxima) + '.</p>' : '') +
+      (N.length ? '<h3>Cómo ha ido</h3><div class="g-es">' + N.map(function (n) { var on = n.encuestaId === enc; return '<button type="button" data-a="ver" data-d="' + E(n.encuestaId) + '" aria-pressed="' + on + '" class="' + (on ? 'on' : '') + '"><i class="' + tono(n.promedio) + '" style="height:' + Math.round((n.promedio || 0) * 11 + 4) + 'px"></i><b>' + coma(n.promedio) + '</b>' + fc(n.respondida) + '</button>'; }).join('') + '</div>' : '') +
+      (!enc ? '<h3>Cómo ha ido</h3><p class="su">Todavía no ha respondido ninguna.</p>' : x === 'cargando' ? '<p class="su">Abriendo las respuestas…</p>' : x.error ? '<div class="aviso rj">' + E(x.error) + '</div>' :
+        '<h3>Respondió el ' + E(MK.fechaLarga(String(x.respondida).slice(0, 10))) + '</h3>' + (x.atencion ? '<div class="aviso ' + (x.atendidaPor ? 'vd' : 'rj') + '" style="margin-bottom:10px">' + (x.atendidaPor ? 'Atendida por ' + E(x.atendidaPor) + (x.notaAtencion ? ': «' + E(x.notaAtencion) + '»' : '') : 'Pide atención: ' + E(x.motivoAtencion)) + '</div>' : '') +
+        '<dl class="g-dl ancho"><dt>Promedio</dt><dd><b>' + coma(x.promedio) + '</b> / 5</dd>' + Object.keys(TIT).filter(function (k) { return q[k] !== undefined && q[k] !== '' && !(Array.isArray(q[k]) && !q[k].length); }).map(function (k) { return '<dt>' + E(TIT[k]) + '</dt><dd>' + valor(k, q[k]) + '</dd>'; }).join('') + (q.nps === undefined && x.nps !== null ? '<dt>' + E(TIT.nps) + '</dt><dd>' + x.nps + '</dd>' : '') + '</dl><p class="su" style="margin-top:12px">Lo que no aparece, el cliente prefirió no responderlo.</p>');
+  }
+
+  /* ── acciones ── */
+  function copiar(t) {
+    var hoja = function () { MK.hoja('<h2>Enlace de la encuesta</h2><input class="in" id="cp-e" readonly value="' + E(t) + '"><div class="pie"><button class="btn pri" onclick="MK.cerrarHoja()">Listo</button></div>'); var i = document.getElementById('cp-e'); i.focus(); i.select(); };
+    try { navigator.clipboard.writeText(t).then(function () { MK.aviso('Enlace copiado'); }, hoja); } catch (e) { hoja(); }
+  }
+  /* varias: abre el mensaje de cada cliente, uno detrás de otro */
+  function enviaV() {
+    var l = B.porEnviar.filter(function (x) { return S.m[x.clienteId]; }), sin = l.filter(function (x) { return !x.telefono && !x.correo; }); l = l.filter(function (x) { return x.telefono || x.correo; });
+    if (sin.length) MK.aviso(sin.length === 1 ? sin[0].cliente + ' no tiene teléfono ni correo' : sin.length + ' clientes no tienen teléfono ni correo');
+    (function otro() {
+      var x = l.shift(); if (!x) return;
+      MK.encEnviar(x.clienteId, { alEnviar: function () { delete S.m[x.clienteId]; cargar().then(function () { if (l.length) setTimeout(otro, 400); }); } });
+    })();
+  }
+  function saltar(ids) {
+    var n = ids.length, x = de(B.porEnviar, ids[0]); if (!n) return;
+    MK.confirmar((n === 1 ? '«' + (x ? x.cliente : '') + '» sale de «Por enviar» y le vuelve' : n + ' clientes salen de «Por enviar» y les vuelve') + ' a tocar en ' + B.cfg.cada + ' meses.', function () {
+      var mal = 0; ids.reduce(function (p, id) { return p.then(function () { return MK.api('api_encSaltar', MK.pin, id).then(function (r) { if (r && r.ok) delete S.m[id]; else { mal++; MK.aviso((r && r.error) || 'No se pudo'); } }, function () { mal++; }); }); }, Promise.resolve()).then(function () {
+        MK.aviso(mal ? (n === 1 ? 'No se pudo saltar' : mal + ' no se pudieron saltar') : n === 1 ? 'La dejamos para el próximo turno' : 'Las dejamos para el próximo turno'); cargar();
+      });
+    }, { titulo: '¿Saltar esta vez?', boton: 'Sí, saltar' });
+  }
   function atender(id) {
     var x = B.atencion.filter(function (z) { return z.encuestaId === id; })[0] || {};
     MK.hoja('<h2>Ya lo atendí</h2><p class="muted small">' + E(x.cliente || '') + ' · ' + E(x.motivoAtencion || '') + '</p>' +
@@ -141,7 +155,15 @@
       }, function (e) { MK.ocupado(b, false); MK.aviso(e.message); });
     };
   }
-  MK.iniciar('encuestas', function () { var h = (location.hash || '').slice(1); if (['por', 'env', 'res', 'ate'].indexOf(h) >= 0) VISTA = h; cargar(); });
+  function dEnv(id) { return B.enviadas.filter(function (x) { return x.encuestaId === id; })[0]; }
+  function duenio(enc) { var x = B.respondidas.concat(B.atencion).filter(function (r) { return r.encuestaId === enc; })[0]; if (x) return x.clienteId; x = (B.todos || []).filter(function (t) { return t.notas.some(function (n) { return n.encuestaId === enc; }); })[0]; return x ? x.clienteId : ABRE && ABRE.id; }
+  function dir() { try { history.replaceState(history.state, '', location.pathname + (S.t === 'todos' ? '#todos' : S.k === 'por' ? '' : '#' + S.k)); } catch (e) {} }
+  MG.pagina({ rep: rep, tab: function (t) { S.t = t; S.q = ''; S.m = {}; S.ch = 'todos'; dir(); rep(); }, cif: function (k) { S.t = 'hoy'; S.k = k; S.m = {}; S.q = ''; dir(); rep(); }, chip: function (k) { S.ch = k; rep(); }, q: function (v) { S.q = v; rep(true); },
+    fila: function (id) { var x = S.t === 'hoy' && (S.k === 'res' ? de(B.respondidas, id) : S.k === 'ate' ? de(B.atencion, id) : null); panel(id, x ? x.encuestaId : ''); },
+    acc: { envia: function (id) { MK.encEnviar(id, { alEnviar: cargar }); }, salta: function (id) { saltar([id]); }, saltaV: function () { saltar(Object.keys(S.m)); }, enviaV: enviaV, desmarca: function () { S.m = {}; rep(); },
+      marca: function (id) { if (S.m[id]) delete S.m[id]; else S.m[id] = 1; rep(); }, todas: function (d, t) { B.porEnviar.forEach(function (x) { if (!MG.pasa(x.cliente + ' ' + (x.contacto || ''), S.q)) return; if (t.checked) S.m[x.clienteId] = 1; else delete S.m[x.clienteId]; }); rep(); },
+      copia: function (id) { var x = dEnv(id); if (x) copiar(x.enlace); }, recuerda: function (id) { var x = dEnv(id); if (x) MK.encRecordar(x, { alEnviar: cargar }); }, ver: function (enc) { panel(duenio(enc), enc); }, abre: function (id) { panel(id); }, atiende: atender, carpeta: function (id) { MK.irCliente(id); } } });
+  MK.iniciar('encuestas', function () { var h = (location.hash || '').slice(1), c = new URLSearchParams(location.search).get('cli'); if (['por', 'env', 'res', 'ate'].indexOf(h) >= 0) S.k = h; else if (h === 'todos') S.t = 'todos'; cargar().then(function () { if (c && B && cliente(c)) panel(c); }); });
 })();
 </script>
 </body>
