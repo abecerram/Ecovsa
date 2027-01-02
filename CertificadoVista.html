@@ -89,6 +89,9 @@ tr.tot td{background:#EEF2F7;font-weight:800;color:var(--azul-osc);border-top:1.
 </style>
 <link rel="stylesheet" href="documento.css">
 <script src="documento.js"></script>
+<!-- 3.252 · el sello de la empresa -->
+<link rel="stylesheet" href="firma-dibujada.css"><link rel="stylesheet" href="firma-digital.css">
+<script src="qrcode.js"></script><script src="sello.js?v=3252"></script><script src="firma-dibujada.js"></script><script src="firma-digital.js"></script><script src="firma-documento.js?v=3252"></script>
 </head>
 <body>
 
@@ -351,6 +354,10 @@ function pintar(r){
   if(r.borrado) $("hoja").insertAdjacentHTML("afterbegin","<div style='position:relative;z-index:2;margin:0 0 16px;border:2px solid #b3261e;color:#b3261e;border-radius:8px;padding:10px 14px;font-weight:800;text-align:center;letter-spacing:.4px'>BORRADO · este certificado fue borrado. No es válido.</div>");   /* api 3.58 */
   else if(r.reemplazadoPor) $("hoja").insertAdjacentHTML("afterbegin","<div style='position:relative;z-index:2;margin:0 0 16px;border:2px solid #b3261e;color:#b3261e;border-radius:8px;padding:10px 14px;font-weight:800;text-align:center;letter-spacing:.4px'>REEMPLAZADO · este certificado se volvió a generar como "+esc(r.reemplazadoPor)+". No es válido.</div>");
   document.title = "Certificado "+r.folio+" · "+(emp.nombre||"");
+  if(window.FIRMADOC){   /* 3.252 */
+    FIRMADOC.pon(document.querySelector(".firma-linea"), r.firma, {hueco:document.querySelector(".firmas-container"), base:60, dentro:5.5, pie:document.querySelector(".firmas-container"), como:"afterend"});
+    FIRMADOC.barra(r.firma, {antes:document.querySelector(".barra .db-pdf")||document.querySelector(".barra button"), docu:"Certificado "+r.folio+" para "+String(emp.nombre||"").replace(/\.$/,"")+".", alFirmar:function(){ location.reload(); }});
+  }
 }
 
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",arrancar);

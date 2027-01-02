@@ -78,6 +78,9 @@ li{margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="documento.css">
 <script src="documento.js"></script>
+<!-- 3.252 · la firma del representante legal y el sello -->
+<link rel="stylesheet" href="firma-dibujada.css"><link rel="stylesheet" href="firma-digital.css"><style>@media screen and (max-width:700px){.sl-an{transform:scale(.58);transform-origin:50% 100%}}</style>
+<script src="qrcode.js"></script><script src="sello.js?v=3252"></script><script src="firma-dibujada.js"></script><script src="firma-digital.js"></script><script src="firma-documento.js?v=3252"></script>
 </head>
 <body>
 
@@ -246,7 +249,18 @@ function arrancar(){
   }
 }
 
+/* 3.252 · quien comprobó el QR del sello y escribió los 4 números del RUC ve el original tal como se firmó: Contrato.html?v=CODIGO#1234 */
+function original(v){
+  google.script.run.withSuccessHandler(function(r){
+    if(!r||!r.ok||!r.copia){ aviso(r&&r.estado==="espera"?"Se hicieron muchos intentos seguidos. Espere unos minutos y vuelva a probar.":"No se pudo abrir el original. Escanee el QR otra vez."); return; }
+    DATOS_EMP=r.copia.e; pintar(r.copia.p, {firma:{estado:"firmada",tipo:"contrato",vale:r.vale}});
+    [].forEach.call(document.querySelectorAll("#btnAct,.db-wa"),function(b){ b.remove(); });
+    $("notaBarra").innerHTML='<span class="nb ok">Original verificado en el registro de ECOVSA</span>'; $("notaBarra").style.display="";
+    $("aviso").style.display="none"; $("app").style.display="block";
+  }).withFailureHandler(function(){ aviso("Sin conexión."); }).api_firmasVer(v, (location.hash||"").slice(1));
+}
 function seguir(cod){
+  var vq=(location.search||"").match(/[?&]v=([0-9A-Za-z-]{8,9})(&|$)/); if(vq){ original(vq[1]); return; }
   COD=cod;
   if(!COD){ aviso("Falta el código de propuesta en el enlace."); return; }
   var pin="";
@@ -631,7 +645,14 @@ function pintar(p, r){
   if(r && r.nContratoNuevo && p["n contrato"]) t.push('<span class="nb ok">N.º asignado ahora: '+esc(p["n contrato"])+'</span>');
   if(FALTAN.length) t.push('<span class="nb am">Falta en Configuración › Datos de la empresa: '+esc(FALTAN.join(", "))+'. Complétalo antes de imprimir.</span>');
   if(n){ n.innerHTML=t.join(""); n.style.display=t.length?"":"none"; }
+  /* 3.252 · la firma del representante legal y el sello */
+  if(window.FIRMADOC){
+    FIRMADOC.pon(document.querySelector(".firmas .lin"), r&&r.firma, {hueco:document.querySelector(".firmas"), base:52, pie:document.querySelector("#hoja .pie")});
+    FIRMADOC.barra(r&&r.firma, {antes:document.querySelector(".db-wa"), aviso:n, docu:"Contrato "+(p["n contrato"]||"")+" para "+razonCliente(p).replace(/\.$/,"")+".", alFirmar:function(){ CAE=true; seguir(COD); }});
+    if(CAE){ CAE=false; setTimeout(FIRMADOC.cae,60); }
+  }
 }
+var CAE=false;
 
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",arrancar);
 else arrancar();
