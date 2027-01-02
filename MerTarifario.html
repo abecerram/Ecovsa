@@ -121,8 +121,10 @@
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
+<link rel="stylesheet" href="mer-paginas.css?v=3243">
+<script src="mer-paginas.js?v=3243"></script>
 </head>
-<body class="mk">
+<body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando planes y tarifas…</div></main></div>
@@ -204,13 +206,13 @@
     if (S.v === 'promo') return pintarPromo();
     var cuerpo = S.tab === 'planes' ? tabPlanes() : S.tab === 'reglas' ? tabReglas() : tabCatalogo();
     mm.innerHTML = '<div class="w44">' + barraVolver() +
-      '<div class="ph" style="margin-bottom:10px"><div><h1>Planes y tarifas' + (T0.ejemplo ? ' <span class="ejemplo">NÚMEROS DE EJEMPLO</span>' : '') + '</h1>' +
-      '<p class="lead" style="margin:0">Los planes y promociones que salen en las propuestas, las reglas que dan el precio de referencia y el catálogo.</p></div>' +
-      '<div class="sp"></div><button class="btn" id="verHis">' + IC('reloj', 15) + ' Historial</button></div>' +
-      '<div class="tabs">' +
-        '<button data-tab="planes" class="' + (S.tab === 'planes' ? 'on' : '') + '">Planes' + (PL ? '<span class="n">' + PL.planes.length + '</span>' : '') + '</button>' +
+      '<div class="mp-cab"><div class="ph"><div><h1>Planes y tarifas ' + MP.duda('tar') + (T0.ejemplo ? ' <span class="ejemplo">NÚMEROS DE EJEMPLO</span>' : '') + '</h1>' +
+      '</div><div class="tabs mp-tabs">' +
+        '<button data-tab="planes" class="' + (S.tab === 'planes' ? 'on' : '') + '">Planes' + (PL ? '<span class="cnt">' + PL.planes.length + '</span>' : '') + '</button>' +
         '<button data-tab="reglas" class="' + (S.tab === 'reglas' ? 'on' : '') + '">Reglas de base</button>' +
-        '<button data-tab="catalogo" class="' + (S.tab === 'catalogo' ? 'on' : '') + '">Catálogo<span class="n">' + D.catalogo.length + '</span></button></div>' +
+        '<button data-tab="catalogo" class="' + (S.tab === 'catalogo' ? 'on' : '') + '">Catálogo<span class="cnt">' + D.catalogo.length + '</span></button></div>' +
+      '<div class="sp"></div><button class="btn" id="verHis">' + IC('reloj', 15) + ' Historial</button></div>' +
+      MP.nota('tar', 'Los planes y promociones que salen en las propuestas, las reglas que dan el precio de referencia y el catálogo.') + '</div>' +
       cuerpo + '</div>';
     [].forEach.call(document.querySelectorAll('.tabs [data-tab]'), function (b) { b.onclick = function () { irTab(b.getAttribute('data-tab')); }; });
     $('verHis').onclick = verHistorial;
@@ -317,14 +319,14 @@
     var av = S.aviso ? '<div class="aviso ' + S.aviso.c + ' avisoTop">' + IC(S.aviso.c === 'vd' ? 'check' : 'alerta', 16) + '<div><b>' + E(S.aviso.t) + '</b><br>' + E(S.aviso.x) + '</div></div>' : '';
     var cuenta = act + (act === 1 ? ' activo' : ' activos') + (apg ? ' · ' + apg + (apg === 1 ? ' apagado' : ' apagados') : '') + (bor ? ' · ' + bor + (bor === 1 ? ' borrador' : ' borradores') : '');
     return av +
-      '<div class="cd"><h3>' + IC('estrella', 16) + 'Planes<span class="ult">' + cuenta + '</span><span style="flex:1"></span>' + (ed ? '<button class="btn pri sm" id="armarPlan">' + IC('mas', 14) + ' Armar plan nuevo</button>' : '') + '</h3>' +
+      '<div class="cd"><h3>' + IC('estrella', 16) + 'Planes<span class="ult">' + cuenta + '</span>' + MP.duda('tar-pl') + '<span style="flex:1"></span>' + (ed ? '<button class="btn pri sm" id="armarPlan">' + IC('mas', 14) + ' Armar plan nuevo</button>' : '') + '</h3>' + MP.nota('tar-pl', 'Un plan <b>especial o campaña</b> solo se le ofrece a clientes de su sector. <b>Gran generador</b> sale solo en esta lista (planes de ' + granKg() + ' kg o más al mes): nunca en lo que ve el cliente. Un <b>borrador</b> no se ofrece hasta terminarlo. Apagar un plan no cambia las propuestas enviadas ni los contratos firmados.') +
       (pls.length ? '<div class="tbw" style="overflow-x:auto"><table class="t" id="tPlanes"><thead><tr><th>Plan</th><th>Frecuencia</th><th class="n">Precio por visita</th><th>Kilo adicional</th><th>Incluye</th><th class="n">Uso</th><th>Activo</th><th></th></tr></thead><tbody>' + pls.map(filaPlan).join('') + '</tbody></table></div>'
         : MK.vacio('Todavía no hay planes. Arma el primero con «Armar plan nuevo».')) +
-      '<div class="nota">Un plan <b>especial o campaña</b> solo se le ofrece a clientes de su sector. <b>Gran generador</b> sale solo en esta lista (planes de ' + granKg() + ' kg o más al mes): nunca en lo que ve el cliente. Un <b>borrador</b> no se ofrece hasta terminarlo. Apagar un plan no cambia las propuestas enviadas ni los contratos firmados.</div></div>' +
-      '<div class="cd" id="cdPromos" style="scroll-margin-top:72px"><h3>' + IC('campana', 16) + 'Promociones<span class="ult">se suman a un plan · no son planes</span><span style="flex:1"></span>' + (ed ? '<button class="btn pri sm" id="armarPromo">' + IC('mas', 14) + ' Armar promoción</button>' : '') + '</h3>' +
+      '</div>' +
+      '<div class="cd" id="cdPromos" style="scroll-margin-top:72px"><h3>' + IC('campana', 16) + 'Promociones<span class="ult">se suman a un plan · no son planes</span>' + MP.duda('tar-pr') + '<span style="flex:1"></span>' + (ed ? '<button class="btn pri sm" id="armarPromo">' + IC('mas', 14) + ' Armar promoción</button>' : '') + '</h3>' + MP.nota('tar-pr', 'Al terminar el beneficio, el cobro cambia solo al plan normal; 15 días antes les llega aviso a Katherine y a Cobros. La propuesta con promoción vence cuando cierra la oferta. Al que ya firmó no se le corta nada.') +
       (PL.promos.length ? '<div class="tbw" style="overflow-x:auto"><table class="t" id="tPromos"><thead><tr><th>Promoción</th><th>Beneficios</th><th>Cuánto dura</th><th>Se ofrece</th><th>Se suma a</th><th class="n">Uso</th><th>Estado</th><th></th></tr></thead><tbody>' + PL.promos.map(filaPromo).join('') + '</tbody></table></div>'
         : MK.vacio('Todavía no hay promociones.')) +
-      '<div class="nota">Al terminar el beneficio, el cobro cambia solo al plan normal; 15 días antes les llega aviso a Katherine y a Cobros. La propuesta con promoción vence cuando cierra la oferta. Al que ya firmó no se le corta nada.</div></div>';
+      '</div>';
   }
   function enPlanes() {
     var m = $('main');
@@ -987,9 +989,9 @@
         '<td><button class="sw' + (c.activo ? '' : ' off') + '" data-activo title="' + (c.activo ? 'Activo: sale en las propuestas' : 'Apagado: ya no sale en las propuestas nuevas') + '"' + (ED ? '' : ' disabled') + '></button></td>' +
         '<td style="white-space:nowrap">' + (ED ? '<button class="ico" data-editar title="Editar">' + IC('lapiz', 14) + '</button>' + (c.usado ? '' : '<button class="ico bad" data-borrar title="Borrar (nunca se usó)">' + IC('basura', 14) + '</button>') : '') + '</td></tr>';
     }).join('');
-    return '<div class="cd" id="catalogo"><h3>' + IC('caja', 16) + 'Servicios y productos<span style="flex:1"></span>' + (ED ? '<button class="btn sm pri" id="nuevo">' + IC('mas', 14) + ' Nuevo servicio o producto</button>' : '') + '</h3>' +
+    return '<div class="cd" id="catalogo"><h3>' + IC('caja', 16) + 'Servicios y productos' + MP.duda('tar-ca') + '<span style="flex:1"></span>' + (ED ? '<button class="btn sm pri" id="nuevo">' + IC('mas', 14) + ' Nuevo servicio o producto</button>' : '') + '</h3>' + MP.nota('tar-ca', 'Apagado: ya no sale en las propuestas nuevas (las viejas lo conservan). Borrar solo se puede si nunca se usó. Un producto amarrado al inventario se descuenta cuando el conductor lo repone en la visita.') +
       (D.catalogo.length ? '<div class="tbw" style="overflow-x:auto"><table class="t"><thead><tr><th>Nombre</th><th>Tipo</th><th>Del inventario</th><th class="n">Precio</th><th>Quién</th><th>Activo</th><th></th></tr></thead><tbody>' + filas + '</tbody></table></div>' : MK.vacio('Todavía no hay servicios ni productos.')) +
-      '<div class="nota">Apagado: ya no sale en las propuestas nuevas (las viejas lo conservan). Borrar solo se puede si nunca se usó. Un producto amarrado al inventario se descuenta cuando el conductor lo repone en la visita.</div></div>';
+      '</div>';
   }
   function enCatalogo() {
     $('main').onclick = function (e) {

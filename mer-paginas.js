@@ -5,7 +5,8 @@
   window.MP = {
     /* el botón «?» y la nota que abre: van por separado porque la nota sale debajo del encabezado */
     duda: function (id) { return '<button type="button" class="mp-q" data-duda="' + id + '" aria-expanded="' + !!AB[id] + '" title="Cómo funciona" aria-label="Cómo funciona">?</button>'; },
-    nota: function (id, html) { return '<div class="mp-nota" data-nota="' + id + '"' + (AB[id] ? '' : ' hidden') + '>' + html + '</div>'; },
+    abre: function (id) { return '<div class="mp-nota" data-nota="' + id + '"' + (AB[id] ? '' : ' hidden') + '>'; },
+    nota: function (id, html) { return MP.abre(id) + html + '</div>'; },
     /* la carpeta y la hoja, con el color que dice cómo está: ok, ojo, mal, gris o info */
     carpeta: function (t) { return '<span class="mp-cf k-' + t + '" aria-hidden="true"></span>'; },
     hoja: function (t, ic) { return '<span class="mp-hj k-' + t + '" aria-hidden="true">' + ic + '</span>'; }
