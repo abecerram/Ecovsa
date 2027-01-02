@@ -30,7 +30,7 @@ function datos(F, c) {
     plan: (A.tareas || []).filter(function (t) { return !esDoc(t) && !t.noAplica; }).map(function (t) { return [t.tarea, t.cadaKm ? 'cada ' + nm(t.cadaKm) + ' km' : (t.cadaDias ? 'cada ' + t.cadaDias + ' días' : ''), estadoPlan(t)]; }),
     servicios: serv.map(function (s) { return [fch(s.fecha), s.tipo || 'Servicio', s.empresa || '', s.km ? nm(s.km) + ' km' : '', s.obs || s.resultado || '', bs(s.costo)]; }), totalAnio: totAnio, anio: anio,
     fallas: (F.fallas || []).filter(function (f) { return f.fecha >= d1 && f.estado !== 'anulada'; }).map(function (f) { var k = f.punto + (f.que ? ': ' + f.que : ''); return [fch(f.fecha), f.punto + (f.que ? ': ' + f.que : ''), f.estado === 'resuelta' ? (cierre[k] ? fch(cierre[k]) : 'Resuelta') : 'Abierta']; }),
-    insp: (H.inspecciones || []).slice(0, 6).map(function (i) { return [mesTxt(i.mes), i.puntos + ' puntos · ' + i.malos + ' en mal estado', i.estado === 'firmada' ? i.firmadaPor + ' · ' + fch(i.firmadaEn) : 'Sin firmar'].concat([i.estado]); }),
+    insp: (H.inspecciones || []).slice(0, 6).map(function (i) { return [mesTxt(i.mes), i.puntos + ' puntos · ' + i.malos + ' en mal estado', i.estado === 'firmada' ? i.firmadaPor : 'Sin firmar'].concat([i.estado]); }),
     responsable: c.conductor || A.responsable || ''
   };
 }

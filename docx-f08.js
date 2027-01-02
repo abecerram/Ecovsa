@@ -59,7 +59,7 @@ function cierre(I) {
     D.para('Hago constar que la información de esta inspección es cierta. Toda condición insegura o defecto se reporta a la Coordinación de Logística (Reporte de falla F-LOG-05) y, si es crítico, el vehículo no sale hasta repararlo.', { sz: 14, before: 50, after: 40 }) +
     D.table([ANCHO / 2, ANCHO / 2], [{ cells: [D.cell('CONDUCTOR', { w: ANCHO / 2, fill: NAVY, color: 'FFFFFF', b: 1, sz: 14, borders: B }), D.cell('COORDINADOR DE LOGÍSTICA', { w: ANCHO / 2, fill: NAVY, color: 'FFFFFF', b: 1, sz: 14, borders: B })] },
       { h: 600, cells: [D.cell([D.para('Nombre: ' + (d.conductor || ''), { sz: 15, after: 120 }), D.para('Cédula: ______________     Firma: ______________', { sz: 15 })], { w: ANCHO / 2, borders: B, mar: [50, 70, 40, 70] }),
-        D.cell([D.para('Nombre: ' + (I.firmadaPor || ''), { sz: 15, after: 120 }), D.para('Fecha: ' + (I.firmadaEn ? fch(I.firmadaEn) : '____ / ____ / ______') + '     ' + (I.firmas && I.firmas.coordinador ? 'Firmada en el sistema' : 'Firma: ______________'), { sz: 15 })], { w: ANCHO / 2, borders: B, mar: [50, 70, 40, 70] })] }], { mar: [20, 70, 20, 70] });
+        D.cell([D.para('Nombre: ' + (I.firmadaPor || ''), { sz: 15, after: 120 }), D.para(I.firmas && I.firmas.coordinador ? 'Firmada en el sistema' : 'Fecha: ____ / ____ / ______     Firma: ______________', { sz: 15 })], { w: ANCHO / 2, borders: B, mar: [50, 70, 40, 70] })] }], { mar: [20, 70, 20, 70] });
 }
 function extraTxt(I) {
   var d = I.datos, r = d.resumen || {};
@@ -67,12 +67,12 @@ function extraTxt(I) {
   return 'Armada con ' + (r.revisiones || 0) + (r.revisiones === 1 ? ' revisión' : ' revisiones') + ' del conductor (F-LOG-04) de ' + mesTxt(d.mes).toLowerCase();
 }
 function recursos() {
-  return Promise.all([D.cargarBytes('logo-ecovsa.png')]).then(function (a) { return { logo: { bytes: a[0] } }; });
+  return Promise.all([D.cargarBytes('logo-ecovsa.png'), new Promise(function (ok) { CAMION.lineas(ok); })]).then(function (a) { return { logo: { bytes: a[0] } }; });
 }
 function inspeccion(I) {
   var d = I.datos, zonas = d.zonas || [];
   return recursos().then(function (R) {
-    var svg = CAMION.todo(zonas), m = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), vw = +m[1], vh = +m[2];
+    var svg = CAMION.todo(zonas, CAMION.modelo(I)), m = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), vw = +m[1], vh = +m[2];
     return D.svgAPng(svg, Math.round(vw * 3), Math.round(vh * 3)).then(function (png) {
       var wL = 6300, wR = ANCHO - wL, cx = Math.round((wR - 400) * 635), cy = Math.round(cx * vh / vw);
       var top = D.table([wL, wR], [{ cells: [

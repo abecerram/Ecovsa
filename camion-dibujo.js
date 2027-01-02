@@ -56,22 +56,37 @@ function arriba(m){
 var VW = { izq: 280, der: 280, fre: 100, atr: 100, arr: 280 }, VL = { izq: 'Costado izquierdo', der: 'Costado derecho', fre: 'Frente', atr: 'Atrás', arr: 'Arriba' };
 var DEFS = '<defs><pattern id="hach" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#111" stroke-width="2.4"/></pattern>' +
   '<style>.zn.mk *{fill:url(#hach)!important;stroke:#111!important;stroke-width:2.2!important}</style></defs>';
-function truck(vs, marks){
-  var m = marks || [], x = 0, g = '';
+/* el dibujo técnico de cada modelo (camion-lineas.js, el mismo que toca el conductor). Sin modelo, o si las líneas no llegan, el de siempre */
+var ES = '<style>.ct path{stroke-linejoin:round;stroke-linecap:round}.ct .fo{fill:#fff;fill-rule:evenodd;stroke:#14306b;stroke-width:1.5}.ct .li{fill:none;stroke:#14306b;stroke-width:.8}.ct .vi{fill:#b4cff1;fill-rule:evenodd}.ct .ba .fo{fill:#e6ecf5}.ct .cb .fo{fill:#dbe9fb}.ct .ll .fo{fill:#cfd9e8}.ct .oc .fo{fill:#fff;fill-opacity:0;stroke-dasharray:4 3;stroke-width:1.3}' +
+  '.ct .mk .fo{fill:#f3a4a0;fill-opacity:1;stroke:#c0392b;stroke-width:3.2;stroke-dasharray:none}.ct .mk .vi{fill:#e89994}.ct .hi{fill:none;stroke:#fff;stroke-opacity:0;stroke-width:16;pointer-events:stroke}</style>';
+function tecnico(vs, m, L, toca){
+  var H = 0, x = 0, g = ''; vs.forEach(function(v){ H = Math.max(H, L[v][0][3]); });
+  vs.forEach(function(v){ var b = L[v][0], c = L[v][1].replace(/<title>.*?<\/title>/g, '').replace(/<g class="zn( oc)?" data-z="([^"]+)"[^>]*>([\s\S]*?)<\/g>/g, function(q, oc, z, d){ if (v === 'der' || v === 'izq') z = z.replace(/-(izq|der)$/, '-' + v); var f = /class="fo" d="([^"]+)"/.exec(d);
+      return '<g class="zn' + (oc || '') + (z === 'cabina' ? ' cb' : /^llanta/.test(z) ? ' ll' : '') + (m.indexOf(z) >= 0 ? ' mk' : '') + '" data-z="' + z + '"><title>' + (ZN[z] || z) + '</title>' + d + (toca && f && !/^(caja|cabina|llanta)/.test(z) ? '<path class="hi" d="' + f[1] + '"/>' : '') + '</g>'; });
+    g += '<g transform="translate(' + (x - b[0]).toFixed(1) + ',' + (H - b[3] - b[1]).toFixed(1) + ')">' + c + '</g><text x="' + (x + b[2] / 2).toFixed(1) + '" y="' + (H + 17).toFixed(1) + '" font-size="13" text-anchor="middle" fill="#44516a" font-weight="700" font-family="Arial,Helvetica,sans-serif">' + VL[v] + '</text>'; x += b[2] + 22; });
+  return '<svg class="ct" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (x - 22).toFixed(1) + ' ' + (H + 23).toFixed(1) + '" width="100%"><defs>' + ES + '</defs>' + g + '</svg>';
+}
+var pide = 0, cola = [], fallo = false;
+function listo(){ return !!window.CAMLIN || fallo; }
+function lineas(f){ if (window.CAMLIN) return f(); cola.push(f); if (pide) return; pide = 1; var e = document.createElement('script'), fin = function(){ pide = 0; var c = cola; cola = []; c.forEach(function(q){ q(); }); };
+  e.src = 'camion-lineas.js?v=3212'; e.onload = fin; e.onerror = function(){ e.remove(); fallo = true; setTimeout(function(){ fallo = false; }, 30000); fin(); }; document.head.appendChild(e); }
+function modelo(I){ if (!I) return ''; var d = String((I.datos || {}).modelo || ''); return I.dib !== undefined ? I.dib : /hino/i.test(d) ? 'hino' : /d-?max/i.test(d) ? 'dmax' : ''; }
+function truck(vs, marks, mod, toca){
+  var m = marks || [], x = 0, g = '', T = mod && window.CAMLIN && CAMLIN[mod]; if (T) return tecnico(vs, m, T, toca);
   vs.forEach(function(v){
     var d = v === 'izq' ? costado(false, m) : v === 'der' ? costado(true, m) : v === 'fre' ? frente(m) : v === 'atr' ? atras(m) : arriba(m);
     g += '<g transform="translate(' + x + ',0)">' + d + '<text x="' + (VW[v] / 2) + '" y="148" font-size="10" text-anchor="middle" fill="' + K + '" font-weight="700" font-family="Arial,Helvetica,sans-serif">' + VL[v] + '</text></g>'; x += VW[v] + 18; });
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (x - 18) + ' 152" width="100%">' + DEFS + g + '</svg>';
 }
-function dibujo2(m){ return truck(['izq', 'der'], m) + truck(['fre', 'atr', 'arr'], m); }
+function dibujo2(m, mod){ return truck(['izq', 'der'], m, mod) + truck(['fre', 'atr', 'arr'], m, mod); }
 /* un solo SVG con los 5 dibujos (para convertirlo en imagen, p. ej. en el Word) */
-function todo(m){
-  var a = truck(['izq', 'der'], m), b = truck(['fre', 'atr', 'arr'], m);
+function todo(m, mod){
+  var a = truck(['izq', 'der'], m, mod), b = truck(['fre', 'atr', 'arr'], m, mod), ct = /class="ct"/.test(a);
   var vb = function(s){ return s.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/); }, A = vb(a), B = vb(b), w = Math.max(+A[1], +B[1]), h = +A[2] + +B[2] + 6;
-  var inner = function(s){ return s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(DEFS, ''); };
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w * 3 + '" height="' + h * 3 + '">' + DEFS + '<rect width="100%" height="100%" fill="#fff"/>' +
+  var inner = function(s){ return s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(DEFS, '').replace('<defs>' + ES + '</defs>', ''); };
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w * 3 + '" height="' + h * 3 + '"' + (ct ? ' class="ct"' : '') + '>' + (ct ? '<defs>' + ES + '</defs>' : DEFS) + '<rect width="100%" height="100%" fill="#fff"/>' +
     '<g transform="translate(' + ((w - A[1]) / 2) + ',0)">' + inner(a) + '</g><g transform="translate(' + ((w - B[1]) / 2) + ',' + (+A[2] + 6) + ')">' + inner(b) + '</g></svg>';
 }
-window.CAMION = { costados: function (m) { return truck(['izq', 'der'], m); }, resto: function (m) { return truck(['fre', 'atr', 'arr'], m); },
+window.CAMION = { costados: function (m, mod, toca) { return truck(['izq', 'der'], m, mod, toca); }, resto: function (m, mod, toca) { return truck(['fre', 'atr', 'arr'], m, mod, toca); }, lineas: lineas, listo: listo, modelo: modelo,
   dibujo: dibujo2, todo: todo, nombres: nombresZ, zonas: ZN };
 })();
