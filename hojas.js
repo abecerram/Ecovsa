@@ -21,7 +21,7 @@
   function cabeza() {
     var c = R.cliente, tel = F.telDe(), ed = F.puedeEditar(), s = F.selector(false);
     return '<header class="fx-h"><div class="fx-fo" id="hj-foto"><div class="ph">' + IC('edificio', 26) + '</div></div>' +
-      '<div class="fx-n"><h1>' + E(F.corto(c.nombre)) + '</h1><p>' + [c.contacto ? E(c.contacto) : '', tel ? E(tel) : '', c.region ? E(F.titulo(c.region)) : ''].filter(Boolean).join('<i></i>') + '</p><div class="fx-g">' + (c.gob ? EMPRESA.etiqueta() : '') + F.tagSit() + F.tagTarde() + '</div>' + (s ? '<div class="hj-ver">' + s + '</div>' : '') + '</div>' +
+      '<div class="fx-n"><h1>' + E(F.corto(c.nombre)) + '</h1><p>' + [c.contacto ? E(c.contacto) : '', tel ? E(tel) : '', c.region ? E(F.titulo(c.region)) : ''].filter(Boolean).join('<i></i>') + '</p><div class="fx-g">' + (c.gob ? EMPRESA.etiqueta() : '') + F.tagSit() + F.tagTarde() + '</div>' + (s ? fila(s) : '') + '</div>' +
       FR.buscador() +
       '<div class="fx-a">' + (tel ? '<a class="fx-i" id="q-tel" href="tel:' + E(tel.replace(/[^\d+]/g, '')) + '" title="Llamar" aria-label="Llamar">' + IC('telefono', 19) + '</a><button class="fx-i wa" id="q-wa" title="WhatsApp" aria-label="WhatsApp">' + IC('whatsapp', 19) + '</button>' : '') +
       '<button class="fx-i" id="q-mail" title="Correo" aria-label="Correo">' + IC('correo', 19) + '</button><button class="h-b pri" id="q-act">' + IC('nota', 17) + '<span>Anotar</span></button>' +
@@ -187,5 +187,19 @@
   }
   function apri(b) { [].forEach.call(b.parentNode.children, function (x) { x.setAttribute('aria-pressed', x === b); }); }
   function cambia(id, h) { var e = document.getElementById(id); if (!e) return; e.innerHTML = h; e.classList.remove('h-nv'); void e.offsetWidth; e.classList.add('h-nv'); [].forEach.call(e.querySelectorAll('[data-lado]'), function (x) { x.onclick = function (z) { z.preventDefault(); F.lado(x.getAttribute('data-lado')); }; }); }
-  window.HOJAS = { fam: function (id) { return FAM[id] || ''; }, datos: function (r, f) { if (R && R.cliente.id !== r.cliente.id) { MES = null; FAC = 'todas'; CERT = false; } R = r; F = f; }, cabeza: cabeza, foto: foto, indice: indice, marca: marca, espera: espera, falla: falla, sede: sede, contratado: contratado, mc49: mc49, recolecciones: recolecciones, cuenta: cuenta, plan: plan, cobro: cobro, contactos: contactos, propuestas: propuestas, liga: liga, tit: tit, bot: bot, cir: cir, vac: vac };
+  /* 3.241 · la fila de sedes cuando no caben: flechas a los lados, rueda del ratón y el dedo; la que está abierta siempre queda a la vista */
+  function fila(s) {
+    var b = function (d, t) { return '<button type="button" class="hj-mv" data-mv="' + d + '" title="' + t + '" aria-label="' + t + '">' + IC('flecha', 16) + '</button>'; };
+    return '<div class="hj-fila">' + b(-1, 'Sedes anteriores') + '<div class="hj-ver">' + s + '</div>' + b(1, 'Más sedes') + '</div>';
+  }
+  function filaViva() {
+    var f = document.querySelector('.hj-fila'), v = f && f.querySelector('.hj-ver'); if (!v) return;
+    var B = f.querySelectorAll('.hj-mv'), on = v.querySelector('.chip.on'),
+      mide = function () { f.classList.toggle('mas', v.scrollWidth > f.clientWidth + 2); var x = v.scrollLeft, m = v.scrollWidth - v.clientWidth - 2; B[0].disabled = x <= 2; B[1].disabled = x >= m; f.classList.toggle('hay-a', x > 2); f.classList.toggle('hay-d', x < m); };
+    mide(); if (on) v.scrollLeft = on.offsetLeft - v.offsetLeft - (v.clientWidth - on.offsetWidth) / 2; mide();
+    v.onscroll = mide; if (window.ResizeObserver) new ResizeObserver(mide).observe(f);
+    [].forEach.call(B, function (b) { b.onclick = function () { v.scrollBy({ left: b.dataset.mv * v.clientWidth * .75, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }; });
+    v.addEventListener('wheel', function (e) { if (!f.classList.contains('mas') || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; e.preventDefault(); v.scrollLeft += e.deltaY; }, { passive: false });
+  }
+  window.HOJAS = { fila: fila, filaViva: filaViva, fam: function (id) { return FAM[id] || ''; }, datos: function (r, f) { if (R && R.cliente.id !== r.cliente.id) { MES = null; FAC = 'todas'; CERT = false; } R = r; F = f; }, cabeza: cabeza, foto: foto, indice: indice, marca: marca, espera: espera, falla: falla, sede: sede, contratado: contratado, mc49: mc49, recolecciones: recolecciones, cuenta: cuenta, plan: plan, cobro: cobro, contactos: contactos, propuestas: propuestas, liga: liga, tit: tit, bot: bot, cir: cir, vac: vac };
 })();

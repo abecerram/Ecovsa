@@ -16,22 +16,12 @@
 /* ═══ Propuestas y contratos · opción A «Biblioteca con vista previa» ═══ */
 .ico-d{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#eef2f8;color:var(--navy2);flex:none}
 .ico-d.c{background:#f1f3f7;color:#3a4a63}
-.srch2{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:#fff;min-width:0;flex:1 1 220px;max-width:340px;color:var(--muted2)}
-.srch2 input{border:0;outline:0;padding:8px 0;font:500 13.5px Archivo,sans-serif;width:100%;min-width:0;background:none;color:var(--ink)}
-.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip .c{font-size:11px;opacity:.75}
 .venc{color:var(--bad);font-weight:700}.pronto{color:#8a5a00;font-weight:700}
 .canal{display:inline-flex;gap:4px;align-items:center;color:var(--muted);font-size:11.5px}
 .canal svg.i{width:12px;height:12px}
 
-.a-kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
-.a-kp button{text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;font-family:inherit;color:var(--ink)}
-.a-kp button:hover{border-color:#9db4d8}
-.a-kp button.on{border-color:var(--navy2);box-shadow:inset 0 0 0 1px var(--navy2)}
-.a-kp b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.a-kp span{font-size:12px;color:var(--muted)}
-.a-ren{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-left:4px solid var(--amber);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:13px}
 .a-wrap{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
 .a-tab{background:#fff;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
 .a-tab .scr{overflow-x:auto}
@@ -108,7 +98,6 @@
 @media(max-width:900px){
   .a-wrap{grid-template-columns:1fr}
   .a-pane{display:none}
-  .a-kp{grid-template-columns:1fr 1fr}
 }
 @media(max-width:700px){
   .a-tab table{min-width:0}
@@ -116,18 +105,18 @@
   .a-tab td small.mob{display:block}
   .a-tab td small.est-s{display:none}
   .a-tab td .cu{max-width:none;white-space:normal}
-  .srch2{max-width:none;flex-basis:100%}
   .cartera .hm{display:none}
   .dl2{grid-template-columns:1fr;gap:0}.dl2 dd{margin-bottom:6px}
-  .ph .btn{width:100%}
 }
 /* gerencia solo consulta */
 body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tarea"]{display:none!important}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
+<link rel="stylesheet" href="mer-paginas.css?v=3241">
+<script src="mer-paginas.js?v=3241"></script>
 </head>
-<body class="mk">
+<body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
@@ -207,6 +196,8 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     else x = [e || '—', 't-gris'];
     return '<span class="tag ' + x[1] + '">' + esc(x[0]) + '</span>';
   }
+  function tono(d) { return { enviada: d.tipo === 'contrato' ? 'ojo' : 'info', aceptada: 'ok', firmada: 'ok', rechazada: 'mal', vencida: 'mal' }[d.ef] || 'gris'; }
+  function hojaD(d) { return MP.hoja(tono(d), MK.ic(d.tipo === 'contrato' ? 'contrato' : d.tipo === 'propuesta' ? 'documento' : 'clip', 15)); }
   function icD(d, s) { return '<span class="ico-d' + (d.tipo === 'contrato' ? ' c' : '') + '">' + MK.ic(d.tipo === 'contrato' ? 'contrato' : d.tipo === 'propuesta' ? 'documento' : 'clip', s || 16) + '</span>'; }
   function titulo(d) { return d.nombre + (d.version > 1 ? ' · v' + d.version : ''); }
   function canalTx(c) { return c === 'whatsapp' ? ['WhatsApp', 'whatsapp'] : c === 'correo' ? ['Correo', 'correo'] : c === 'mano' ? ['En mano', 'persona'] : c ? [c, 'enlace'] : null; }
@@ -259,9 +250,10 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
   /* ─────────── pintar ─────────── */
   function pintar() {
     var m = $('main');
-    m.innerHTML = '<div class="ph"><div><h1>Propuestas y contratos</h1><p>Todos los documentos comerciales: versiones, envíos, firmas, vencimientos y renovaciones.</p></div><div class="sp"></div>' +
+    m.innerHTML = '<div class="mp-cab"><div class="ph"><div><h1>Propuestas y contratos ' + MP.duda('docs') + '</h1></div><div class="mp-tabs" id="ch-tipo"></div><div class="sp"></div>' +
       '<button class="btn pri" id="bt-nuevo">' + MK.ic('mas', 15) + ' Registrar documento</button></div>' +
-      '<div id="kp"></div><div id="tools"></div><div id="ren"></div>' +
+      MP.nota('docs', '<p>Todos los documentos comerciales: versiones, envíos, firmas, vencimientos y renovaciones.</p>') +
+      '<div class="mp-et">Para hoy · toque uno para ver esos documentos</div><div id="kp"></div><div id="ren"></div></div><div id="tools"></div>' +
       '<div class="a-wrap"><div class="a-tab"><div class="scr" id="tabla"></div></div><aside class="a-pane" id="pane"></aside></div>' +
       '<div id="cartera"></div>';
     $('bt-nuevo').onclick = function () { hojaNuevo(); };
@@ -277,10 +269,10 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     var fir = vivos.filter(function (d) { return d.tipo === 'contrato' && d.ef === 'enviada'; });
     var ren = renov();
     var tot = esp.reduce(function (s, d) { return s + (Number(info(d).valor) || 0); }, 0);
-    var kp = [['espera', esp.length, 'Esperando respuesta · ' + MK.dinero(tot, true) + ' al mes en la calle'], ['semana', sem.length, 'Vencen en 7 días · propuestas por recordar'],
-      ['firma', fir.length, 'Contratos para firma · entregados, sin firmar'], ['ren', ren.length, 'Renovaciones ' + diasRen() + ' días · contratos de la cartera']];
-    $('kp').innerHTML = '<div class="a-kp">' + kp.map(function (k) {
-      return '<button data-kp="' + k[0] + '" class="' + (F.estado === k[0] ? 'on' : '') + '"><b>' + k[1] + '</b><span>' + esc(k[2]) + '</span></button>';
+    var kp = [['espera', esp.length, 'Esperando respuesta', MK.dinero(tot, true) + ' al mes en la calle'], ['semana', sem.length, 'Vencen en 7 días', 'propuestas por recordar', 1],
+      ['firma', fir.length, 'Contratos para firma', 'entregados, sin firmar'], ['ren', ren.length, 'Renovaciones ' + diasRen() + ' días', 'contratos de la cartera']];
+    $('kp').innerHTML = '<div class="mp-cu">' + kp.map(function (k) {
+      return '<button type="button" data-kp="' + k[0] + '" class="' + (F.estado === k[0] ? 'on' : '') + (k[4] && k[1] ? ' rj' : '') + '"><b>' + k[1] + '</b><span>' + esc(k[2]) + '</span><small>' + esc(k[3]) + '</small></button>';
     }).join('') + '</div>';
     [].forEach.call($('kp').querySelectorAll('button'), function (b) {
       b.onclick = function () {
@@ -294,18 +286,19 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     var b = base(); function n(e) { return b.filter(function (d) { return pasaEstado(d, e); }).length; }
     var est = [['todos', 'Todos'], ['borrador', 'Borradores'], ['env', 'Enviadas'], ['firm', 'Aceptadas / firmadas'], ['rechazada', 'Rechazadas'], ['vencida', 'Vencidas'], ['pronto', 'Vencen pronto']];
     var extra = { espera: 'Esperando respuesta', semana: 'Vencen en 7 días', firma: 'Contratos para firma' };
-    var t = $('tools'), foco = document.activeElement && document.activeElement.id === 'q', pos = foco ? document.activeElement.selectionStart : 0;
-    t.innerHTML = '<div class="tools"><label class="srch2">' + MK.ic('buscar', 15) + '<input id="q" placeholder="Buscar documento, cuenta o contacto…" value="' + esc(F.q) + '" autocomplete="off"></label>' +
-      '<div class="chips" id="ch-tipo">' + [['todo', 'Todo'], ['propuesta', 'Propuestas'], ['contrato', 'Contratos'], ['otros', 'Otros documentos']].map(function (x) {
-        return '<button class="chip ' + (F.tipo === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<span class="sp"></span><label class="chk small"><input type="checkbox" id="ant"' + (F.ant ? ' checked' : '') + '> Ver versiones anteriores</label></div>' +
-      '<div class="chips" id="ch-est" style="margin-bottom:12px">' + est.map(function (x) {
+    var t = $('tools'), foco = document.activeElement && document.activeElement.id === 'q', pos = foco ? document.activeElement.selectionStart : 0, corrido = $('ch-est') ? $('ch-est').scrollLeft : 0;
+    t.innerHTML = '<label class="mp-bus">' + MK.ic('buscar', 17) + '<input id="q" placeholder="Buscar documento, cuenta o contacto…" value="' + esc(F.q) + '" autocomplete="off"></label>' +
+      '<div class="chips" id="ch-est">' + est.map(function (x) {
         return '<button class="chip ' + (F.estado === x[0] ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + ' <span class="c">' + n(x[0]) + '</span></button>'; }).join('') +
-      (extra[F.estado] ? '<button class="chip on" data-v="todos">' + extra[F.estado] + ' <span class="c">' + n(F.estado) + '</span> ✕</button>' : '') + '</div>';
+      (extra[F.estado] ? '<button class="chip on" data-v="todos">' + extra[F.estado] + ' <span class="c">' + n(F.estado) + '</span> ' + MK.ic('x', 13) + '</button>' : '') +
+      '<label class="chk"><input type="checkbox" id="ant"' + (F.ant ? ' checked' : '') + '> Ver versiones anteriores</label></div>';
+    $('ch-tipo').innerHTML = [['todo', 'Todo'], ['propuesta', 'Propuestas'], ['contrato', 'Contratos'], ['otros', 'Otros documentos']].map(function (x) {
+      return '<button type="button" class="' + (F.tipo === x[0] ? 'on' : '') + '" aria-pressed="' + (F.tipo === x[0]) + '" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+    if ($('ch-est').scrollWidth > $('ch-est').clientWidth) $('ch-est').scrollLeft = corrido;
     var q = $('q'); q.oninput = function () { F.q = q.value.trim(); pintarTools(); pintarTabla(); };
     if (foco) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) {} }
     $('ant').onchange = function () { F.ant = this.checked; pintarTools(); pintarTabla(); };
-    [].forEach.call(t.querySelectorAll('#ch-tipo .chip'), function (c) { c.onclick = function () { F.tipo = c.getAttribute('data-v'); pintarTools(); pintarTabla(); }; });
+    [].forEach.call($('ch-tipo').querySelectorAll('button'), function (c) { c.onclick = function () { F.tipo = c.getAttribute('data-v'); pintarTools(); pintarTabla(); }; });
     [].forEach.call(t.querySelectorAll('#ch-est .chip'), function (c) { c.onclick = function () { F.estado = c.getAttribute('data-v'); pintarKp(); pintarTools(); pintarTabla(); }; });
     var r = renov().slice(0, 6);
     $('ren').innerHTML = r.length ? '<div class="a-ren">' + MK.ic('renovar', 16) + '<b>' + renov().length + ' contrato' + (renov().length > 1 ? 's' : '') + ' de la cartera vence' + (renov().length > 1 ? 'n' : '') + ' en ' + diasRen() + ' días o menos:</b>' +
@@ -318,7 +311,7 @@ body.solo-ver #bt-nuevo,body.solo-ver [data-r="msg"],body.solo-ver [data-r="tare
     if (!SEL && l.length && !esMovil()) { SEL = l[0].id; if (!noPane) pintarPane(); }
     el.innerHTML = '<table class="tb"><thead><tr><th>Documento</th><th>Estado</th><th class="hm">Enviado</th><th class="hm">Validez / vence</th><th class="r hm hm2">Valor</th></tr></thead><tbody>' +
       (l.length ? l.map(function (d) {
-        return '<tr data-id="' + esc(d.id) + '" class="' + (d.id === SEL ? 'sel' : '') + '"><td><div class="dcell">' + icD(d) + '<div style="min-width:0"><b>' + esc(titulo(d)) + '</b>' +
+        return '<tr data-id="' + esc(d.id) + '" class="' + (d.id === SEL ? 'sel' : '') + '"><td><div class="dcell">' + hojaD(d) + '<div style="min-width:0"><b>' + esc(titulo(d)) + '</b>' +
           '<small class="cu" title="' + esc(d.cuenta) + '">' + esc(d.cuenta || '—') + '</small>' +
           '<small class="mob">' + (d.enviadoEn && d.ef !== 'borrador' ? 'Enviado ' + MK.fechaCorta(fDia(d.enviadoEn)) : 'Sin enviar') + (d.validoHasta ? ' · vence ' + MK.fechaCorta(fDia(d.validoHasta)) : '') + '</small></div></div></td>' +
           '<td>' + tagE(d) + (d.deducido ? '<small class="est-s">sin registrar</small>' : d.anterior ? '<small class="est-s">versión anterior</small>' : '') + '</td>' +
