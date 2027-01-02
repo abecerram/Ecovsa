@@ -79,8 +79,8 @@ li{margin-bottom:6px}
 <link rel="stylesheet" href="documento.css">
 <script src="documento.js"></script>
 <!-- 3.252 · la firma del representante legal y el sello -->
-<link rel="stylesheet" href="firma-dibujada.css"><link rel="stylesheet" href="firma-digital.css"><style>@media screen and (max-width:700px){.sl-an{transform:scale(.58);transform-origin:50% 100%}}</style>
-<script src="qrcode.js"></script><script src="sello.js?v=3252"></script><script src="firma-dibujada.js"></script><script src="firma-digital.js"></script><script src="firma-documento.js?v=3252"></script>
+<link rel="stylesheet" href="firma-dibujada.css"><link rel="stylesheet" href="firma-digital.css"><link rel="stylesheet" href="firma-documento.css?v=3252"><style>@media screen and (max-width:700px){.sl-an{transform:scale(.58);transform-origin:50% 100%}.sl-li{transform:scale(.58)}}</style>
+<script src="qrcode.js"></script><script src="sello.js?v=3252"></script><script src="firma-dibujada.js"></script><script src="firma-digital.js?v=3252"></script><script src="firma-documento.js?v=3252"></script>
 </head>
 <body>
 
@@ -647,8 +647,9 @@ function pintar(p, r){
   if(n){ n.innerHTML=t.join(""); n.style.display=t.length?"":"none"; }
   /* 3.252 · la firma del representante legal y el sello */
   if(window.FIRMADOC){
-    FIRMADOC.pon(document.querySelector(".firmas .lin"), r&&r.firma, {hueco:document.querySelector(".firmas"), base:52, pie:document.querySelector("#hoja .pie")});
-    FIRMADOC.barra(r&&r.firma, {antes:document.querySelector(".db-wa"), aviso:n, docu:"Contrato "+(p["n contrato"]||"")+" para "+razonCliente(p).replace(/\.$/,"")+".", alFirmar:function(){ CAE=true; seguir(COD); }});
+    var pone=function(f){ FIRMADOC.pon(document.querySelector(".firmas .lin"), f, {hueco:document.querySelector(".firmas"), base:52, pie:document.querySelector("#hoja .pie"), hoja:$("hoja")}); };
+    pone(r&&r.firma);
+    FIRMADOC.barra(r&&r.firma, {hoja:$("hoja"), parrafos:true, pone:pone, antes:document.querySelector(".db-wa"), aviso:n, docu:"Contrato "+(p["n contrato"]||"")+" para "+razonCliente(p).replace(/\.$/,"")+".", alFirmar:function(){ CAE=true; seguir(COD); }});
     if(CAE){ CAE=false; setTimeout(FIRMADOC.cae,60); }
   }
 }

@@ -432,12 +432,26 @@ function pintar(r){
     : (r.servicioHoy!=="activo" ? "<div class='nota-p'>Hoy el servicio no está activo. El QR muestra el estado del día.</div>" : "");
   $("aviso").style.display="none"; $("app").style.display="block";
   /* 3.252 · la firma del representante legal y el sello */
-  if(window.FIRMADOC && r.firma && r.firma.estado==="firmada"){
-    var ct=document.querySelector(".cert"), en=ct.querySelector(".in"), pe=ct.querySelector(".pie"); ct.classList.add("cf");
-    FIRMADOC.pon(ct.querySelector(".firma"), r.firma, {base:30, dentro:7.5, pie:ct.querySelector(".baj"), como:"afterend"});
+  if(window.FIRMADOC) ponFirma(r.firma);
+  ajustar();
+  if(window.FIRMADOC && /^[12]$/.test(q("sellar")||"") && !MINI && r.estado==="VIGENTE") sellar(r);
+}
+/* 3.252 · la hoja con esa firma y ese sello */
+function ponFirma(f){
+  var ct=document.querySelector(".cert"), en=ct.querySelector(".in"), pe=ct.querySelector(".pie"), si=!!f && f.estado==="firmada"; ct.classList.toggle("cf",si); en.style.zoom="";
+  FIRMADOC.pon(ct.querySelector(".firma"), f, {hoja:ct, base:30, dentro:7.5, pie:ct.querySelector(".baj"), como:"afterend"});
+  if(si){
     for(var z=1; z>.82 && pe.offsetTop+pe.offsetHeight>1058; ) { z-=.02; en.style.zoom=z; }   /* la hoja es de una sola página: si no cabe, el contenido baja un poco de tamaño */
   }
-  ajustar();
+}
+/* 3.252 · quien llega desde Mercadeo con &sellar=1 escoge el lugar del sello. Esta hoja la abre también el cliente: lo de firmar se carga solo aquí, y el servidor decide quién puede */
+function sellar(r){
+  var L=["firma-dibujada","firma-digital"]; L.concat("firma-documento").forEach(function(n){ var c=document.createElement("link"); c.rel="stylesheet"; c.href=n+".css?v=3252"; document.head.appendChild(c); });
+  (function sigue(){ var n=L.shift(); if(n){ var s=document.createElement("script"); s.src=n+".js?v=3252"; s.onload=sigue; document.head.appendChild(s); return; }
+    FIRMADIG.api("api_firmasEstado",{tipo:"certServicio",ref:r.folio}).then(function(x){ if(!x.ok||!x.firma) return;
+      var n=$("nota"); n.insertAdjacentHTML("beforeend","<div class='nota-p' id='notaF' style='display:none'></div>"); ponFirma(x.firma);
+      FIRMADOC.barra(x.firma,{hoja:document.querySelector(".cert"), pone:ponFirma, antes:document.querySelector(".barra .db-pdf")||document.querySelector(".barra button"), aviso:$("notaF"), docu:"Certificado "+(r.numero||r.folio)+" para "+String(r.cliente.razonSocial||"").replace(/\.$/,"")+".", alFirmar:function(){ location.reload(); }});
+    },function(){}); })();
 }
 window.addEventListener("resize", ajustar);
 (function(){
