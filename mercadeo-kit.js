@@ -904,7 +904,7 @@
     var base = { saludo: tono === 'cercano' ? 'Hola' : (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'), hora: MK.ahoraHM(), asesor: (MK.usuario && MK.usuario.nombre) || '', firma: MK._firma || ((MK.base && MK.base.ajustes && MK.base.ajustes.firma) || ''), fecha: MK.fechaLarga(MK.hoy) };
     return String(texto || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null && v[k] !== '' ? v[k] : (base[k] != null ? base[k] : m); });
   };
-  /* 3.242 · la propuesta se firma antes de enviarla. Si ya está firmada (o el servidor todavía no lo pide), sigue de una vez */
+  /* 3.244 · la propuesta se firma antes de enviarla. Si ya está firmada (o el servidor todavía no lo pide), sigue de una vez */
   MK.conFirma = function (cod, fn) {
     return MK.api('api_propuesta', MK.pin, cod).then(function (r) {
       var f = r && r.ok && r.firma; if (!f || f.estado === 'firmada') return fn();

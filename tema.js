@@ -100,13 +100,13 @@
      apartado oculto), «Bloquear pantalla» y «Salir». */
   var ROLES = { admin: 'Administrador', gerente: 'Gerente', supervisor: 'Supervisor', mercadeo: 'Mercadeo', planta: 'Planta', cobros: 'Cobros', operador: 'Conductor', ingseguridad: 'Ingeniero de seguridad' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  /* 3.242 · «Mi perfil»: el cargo y la firma digital. Sus archivos se piden al abrirlo */
+  /* 3.244 · «Mi perfil»: el cargo y la firma digital. Sus archivos se piden al abrirlo */
   function miPerfil(o) {
     if (window.FIRMADIG) { FIRMADIG.perfil(o); return; }
     if (miPerfil.va) return; miPerfil.va = true;
     function js(u) { return new Promise(function (si, no) { var s = document.createElement('script'); s.src = u; s.onload = si; s.onerror = function () { s.remove(); no(); }; document.head.appendChild(s); }); }
     function css(u) { var n = u.split('?')[0]; if (document.querySelector('link[rel="stylesheet"][href^="' + n + '"]')) return Promise.resolve(); return new Promise(function (si, no) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; l.onload = si; l.onerror = function () { l.remove(); no(); }; document.head.appendChild(l); }); }
-    Promise.all([css('firma-dibujada.css?v=3233'), css('firma-digital.css?v=3242'), window.FIRMA ? null : js('firma-dibujada.js?v=3238')]).then(function () { return js('firma-digital.js?v=3242'); })
+    Promise.all([css('firma-dibujada.css?v=3233'), css('firma-digital.css?v=3244'), window.FIRMA ? null : js('firma-dibujada.js?v=3238')]).then(function () { return js('firma-digital.js?v=3244'); })
       .then(function () { miPerfil.va = false; FIRMADIG.perfil(o); }, function () { miPerfil.va = false; alert('No se pudo abrir tu perfil. Revisa la señal e inténtalo otra vez.'); });
   }
   function menuUsuario(ancla, usuario) {
