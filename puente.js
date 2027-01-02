@@ -403,18 +403,30 @@
     var c = lsJSON('pnt:cola', []);
     if (!c.length) return;
     procesando = true;
-    var item = c[0];
-    llamarServidor(item.fn, item.args, { id: item.id, esc: true }).then(function () {
-      var c2 = lsJSON('pnt:cola', []); c2.shift(); lsSet('pnt:cola', JSON.stringify(c2));
+    /* 3.254: con la sesión vencida o cerrada el servidor no guardó nada. Lo que esperaba sigue en la cola y sale con la
+       sesión nueva de la misma persona; nunca con la de otra. Antes se perdía. */
+    var i = 0; while (i < c.length && c[i].venc && llaveDe(c[i]) === c[i].venc) i++;
+    if (i >= c.length) { procesando = false; return; }
+    var item = c[i], args = item.args, llave = llaveDe(item), sin = function (f) { var k = lsJSON('pnt:cola', []).filter(function (x) { if (x.id !== item.id) return true; return f ? f(x) : false; }); lsSet('pnt:cola', JSON.stringify(k)); };
+    if (llave && llave !== args[0]) args = [llave].concat(args.slice(1));
+    llamarServidor(item.fn, args, { id: item.id, esc: true }).then(function (r) {
+      if (r && r.ok === false && (r.requiereLogin || r.emergencia)) sin(function (x) { x.venc = llave || 'sin'; x.id = nuevoId(); return true; });
+      else sin();
       procesando = false; reloj.pintar(); procesarCola();
     }, function (err) {
       procesando = false;
       if (err.reintentable || err.mantenimiento) { reloj.pintar(); return; }   // sin respuesta o módulo apagado: se intenta luego
-      var c2 = lsJSON('pnt:cola', []); var malo = c2.shift(); lsSet('pnt:cola', JSON.stringify(c2));
+      var malo = item; sin();
       var f = lsJSON('pnt:fallidos', []); malo.error = err.message; f.push(malo);
       lsSet('pnt:fallidos', JSON.stringify(f.slice(-50)));
       reloj.pintar(); procesarCola();
     });
+  }
+  /* la sesión con que sale un guardado: la de ahora, si es de la misma persona */
+  function llaveDe(x) {
+    var a = x.args && typeof x.args[0] === 'string' ? x.args[0] : '', p = a.split('.'); if (p[0] !== 's1' || p.length !== 5) return x.venc ? 'sin' : '';
+    var h = lsGet('ecovsa_pin') || ''; try { h = JSON.parse(h); } catch (e) {} var q = String(h || '').split('.');
+    return q[0] === 's1' && q[1] === p[1] && parseInt(q[2], 36) > parseInt(p[2], 36) ? String(h) : a;
   }
 
   /* ─────────────── reloj traslúcido ─────────────── */
@@ -574,6 +586,8 @@
 
     function tapa(info) {
       if (!document.body) return;
+      /* 3.254: con la entrada cerrada, las dos puertas quedan a la vista para que entre quien administra */
+      if (info.cierre && (/Configuracion\.html$/.test(location.pathname) || (/(\/|index\.html)$/.test(location.pathname) && !pin()))) return;
       if (!tapaEl) {
         tapaEl = document.createElement('div');
         tapaEl.id = 'pnt-mant';
@@ -591,11 +605,13 @@
       var cola = lsJSON('pnt:cola', []).length;
       tapaEl.innerHTML = '<div style="background:#fff;color:#0f2140;border-radius:16px;max-width:420px;width:100%;padding:28px 24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.3)">' +
         EMBLEMA +
-        '<div style="font-size:19px;font-weight:800;line-height:1.25">' + e(titulo) + ' está en mantenimiento</div>' +
+        '<div style="font-size:19px;font-weight:800;line-height:1.25">' + e(info.cabeza || titulo + ' está en mantenimiento') + '</div>' +
         (msj ? '<div style="font-size:14px;color:#3d4a60;margin-top:8px;line-height:1.45">' + e(msj) + '</div>' : '') +
         (info.regreso ? '<div style="font-size:14px;font-weight:700;color:#14306b;margin-top:10px">Vuelve: ' + e(info.regreso) + '</div>' : '') +
-        (cola ? '<div style="font-size:12.5px;color:#667489;margin-top:10px">Lo que estabas guardando quedó en espera y se enviará solo cuando vuelva.</div>' : '') +
-        '<button type="button" data-a="lobby" style="margin-top:18px;border:0;border-radius:10px;background:#14306b;color:#fff;font:700 14px Archivo,system-ui,sans-serif;padding:11px 18px;cursor:pointer">Volver a los módulos</button>' +
+        (cola && !info.emergencia ? '<div style="font-size:12.5px;color:#667489;margin-top:10px">Lo que estabas guardando quedó en espera y se enviará solo cuando vuelva.</div>' : '') +
+        '<button type="button" data-a="' + (info.cierre && !info.emergencia ? 'cargar' : 'lobby') + '" style="margin-top:18px;border:0;border-radius:10px;background:#14306b;color:#fff;font:700 14px Archivo,system-ui,sans-serif;padding:11px 18px;cursor:pointer">' + (info.cierre && !info.emergencia ? 'Volver a intentar' : 'Volver a los módulos') + '</button>' +
+        /* 3.254: cierre de emergencia. Quien administra entra por el SOC, con su contraseña */
+        (info.emergencia ? '<div style="margin-top:14px"><a href="Configuracion.html" style="font-size:13.5px;font-weight:600;color:#14306b">Soy administrador</a></div>' : '') +
         '</div>';
       tapaEl.onclick = function (ev) { var a = ev.target.getAttribute && ev.target.getAttribute('data-a'); if (a === 'lobby') location.href = 'index.html'; if (a === 'cargar') location.reload(); };
       quitarPastilla();
