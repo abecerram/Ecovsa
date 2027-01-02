@@ -14,19 +14,6 @@
 <style>
 /* ── Reportes · opción B «Catálogo de reportes» ── */
 .sysbar .srch{min-width:0}  /* la barra del kit se desborda a 390 px sin esto */
-.cat{display:grid;grid-template-columns:268px minmax(0,1fr);gap:16px;align-items:start}
-.lista{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;position:sticky;top:72px;max-height:calc(100vh - 88px);overflow:auto}
-.lista .g{font-size:10.5px;font-weight:700;letter-spacing:1px;color:var(--muted2);padding:10px 10px 4px}
-.lista a{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border-radius:9px;color:var(--ink);cursor:pointer}
-.lista a svg{margin-top:1px;color:#46546b}
-.lista a:hover{background:var(--hover)}
-.lista a.on{background:#eaf0fa}
-.lista a.on svg{color:var(--navy2)}
-.lista a b{display:block;font-weight:600;font-size:13px}
-.lista a small{display:block;color:var(--muted);font-size:11.5px;line-height:1.3}
-.lista .bus{margin:4px 4px 6px;width:calc(100% - 8px)}
-.lista .nada{padding:6px 10px 8px;font-size:12px;color:var(--muted)}
-.selm{display:none;margin-bottom:12px}
 .rep{min-width:0}
 .rep .cab{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .rep .cab .tt{flex:1;min-width:200px}
@@ -82,7 +69,6 @@
 .guard b{font-weight:700}
 .solo-imp{display:none}
 @media(max-width:1180px){.mini{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
-@media(max-width:900px){.cat{grid-template-columns:minmax(0,1fr)}.lista{display:none}.selm{display:block}}
 @media(max-width:600px){
   .mini{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .rep.card{padding:14px 12px}
@@ -96,13 +82,12 @@
 @media print{
   @page{size:A4;margin:14mm 12mm}
   body.mk{background:#fff;font-size:12px}
-  .lista,.selm,.no-imp,.toast,#hoja,.ph{display:none!important}
-  .cat{display:block}
+  .mp-cab,.no-imp,.toast,#hoja{display:none!important}
   .rep.card{border:0;padding:0}
   .solo-imp{display:flex;align-items:flex-end;gap:12px;border-bottom:2px solid var(--navy);padding-bottom:8px;margin-bottom:12px}
   .solo-imp b{font-size:15px;letter-spacing:2px;color:var(--navy)}
   .solo-imp span{font-size:11px;color:var(--muted);margin-left:auto;text-align:right}
-  .rep .como{background:#fff}
+  .mp .rep .como,.mp .rep .como[hidden]{display:block!important;background:#fff}
   .tbw{overflow:visible;border:1px solid var(--line)}
   .tb tbody tr:hover td{background:none}
   .tb tr{page-break-inside:avoid}
@@ -114,8 +99,10 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
+<link rel="stylesheet" href="mer-paginas.css?v=3242">
+<script src="mer-paginas.js?v=3242"></script>
 </head>
-<body class="mk">
+<body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
@@ -700,43 +687,37 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
 
   /* ═══ Pintar ═══ */
   function guardados() { var g = (D && D.guardados) || (MK.base && MK.base.ajustes && MK.base.ajustes.reportesGuardados) || []; return Array.isArray(g) ? g : []; }
-  function pintarLista() {
-    var el = document.getElementById('rLista'); if (!el) return;
-    var q = (document.getElementById('rBus') || {}).value || '';
-    var gs = guardados();
-    var h = '<input class="in bus" id="rBus" placeholder="Buscar reporte…" value="' + MK.esc(q) + '" autocomplete="off">';
+  /* 3.242 · los grupos van en pestañas junto al título y sus reportes en cuadros debajo; el reporte ocupa todo el ancho */
+  var GR = '', BUS = '';
+  function grupos() {
+    var g = [], a = null, solo = document.body.classList.contains('solo-ver');
     CAT.forEach(function (c) {
-      if (c.g) { h += '<div class="g">' + c.g + '</div>'; return; }
-      h += '<a class="' + (!ST.guardado && ST.rep === c.id ? 'on' : '') + '" data-r="' + c.id + '" data-n="' + MK.esc((c.n + ' ' + c.d).toLowerCase()) + '">' + MK.ic(c.i, 16) + '<span><b>' + MK.esc(c.n) + '</b><small>' + MK.esc(c.d) + '</small></span></a>';
+      if (c.g) { g.push(a = { n: cap(c.g.toLowerCase()), l: [] }); return; }
+      a.l.push({ k: 'r:' + c.id, n: c.n, d: c.d, on: !ST.guardado && ST.rep === c.id });
     });
-    h += '<div class="g">GUARDADOS</div>';
-    if (!gs.length) h += '<div class="nada">Aún no hay reportes guardados. ' + (document.body.classList.contains('solo-ver') ? 'Los guarda mercadeo o administración.' : 'Abre uno, ajusta el periodo y los filtros y toca «Guardar como…».') + '</div>';
-    gs.forEach(function (g) {
-      var c = catDe(g.reporte) || {};
-      h += '<a class="' + (ST.guardado === g.id ? 'on' : '') + '" data-g="' + MK.esc(g.id) + '" data-n="' + MK.esc(((g.nombre || '') + ' ' + (c.n || '')).toLowerCase()) + '">' + MK.ic('estrella', 16) + '<span><b>' + MK.esc(g.nombre) + '</b><small>' + MK.esc((c.n || '') + ' · ' + descPer(g.periodo || {}) + (g.por ? ' · ' + g.por : '')) + '</small></span></a>';
+    g.push({ n: 'Guardados', nada: 'Aún no hay reportes guardados. ' + (solo ? 'Los guarda mercadeo o administración.' : 'Abre uno, ajusta el periodo y los filtros y toca «Guardar como…».'), l: guardados().map(function (x) {
+      var c = catDe(x.reporte) || {}; return { k: 'g:' + x.id, n: x.nombre, d: (c.n || '') + ' · ' + descPer(x.periodo || {}) + (x.por ? ' · ' + x.por : ''), on: ST.guardado === x.id };
+    }) });
+    return g;
+  }
+  function pintarLista() {
+    var t = document.getElementById('rGr'), el = document.getElementById('rLista'); if (!el) return;
+    var G = grupos(), q = llano(BUS), x = el.scrollLeft, L = [], nada = '';
+    if (!GR) GR = ST.guardado ? 'Guardados' : grupoDe(ST.rep);
+    t.innerHTML = G.map(function (g) { return '<button type="button"' + (!q && g.n === GR ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + ' data-gr="' + g.n + '">' + g.n + (g.nada && g.l.length ? '<span class="cnt">' + g.l.length + '</span>' : '') + '</button>'; }).join('');
+    G.forEach(function (g) {
+      if (q) L = L.concat(g.l.filter(function (r) { return llano(g.n + ' ' + r.n + ' ' + r.d).indexOf(q) >= 0; }));
+      else if (g.n === GR) { L = g.l; nada = g.nada; }
     });
-    el.innerHTML = h;
-    var b = document.getElementById('rBus');
-    b.oninput = function () { filtrarLista(b.value); };
-    if (q) filtrarLista(q);
-    [].forEach.call(el.querySelectorAll('a[data-r]'), function (a) { a.onclick = function () { abrirReporte(a.getAttribute('data-r')); }; });
-    [].forEach.call(el.querySelectorAll('a[data-g]'), function (a) { a.onclick = function () { abrirGuardado(a.getAttribute('data-g')); }; });
-    /* celular: la misma lista en un selector */
-    var sm = document.getElementById('rSelm');
-    if (sm) {
-      var o = '', abierto = false;
-      CAT.forEach(function (c) { if (c.g) { o += (abierto ? '</optgroup>' : '') + '<optgroup label="' + MK.esc(cap(c.g.toLowerCase())) + '">'; abierto = true; return; } o += '<option value="r:' + c.id + '"' + (!ST.guardado && ST.rep === c.id ? ' selected' : '') + '>' + MK.esc(c.n) + '</option>'; });
-      if (abierto) o += '</optgroup>';
-      if (gs.length) o += '<optgroup label="Guardados">' + gs.map(function (g) { return '<option value="g:' + MK.esc(g.id) + '"' + (ST.guardado === g.id ? ' selected' : '') + '>★ ' + MK.esc(g.nombre) + '</option>'; }).join('') + '</optgroup>';
-      sm.innerHTML = o;
-      sm.onchange = function () { var v = sm.value; if (v.indexOf('g:') === 0) abrirGuardado(v.slice(2)); else abrirReporte(v.slice(2)); };
-    }
+    el.innerHTML = L.length ? L.map(function (r) { return '<button type="button"' + (r.on ? ' class="on" aria-current="true"' : '') + ' data-rep="' + MK.esc(r.k) + '"><b>' + MK.esc(r.n) + '</b><small>' + MK.esc(r.d) + '</small></button>'; }).join('') : '<p>' + MK.esc(q ? 'Ningún reporte con ese nombre.' : nada) + '</p>';
+    el.scrollLeft = x;
+    [].forEach.call(t.children, function (b) { b.onclick = function () { GR = b.getAttribute('data-gr'); BUS = document.getElementById('rBus').value = ''; el.scrollLeft = 0; pintarLista(); }; });
+    [].forEach.call(el.querySelectorAll('[data-rep]'), function (b) { b.onclick = function () { var k = b.getAttribute('data-rep'); BUS = document.getElementById('rBus').value = ''; if (k.charAt(0) === 'g') abrirGuardado(k.slice(2)); else abrirReporte(k.slice(2)); }; });
+    var o = t.querySelector('.on'); if (o && t.scrollWidth > t.clientWidth) t.scrollLeft = o.offsetLeft - t.offsetLeft - 14;
   }
-  function filtrarLista(q) {
-    q = q.toLowerCase().trim(); var el = document.getElementById('rLista');
-    [].forEach.call(el.querySelectorAll('a'), function (a) { a.style.display = !q || a.getAttribute('data-n').indexOf(q) >= 0 ? '' : 'none'; });
-    [].forEach.call(el.querySelectorAll('.g'), function (g) { var n = g.nextElementSibling, vis = false; while (n && !n.classList.contains('g')) { if (n.tagName === 'A' && n.style.display !== 'none') vis = true; if (n.classList.contains('nada')) vis = !q; n = n.nextElementSibling; } g.style.display = vis ? '' : 'none'; });
-  }
+  function llano(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  /* la tarjeta abierta queda a la vista en el celular, donde la fila se desliza */
+  function verAbierta() { var el = document.getElementById('rLista'), o = el && el.querySelector('.on'); if (o && el.scrollWidth > el.clientWidth) el.scrollLeft = o.offsetLeft - el.offsetLeft - 14; }
   function ctrPeriodo(c) {
     if (c.sinPer) return '<span class="tag t-gris">No depende del periodo · datos de hoy</span>';
     var p = ST.per, r = rangoDe(p);
@@ -772,8 +753,9 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
     var el = document.getElementById('rRep'); if (!el) return;
     var c = catDe(ST.rep), g = ST.guardado ? guardados().filter(function (x) { return x.id === ST.guardado; })[0] : null;
     var rg = rangoDe(ST.per);
+    var duda = ERR || !D ? '' : MP.duda('como');
     var cab = '<div class="solo-imp"><b>ECOVSA</b><div><div style="font-weight:700">Reporte comercial · ' + MK.esc(g ? g.nombre : c.n) + '</div><div class="small">' + MK.esc(c.sinPer ? 'Datos al ' + MK.fechaLarga(MK.hoy) : rg.lab) + '</div></div><span>Generado el ' + MK.esc(MK.fechaLarga(MK.hoy)) + '<br>por ' + MK.esc((MK.usuario || {}).nombre || '') + '</span></div>' +
-      '<div class="cab"><div class="tt"><div class="gr">' + MK.esc(grupoDe(ST.rep)) + (g ? ' · guardado' : '') + '</div><h2>' + MK.esc(g ? g.nombre : c.n) + '</h2>' + (g ? '<div class="small muted">' + MK.esc(c.n + ' · ' + descPer(g.periodo || {})) + '</div>' : '') + '</div>' +
+      '<div class="cab"><div class="tt"><div class="gr">' + MK.esc(grupoDe(ST.rep)) + (g ? ' · guardado' : '') + '</div><h2>' + MK.esc(g ? g.nombre : c.n) + duda + '</h2>' + (g ? '<div class="small muted">' + MK.esc(c.n + ' · ' + descPer(g.periodo || {})) + '</div>' : '') + '</div>' +
       '<div class="row w no-imp"><button class="btn sm" id="rCsv">' + MK.ic('bajar', 15) + 'Exportar CSV</button><button class="btn sm" id="rImp">' + MK.ic('imprimir', 15) + 'Imprimir</button>' +
       (g ? '<button class="btn sm" id="rAct"' + (cambioGuardado(g) ? '' : ' disabled') + '>' + MK.ic('check', 15) + 'Actualizar guardado</button><button class="btn sm gh" id="rQuitar" title="Quitar de guardados">' + MK.ic('basura', 15) + 'Quitar</button>' : '') +
       '<button class="btn sm pri" id="rGuardar">' + MK.ic('estrella', 15) + 'Guardar como…</button></div></div>';
@@ -785,7 +767,7 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
     var r;
     try { r = REP[ST.rep](); } catch (e) { console.error(e); el.innerHTML = cab + ctr + '<div class="aviso rj">No se pudo armar este reporte: ' + MK.esc(e.message) + '</div>'; activarCab(); activarPeriodo(); return; }
     var n = r.kpis.length, cols = r.cols || Math.min(n, 5);
-    var h = cab + '<div class="como">' + r.como + '</div>' + ctr;
+    var h = cab + MP.nota('como', r.como).replace('mp-nota', 'mp-nota como') + ctr;
     if (n) h += '<div class="mini" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + r.kpis.map(function (k) { return '<div class="m"><span>' + MK.esc(k[0]) + '</span><b' + (String(k[1]).length > 16 ? ' style="font-size:15px;line-height:1.55"' : '') + ' title="' + MK.esc(String(k[1]).replace(/<[^>]+>/g, '')) + '">' + k[1] + '</b>' + (k[2] ? '<span>' + k[2] + '</span>' : '') + '</div>'; }).join('') + '</div>';
     CHART = r.chart || null;
     h += (r.chart ? (r.ley || '') + '<div class="ch" id="chR"></div>' : '') + (r.extra || '');
@@ -810,18 +792,18 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
 
   function abrirReporte(id) {
     if (!catDe(id)) id = 'resumen';
+    GR = '';
     var antes = ST.rep; ST.rep = id;
     if (ST.guardado) { ST.guardado = ''; }
     if (antes !== id) CHART = null;
-    pintar(); asegurarApoyo();
-    if (innerWidth < 900) { var r = document.getElementById('rRep'); if (r) r.scrollIntoView({ block: 'start' }); }
+    pintar(); verAbierta(); asegurarApoyo();
   }
   function abrirGuardado(gid) {
     var g = guardados().filter(function (x) { return x.id === gid; })[0]; if (!g) { abrirReporte(ST.rep); return; }
-    ST.guardado = g.id; ST.rep = catDe(g.reporte) ? g.reporte : 'resumen';
+    GR = ''; ST.guardado = g.id; ST.rep = catDe(g.reporte) ? g.reporte : 'resumen';
     ST.per = JSON.parse(JSON.stringify(normPer(g.periodo)));
     ST.filtros[ST.rep] = JSON.parse(JSON.stringify(normFil(g.filtros)));
-    pintar(); cargar();
+    pintar(); verAbierta(); cargar();
   }
 
   /* ═══ Guardados (ajuste 'reportesGuardados') ═══ */
@@ -849,7 +831,7 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
       if (guardados().some(function (x) { return String(x.nombre).toLowerCase() === n.toLowerCase(); })) { document.getElementById('gMsg').textContent = 'Ya hay un guardado con ese nombre.'; return; }
       var g = { id: 'RG-' + Date.now().toString(36).toUpperCase(), nombre: n, reporte: ST.rep, periodo: normPer(ST.per), filtros: normFil(ST.filtros[ST.rep]), por: (MK.usuario || {}).nombre || '', creado: MK.hoy };
       var lista = guardados().concat([g]);
-      grabarGuardados(lista, this, function () { MK.cerrarHoja(); ST.guardado = g.id; pintar(); MK.aviso('Guardado en «Guardados»'); });
+      grabarGuardados(lista, this, function () { MK.cerrarHoja(); ST.guardado = g.id; GR = ''; pintar(); verAbierta(); MK.aviso('Guardado en «Guardados»'); });
     };
   }
   function actualizarGuardado(btn) {
@@ -859,7 +841,7 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
   function quitarGuardado() {
     var g = guardados().filter(function (x) { return x.id === ST.guardado; })[0]; if (!g) return;
     MK.confirmar('«' + g.nombre + '» sale de la lista de guardados. El reporte sigue disponible en el catálogo.', function () {
-      grabarGuardados(guardados().filter(function (x) { return x.id !== g.id; }), null, function () { ST.guardado = ''; pintar(); MK.aviso('Guardado quitado'); });
+      grabarGuardados(guardados().filter(function (x) { return x.id !== g.id; }), null, function () { ST.guardado = ''; GR = ''; pintar(); MK.aviso('Guardado quitado'); });
     }, { titulo: 'Quitar de guardados', boton: 'Quitar', peligro: true });
   }
 
@@ -887,13 +869,15 @@ body.solo-ver #rGuardar,body.solo-ver #rAct,body.solo-ver #rQuitar{display:none!
   MK.iniciar('reportes', function (base) {
     if (base && base.usuario && base.usuario.rol === 'gerente') document.body.classList.add('solo-ver');
     document.getElementById('main').innerHTML =
-      '<div class="ph"><div><h1>Reportes</h1><p>Conversión, ciclo de venta, pronóstico, pérdidas, origen de los clientes y la cartera. Datos al ' + MK.esc(MK.fechaLarga(MK.hoy)) + '.</p></div></div>' +
-      '<select class="sel selm" id="rSelm" aria-label="Reporte"></select>' +
-      '<div class="cat"><nav class="lista" id="rLista" aria-label="Catálogo de reportes"></nav><section class="card rep" id="rRep"></section></div>';
+      '<div class="mp-cab"><div class="ph"><div><h1>Reportes ' + MP.duda('rep') + '</h1></div><div class="mp-tabs" id="rGr" role="group" aria-label="Grupos de reportes"></div><div class="sp"></div>' +
+      '<label class="mp-bus mp-rb">' + MK.ic('buscar', 15) + '<input id="rBus" placeholder="Buscar reporte" aria-label="Buscar reporte" autocomplete="off"></label></div>' +
+      MP.nota('rep', 'Conversión, ciclo de venta, pronóstico, pérdidas, origen de los clientes y la cartera. Datos al ' + MK.esc(MK.fechaLarga(MK.hoy)) + '.') +
+      '<nav class="mp-rs" id="rLista" aria-label="Reportes"></nav></div><section class="card rep" id="rRep"></section>';
+    document.getElementById('rBus').oninput = function () { BUS = this.value; pintarLista(); };
     var h = decodeURIComponent((location.hash || '').slice(1));
     var gi = h.indexOf('g=') === 0 ? h.slice(2) : '';
     if (!gi && catDe(h)) ST.rep = h;
-    pintar(); cargar();
+    pintar(); verAbierta(); cargar();
     if (gi) { var t = setInterval(function () { if (D) { clearInterval(t); abrirGuardado(gi); } }, 120); setTimeout(function () { clearInterval(t); }, 15000); }
   });
   window.addEventListener('mk:cambio', function () { RKEY = ''; OPS = null; CLI = null; ACT = {}; cargar(); });
