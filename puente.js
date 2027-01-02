@@ -341,8 +341,10 @@
   var guardando = 0;   /* 3.225 · guardados en camino */
   function ejecutar(fn, args, ok, fail, uo) {
     var esMes = fn === 'api_planMes' && (args[2] === 'armar' || args[2] === 'aplicar');
-    var esEsc = CONFIG.escritura.test(fn) || (esMes && args[2] === 'aplicar');
-    var usaCopia = !esMes && !esEsc && !CONFIG.sinCopia.test(fn);
+    /* 3.242 · la firma y la contraseña nunca quedan en el equipo: ni copia ni cola, aunque la página diga otra cosa */
+    var firma = /^api_(miFirma|miFirmaGuardar|firmarPropuesta|propuesta|enlacePropuesta)$/.test(fn) || (fn === 'api_inspeccionMensual' && !!args[2] && !!(args[2].clave || args[2].firma));
+    var esEsc = CONFIG.escritura.test(fn) || fn === 'api_firmarPropuesta' || (esMes && args[2] === 'aplicar');
+    var usaCopia = !esMes && !esEsc && !firma && !CONFIG.sinCopia.test(fn);
     var clave = usaCopia ? claveCopia(fn, args) : null;
     var copia = usaCopia ? leerCopia(clave) : null;
     var entregado = null;
@@ -370,7 +372,7 @@
       reloj.fin(false, err.message, copia ? copia.t : null);
       /* api 3.14: módulo en mantenimiento → se tapa la pantalla; un guardado queda en espera */
       if (err.mantenimiento) {
-        if (esEsc && !esMes && !CONFIG.sinCola.test(fn)) {
+        if (esEsc && !esMes && !firma && !CONFIG.sinCola.test(fn)) {
           encolar(fn, args, id);
           mant.tapa(err.mantenimiento);
           entregarError(fail, new Error('El módulo está en mantenimiento: lo que guardaste quedó en espera y se enviará solo cuando vuelva.'), uo, fn);
@@ -378,7 +380,7 @@
         }
         mant.tapa(err.mantenimiento);
       }
-      if (esEsc && !esMes && err.reintentable && !CONFIG.sinCola.test(fn)) {
+      if (esEsc && !esMes && !firma && err.reintentable && !CONFIG.sinCola.test(fn)) {
         encolar(fn, args, id);
         entregarError(fail, new Error('Sin conexión: el guardado quedó en cola y se enviará solo al volver la señal. No lo vuelvas a enviar.'), uo, fn);
         return;
