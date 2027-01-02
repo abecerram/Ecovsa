@@ -430,7 +430,7 @@
       if (p.accion === 'captura' && MK.usuario && MK.usuario.rol === 'gerente') return '';
       var href = p.f ? ' href="' + p.f + '"' : (p.accion === 'novedades' ? ' onclick="MK.novedades();return false"' : ' onclick="MK.captura();return false"');
       return '<a' + href + ' class="' + (p.id === pag ? 'on' : '') + '">' + MK.ic(p.i, 17) + MK.esc(p.n) + contador(p) + '</a>';
-    }).join('') + '<div class="pie">¿Buscas la pantalla anterior? <a href="Alta.html">Abrir Alta</a></div>' + botonOcultar();
+    }).join('') + botonOcultar();
   }
   /* api 3.75 · marco quieto, fundido corto y datos que entran suave (ver MK.suave y mercadeo-kit.css) */
   /* api 3.74 · base sin esperar, copias al instante y Cascada (ver MK.copia y cascadaAlEntrar) */
