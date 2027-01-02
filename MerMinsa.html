@@ -14,27 +14,20 @@
 <style>
 /* ── api 3.5 · Informe trimestral al MINSA (lo maneja Mercadeo) ── */
 .sysbar .srch{min-width:0}
-.sel{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.sel select{font:600 13.5px Archivo,sans-serif;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:#fff;color:var(--ink)}
-.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
-.kp>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.kp span{display:block;font-size:11.5px;font-weight:700;color:var(--muted)}.kp b{display:block;font-size:22px;margin-top:2px}
-.kp small{font-size:12px;color:var(--muted)}
 .enc{display:none}
 .tbm td,.tbm th{white-space:nowrap}
 .tbm td.est{white-space:normal;min-width:150px}
 .tbm td:nth-child(-n+2){white-space:normal;min-width:150px;max-width:240px}
-.tbm tr.fuera td{background:#fff8f7}
+.tbm tr.fuera td{background:color-mix(in srgb,var(--tm-rojo) 4%,var(--tm-tarjeta))}
 .tbm tfoot td{font-weight:800;border-top:2px solid var(--navy2)}
-.nt{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5}
-@media(max-width:820px){.kp{grid-template-columns:1fr 1fr}}
 @media print{
   @page{size:A4 landscape;margin:10mm}
-  .sysbar,.mnav,.ph .sp,.ph button,.sel,.no-imp{display:none!important}
+  .sysbar,.mnav,.mp-cab .ph,.mp-cab .mp-nota,.mp-cf,.no-imp{display:none!important}
+  .mp .mp-cab{padding:0;margin:0;border:0;background:none}
   .shell{display:block}.main{padding:0!important}
   .enc{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #0f2a57;padding-bottom:8px;margin-bottom:10px;font-size:11px}
   .enc b{font-size:14px;display:block}
-  .kp{margin:8px 0}.kp>div{padding:6px 10px}.kp b{font-size:16px}
+  .mp .mp-cu{margin:8px 0}.mp .mp-cu>div{min-height:0;padding:6px 10px}.mp .mp-cu b{font-size:16px}
   .card{border:0!important;box-shadow:none!important;padding:0!important}
   .tbw{overflow:visible!important}.tbm{font-size:10px}.tbm td,.tbm th{padding:4px 5px!important}
   .tbm tr.fuera td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -42,14 +35,16 @@
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
+<link rel="stylesheet" href="mer-paginas.css?v=3242">
+<script src="mer-paginas.js?v=3242"></script>
 </head>
-<body class="mk">
+<body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
 <script>
 (function () {
-  var E = MK.esc, N = MK.num, R = null, ANIO = 0, TRI = 0;
+  var E = MK.esc, N = MK.num, R = null, ANIO = 0, TRI = 0, PIDE = '';
   var MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   function nomMes(ym) { return MES[Number(ym.slice(5, 7)) - 1]; }
   function kg(v) { return v ? N(v, 1).replace(/\.0$/, '') : '—'; }
@@ -57,40 +52,49 @@
   function esqueleto() {
     var y = Number(MK.hoy.slice(0, 4)), anios = [y, y - 1, y - 2];
     document.getElementById('main').innerHTML =
-      '<div class="ph"><div><h1>Informe trimestral al MINSA</h1><p>Establecimientos atendidos, kilos por mes, visitas y frecuencia del trimestre. Sale de los recibos de recolección y de la situación de cada cliente.</p></div><div class="sp"></div>' +
-      '<div class="sel"><select id="m-a">' + anios.map(function (a) { return '<option' + (a === ANIO ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>' +
-      '<select id="m-t">' + [1, 2, 3, 4].map(function (t) { return '<option value="' + t + '"' + (t === TRI ? ' selected' : '') + '>' + t + '.º trimestre</option>'; }).join('') + '</select>' +
+      '<div class="mp-cab"><div class="ph"><div><h1>Informe al MINSA ' + MP.duda('minsa') + '</h1></div>' +
+      '<div class="mp-tabs" id="m-t" role="group" aria-label="Trimestre">' + ['Ene a mar', 'Abr a jun', 'Jul a sep', 'Oct a dic'].map(function (t, i) { return '<button type="button" data-t="' + (i + 1) + '">' + t + '</button>'; }).join('') + '</div><div class="sp"></div>' +
+      '<div class="mp-ac"><select id="m-a" aria-label="Año">' + anios.map(function (a) { return '<option' + (a === ANIO ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select>' +
       '<button class="btn sm" id="m-csv">' + MK.ic('bajar', 15) + 'Excel (CSV)</button><button class="btn sm pri" id="m-imp">' + MK.ic('imprimir', 15) + 'Imprimir</button></div></div>' +
+      MP.nota('minsa', '<p>Establecimientos atendidos, kilos por mes, visitas y frecuencia del trimestre. Sale de los recibos de recolección y de la situación de cada cliente.</p><p>Antes de enviarlo, compáralo con el formato oficial que pide el MINSA: aquí están los datos, el formato de entrega puede ser otro. Los establecimientos suspendidos o de baja aparecen con la fecha en que salieron, para que desde esa fecha no figuren como atendidos. El CSV se abre en Excel.</p>') +
+      '<div id="m-cifras"></div></div>' +
       '<div id="m-cuerpo"><div class="cargando">Armando el informe…</div></div>';
     document.getElementById('m-a').onchange = function () { ANIO = Number(this.value); cargar(); };
-    document.getElementById('m-t').onchange = function () { TRI = Number(this.value); cargar(); };
+    [].forEach.call(document.querySelectorAll('#m-t button'), function (b) { b.onclick = function () { TRI = Number(b.dataset.t); marcaTri(); cargar(); }; });
+    marcaTri();
     document.getElementById('m-imp').onclick = function () { window.print(); };
     document.getElementById('m-csv').onclick = csv;
   }
+  function marcaTri() {
+    var t = document.getElementById('m-t');
+    [].forEach.call(t.children, function (b) { var on = Number(b.dataset.t) === TRI; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = b.offsetLeft - t.offsetLeft - 14; });
+  }
   function cargar() {
+    var k = ANIO + '-' + TRI; PIDE = k;
     MK.cargando('m-cuerpo', 'Armando el informe…');
     MK.api('api_merInformeMinsa', MK.pin, ANIO, TRI).then(function (r) {
+      if (PIDE !== k) return;   /* ya se eligió otro trimestre */
       if (!r || !r.ok) { MK.error('m-cuerpo', (r && r.error) || 'No se pudo armar.'); return; }
       R = r; pintar();
-    }, function (e) { MK.error('m-cuerpo', 'Sin conexión: ' + e.message); });
+    }, function (e) { if (PIDE === k) MK.error('m-cuerpo', 'Sin conexión: ' + e.message); });
   }
   function pintar() {
     var F = R.filas, T = R.totales, em = R.empresa || {}, fuera = F.filter(function (f) { return f.fuera; }).length;
     var h = '<div class="enc"><div><b>' + E(em.razonSocial || 'ECOVSA') + '</b>RUC ' + E(em.ruc || '') + (em.dv ? ' DV ' + E(em.dv) : '') + ' · ' + E(em.resolucion || '') + '</div>' +
       '<div style="text-align:right">' + (R.formulario ? '<small style="display:block;font-size:9px;color:#555">' + E(R.formulario) + '</small>' : '') + '<b>Informe del ' + R.trimestre + '.º trimestre de ' + R.anio + '</b>' + E(MK.fechaCorta(R.desde)) + ' al ' + E(MK.fechaCorta(R.hasta)) + '</div></div>';
-    h += '<div class="kp"><div><span>Establecimientos</span><b class="num">' + T.establecimientos + '</b><small>' + (fuera ? fuera + ' salieron de servicio en el trimestre' : 'todos en servicio') + '</small></div>' +
+    h += '<div class="mp-cu fijo"><div><span>Establecimientos</span><b class="num">' + T.establecimientos + '</b><small>' + (fuera ? fuera + ' salieron de servicio en el trimestre' : 'todos en servicio') + '</small></div>' +
       '<div><span>Kilos recolectados</span><b class="num">' + N(T.kg) + '</b><small>' + R.meses.map(function (m, i) { return nomMes(m) + ' ' + N(F.reduce(function (a, f) { return a + f.kg[i]; }, 0)); }).join(' · ') + '</small></div>' +
       '<div><span>Visitas</span><b class="num">' + N(T.visitas) + '</b><small>recibos de recolección</small></div>' +
       '<div><span>Trimestre</span><b>' + R.trimestre + '.º · ' + R.anio + '</b><small>' + E(MK.fechaCorta(R.desde)) + ' al ' + E(MK.fechaCorta(R.hasta)) + '</small></div></div>';
-    h += '<div class="card"><div class="tbw"><table class="tb tbm"><thead><tr><th>Establecimiento</th><th>Razón social</th><th>RUC</th><th>Frecuencia</th>' +
+    document.getElementById('m-cifras').innerHTML = h;
+    h = '<div class="card"><div class="tbw"><table class="tb tbm"><thead><tr><th>Establecimiento</th><th>Razón social</th><th>RUC</th><th>Frecuencia</th>' +
       R.meses.map(function (m) { return '<th class="r">' + E(nomMes(m).slice(0, 3)) + ' kg</th>'; }).join('') + '<th class="r">Total kg</th><th class="r">Visitas</th><th>Estado</th></tr></thead><tbody>' +
       (F.length ? F.map(function (f) {
-        return '<tr' + (f.fuera ? ' class="fuera"' : '') + '><td><b>' + E(f.establecimiento) + '</b></td><td>' + E(f.razon || '—') + '</td><td>' + E(f.ruc || '—') + '</td><td>' + E(f.frecuencia || '—') + '</td>' +
+        return '<tr' + (f.fuera ? ' class="fuera"' : '') + '><td><div class="m-nm">' + MP.carpeta(f.fuera ? 'mal' : 'ok') + '<b>' + E(f.establecimiento) + '</b></div></td><td>' + E(f.razon || '—') + '</td><td>' + E(f.ruc || '—') + '</td><td>' + E(f.frecuencia || '—') + '</td>' +
           f.kg.map(function (v) { return '<td class="r num">' + kg(v) + '</td>'; }).join('') + '<td class="r num"><b>' + kg(f.total) + '</b></td><td class="r num">' + f.visitas + '</td><td class="est">' + (f.fuera ? '<span class="tag t-bad">' + E(f.estado) + '</span>' : E(f.estado)) + '</td></tr>';
       }).join('') : '<tr><td colspan="11">' + MK.vacio('Sin recolecciones en el trimestre.') + '</td></tr>') +
       '</tbody><tfoot><tr><td colspan="4">Total · ' + T.establecimientos + ' establecimientos</td>' + R.meses.map(function (m, i) { return '<td class="r num">' + N(F.reduce(function (a, f) { return a + f.kg[i]; }, 0)) + '</td>'; }).join('') +
-      '<td class="r num">' + N(T.kg) + '</td><td class="r num">' + N(T.visitas) + '</td><td></td></tr></tfoot></table></div>' +
-      '<div class="nt no-imp">Antes de enviarlo, compáralo con el formato oficial que pide el MINSA: aquí están los datos, el formato de entrega puede ser otro. Los establecimientos suspendidos o de baja aparecen con la fecha en que salieron, para que desde esa fecha no figuren como atendidos. El CSV se abre en Excel.</div></div>';
+      '<td class="r num">' + N(T.kg) + '</td><td class="r num">' + N(T.visitas) + '</td><td></td></tr></tfoot></table></div></div>';
     document.getElementById('m-cuerpo').innerHTML = h;
   }
   function csv() {
