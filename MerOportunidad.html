@@ -2375,8 +2375,9 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
     var l = D.contactos || [];
     return '<select autocomplete="off" class="sel" id="' + id + '">' + l.map(function (c) { var d = canal === 'correo' ? c.correo : (c.celular || c.telefono); return '<option value="' + E(c.nombre + (d ? ' · ' + d : '')) + '">' + E(c.nombre + (d ? ' · ' + d : '')) + '</option>'; }).join('') + '<option value="">Otro…</option></select>';
   }
-  function hojaEnvioDoc(doc) {
+  function hojaEnvioDoc(doc, conFirma) {
     if (!doc || GER) return;
+    if (doc.tipo === 'propuesta' && !conFirma) { MK.conFirma(COD, function () { hojaEnvioDoc(doc, true); }).catch(function () {}); return; }   // 3.244
     var h = MK.hoja('<h2>Anotar envío · ' + E(doc.nombre) + '</h2><p class="small muted">Queda en el historial del documento y en la línea de tiempo.</p>' +
       '<label class="lb">CANAL</label>' + MK.chips('canal', [['correo', IC('correo', 14) + ' Correo'], ['whatsapp', IC('whatsapp', 14) + ' WhatsApp'], ['entregado', 'En mano']], 'correo') +
       '<label class="lb" for="ev-a">ENVIADO A</label>' + selectContactos('ev-a', 'correo') +
@@ -2390,8 +2391,9 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
       MK.llamar('api_crmGuardarDocumento', MK.pin, d).then(function () { MK.ocupado(b, false); MK.cerrarHoja(); MK.aviso('Envío anotado'); MK.cambio({ tipo: 'documento' }); }, function () { MK.ocupado(b, false); });
     };
   }
-  function hojaEnvioPropuesta() {
+  function hojaEnvioPropuesta(conFirma) {
     if (GER) return;
+    if (conFirma !== true) { MK.conFirma(COD, function () { hojaEnvioPropuesta(true); }).catch(function () {}); return; }   // 3.244
     var props = (D.documentos || []).filter(function (d) { return d.tipo === 'propuesta' && d.estado !== 'firmada'; }).sort(function (a, b) { return String(b.creadoEn).localeCompare(String(a.creadoEn)); });
     var prev = props[0] || null, iA = ETAPAS.indexOf(OP.estado);
     var h = MK.hoja('<h2>Anotar que se envió la propuesta</h2><p class="small muted">Después de mandarla desde la propuesta imprimible (WhatsApp, correo o impresa), anótalo aquí: queda la versión con fecha, canal y vigencia.</p>' +

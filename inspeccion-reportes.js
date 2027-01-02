@@ -269,12 +269,22 @@
       V = paraFirma(L).filter(function (v) { return !p || v.placa === p; }); if (!V.length) { if (p) { toast('La del ' + p + ' cambió. Mírala otra vez.'); inmAbrir_(p, 1); } return; }
       var S = V.filter(function (v) { return hay(hojaDe(v.placa, L.mes)); })[0]; if (S) { toast('Hay algo sin guardar en la del ' + S.placa + '. Mírala antes de firmar.'); return inmAbrir_(S.placa); }
       una = V.length === 1;
-      FIRMA.pide({ titulo: una ? 'Firmar la inspección' : 'Firmar ' + V.length + ' inspecciones', sub: may(mesL(L.mes)) + ' de ' + L.mes.slice(0, 4) + ', coordinador de logística', docs: V.map(function (v) { return { t: v.placa, d: partes(v), c: v.porMarcar ? 'warn' : '' }; }), dice: una ? 'Revisaste esta hoja y autorizas que lleve tu firma. Queda con tu nombre, la fecha y la hora.' : 'Revisaste estas hojas y autorizas que lleven tu firma. Queda con tu nombre, la fecha y la hora en cada una.', boton: 'Autorizar y firmar' }, function (png, listo) {
-        llama('firmarMes', { mes: L.mes, hojas: V.map(function (v) { return { placa: v.placa, huella: v.huella }; }), firma: png }, function (r) {
-          var ficha = INM.ficha; listo(''); toast(r.firmadas === 1 ? 'Inspección firmada' : r.firmadas + ' inspecciones firmadas'); V.forEach(function (v) { var q = hojaDe(v.placa, L.mes); q.ins = null; q.gen++; }); if (INM.mes === L.mes) sinLista();
-          if (t()) { cierraSel(); INM.tras = ficha ? '' : L.mes; flPintar_(); arriba(); } else repinta();
-        }, function (r) { if (!r.cambio) return listo(r.error || 'Sin señal. No se sabe si quedó. Inténtalo otra vez: no firma doble.'); listo(''); toast(r.error); if (INM.mes === L.mes) sinLista(); if (!t()) return repinta(); if (INM.sel) inmAbrir_(INM.sel, 1); else pinta(); }, 1);
-      });
+      var O = { titulo: una ? 'Firmar la inspección' : 'Firmar ' + V.length + ' inspecciones', sub: may(mesL(L.mes)) + ' de ' + L.mes.slice(0, 4) + ', coordinador de logística', docs: V.map(function (v) { return { t: v.placa, d: partes(v), c: v.porMarcar ? 'warn' : '' }; }), dice: una ? 'Revisaste esta hoja y autorizas que lleve tu firma. Queda con tu nombre, la fecha y la hora.' : 'Revisaste estas hojas y autorizas que lleven tu firma. Queda con tu nombre, la fecha y la hora en cada una.', boton: 'Autorizar y firmar' };
+      /* con = lo que firma: el trazo de hoy, o la firma guardada y la contraseña */
+      var manda = function (con, bien, no) {
+        llama('firmarMes', Object.assign({ mes: L.mes, hojas: V.map(function (v) { return { placa: v.placa, huella: v.huella }; }) }, con), function (r) {
+          bien(function () {
+            var ficha = INM.ficha; toast(r.firmadas === 1 ? 'Inspección firmada' : r.firmadas + ' inspecciones firmadas'); V.forEach(function (v) { var q = hojaDe(v.placa, L.mes); q.ins = null; q.gen++; }); if (INM.mes === L.mes) sinLista();
+            if (t()) { cierraSel(); INM.tras = ficha ? '' : L.mes; flPintar_(); arriba(); } else repinta();
+          });
+        }, function (r) { no(r, function () { toast(r.error); if (INM.mes === L.mes) sinLista(); if (!t()) return repinta(); if (INM.sel) inmAbrir_(INM.sel, 1); else pinta(); }); }, 1);
+      }, NOSE = 'Sin señal. No se sabe si quedó. Inténtalo otra vez: no firma doble.';
+      var dibuja = function (m) { FIRMA.pide(Object.assign({}, O, m && !m.tiene && !m.sinClave ? { dice: O.dice + ' Si guardas tu firma en «Mi perfil», la próxima vez solo pones tu contraseña.' } : {}), function (png, listo) { manda({ firma: png }, function (fin) { listo(''); fin(); }, function (r, fin) { if (!r.cambio) return listo(r.error || NOSE); listo(''); fin(); }); }); };
+      var guardada = function (m) { FIRMADIG.firmar(Object.assign({ mia: m, dibujar: function () { dibuja(); }, manda: function (clave, bien, mal) { manda({ guardada: true, clave: clave }, function (fin) { bien(function (v) { v.cierra(true); fin(); }); }, function (r, fin) { if (!r.cambio) return mal(r.error || NOSE, r.claveMala); mal(r.error); document.querySelectorAll('.fdg').forEach(function (z) { if (z.cierra) z.cierra(true); }); fin(); }); } }, O)); };
+      if (!window.FIRMADIG) return dibuja(); if (IR.pide) return;
+      /* ¿tiene su firma guardada? Si no contesta pronto, se dibuja como siempre */
+      var ya = 0, va = function (m) { if (ya) return; ya = 1; IR.pide = 0; clearTimeout(c1); clearTimeout(c2); if (!t() || FIRMA.abierta() || document.querySelector('.fdg:not(.va)')) return; if (m && m.tiene && m.img && !m.sinClave) guardada(m); else dibuja(m); }, c1 = setTimeout(function () { toast('Un momento…'); }, 700), c2 = setTimeout(va, 6000);
+      IR.pide = 1; FIRMADIG.mia().then(function (r) { va(r && r.ok ? r.mia : null); }, function () { va(); });
     },
     /* ningún correo viene puesto: los de antes solo se ofrecen */
     correo: function (otra) {

@@ -904,8 +904,23 @@
     var base = { saludo: tono === 'cercano' ? 'Hola' : (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'), hora: MK.ahoraHM(), asesor: (MK.usuario && MK.usuario.nombre) || '', firma: MK._firma || ((MK.base && MK.base.ajustes && MK.base.ajustes.firma) || ''), fecha: MK.fechaLarga(MK.hoy) };
     return String(texto || '').replace(/\{(\w+)\}/g, function (m, k) { return v[k] != null && v[k] !== '' ? v[k] : (base[k] != null ? base[k] : m); });
   };
+  /* 3.244 · la propuesta se firma antes de enviarla. Si ya está firmada (o el servidor todavía no lo pide), sigue de una vez */
+  MK.conFirma = function (cod, fn) {
+    return MK.api('api_propuesta', MK.pin, cod).then(function (r) {
+      var f = r && r.ok && r.firma; if (!f || f.estado === 'firmada') return fn();
+      var u = 'Propuesta.html?cod=' + encodeURIComponent(cod), puede = f.puede && !f.cerrada, va = false;
+      MK.hoja('<h2>' + (f.estado === 'cambio' ? 'La propuesta cambió: falta firmarla otra vez' : 'Falta la firma de la propuesta') + '</h2><p class="small muted" style="margin-top:6px">' + (puede ? 'Para enviarla debe llevar tu firma. Se abre la propuesta, la firmas con tu contraseña y vuelves aquí.' : f.de ? 'Esta propuesta la firma ' + MK.esc(f.de) + '. Si ahora la llevas tú, cambia el asesor en la ficha.' : 'Tu usuario no la puede firmar.') + '</p>' +
+        '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cerrar</button><button class="btn pri" id="fm-ok">' + (puede ? 'Abrir y firmar' : 'Ver la propuesta') + '</button></div>');
+      document.getElementById('fm-ok').onclick = function () {
+        if (va) { MK.ocupado(this, true); var b = this; MK.conFirma(cod, function () { MK.cerrarHoja(); fn(); }).then(null, function () { MK.ocupado(b, false); }); return; }
+        if (puede) { u += '&firmar=1'; va = true; this.textContent = 'Ya la firmé, seguir'; }
+        if (window.VR && VR.esDocumento && VR.esDocumento(u)) VR.abrir(u, 'Propuesta', cod); else window.open(u, '_blank');
+      };
+    }, function (e) { MK.aviso((e && e.message) || 'Sin conexión'); throw e; });
+  };
   MK.mensaje = function (o) {
     o = o || {};
+    if ((o.propuesta || o.momento === 'Propuesta enviada') && o.ref && o.refTipo === 'op' && !o.conFirma) { MK.conFirma(o.ref, function () { MK.mensaje(Object.assign({}, o, { conFirma: true })); }).catch(function () {}); return; }
     plantillas().then(function (lista) {
       var canal = o.canal || (o.telefono ? 'whatsapp' : 'correo');
       var vars = Object.assign({ empresa: o.cuenta || '', contacto: o.contacto || '' }, o.vars || {});
