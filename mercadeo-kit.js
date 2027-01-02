@@ -479,7 +479,15 @@
       /* api 3.38: sin botón «Módulos»; el emblema ya lleva a los módulos */
       var q = document.getElementById('mk-q'); q.oninput = buscar; q.onkeydown = teclasBusqueda;
       q.onfocus = function () { if (q.value.trim().length >= 2) buscar(); };
-      document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.srch')) { var r = document.getElementById('mk-res'); if (r) r.hidden = true; } });
+      /* 3.241 · en el celular solo cabe la lupa: al tocarla el buscador se abre a lo ancho de la barra */
+      var caja = q.parentNode; caja.insertAdjacentHTML('beforeend', '<button type="button" class="srch-x" aria-label="Cerrar el buscador">' + MK.ic('x', 18) + '</button>');
+      caja.addEventListener('click', function (e) { if (e.target.closest('.srch-x')) return cierraBusqueda(true); if (e.target.closest('.res')) return; if (q.offsetWidth < 90) caja.classList.add('abre'); q.focus(); });
+      if (!buscarLigado) {
+        buscarLigado = true;
+        document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.srch')) cierraBusqueda(); });
+        /* tocar dentro de una carpeta abierta (va en su propio marco) también cierra la lista */
+        window.addEventListener('blur', function () { setTimeout(function () { var a = document.activeElement; if (a && a.tagName === 'IFRAME') cierraBusqueda(); }, 0); });
+      }
     }
     var nv = document.getElementById('mnav'); if (nv) nv.innerHTML = menuHtml(pag);
     document.body.classList.toggle('mk-oculto', menuOculto());
@@ -497,33 +505,41 @@
   }
 
   /* ── búsqueda global ── */
-  var tBus = null, resBus = [], selBus = -1;
+  var tBus = null, resBus = [], selBus = -1, nBus = 0, buscarLigado = false;
+  function cierraBusqueda(limpia) {
+    var q = document.getElementById('mk-q'), r = document.getElementById('mk-res'); clearTimeout(tBus); nBus++;
+    if (r) r.hidden = true;
+    if (q) { q.parentNode.classList.remove('abre'); if (limpia) { q.value = ''; resBus = []; q.blur(); } }
+  }
   function buscar() {
     var q = document.getElementById('mk-q').value.trim(), r = document.getElementById('mk-res');
-    clearTimeout(tBus);
+    clearTimeout(tBus); var n = ++nBus; resBus = []; selBus = -1;
     if (q.length < 2) { r.hidden = true; return; }
     tBus = setTimeout(function () {
       r.hidden = false; r.innerHTML = '<div class="vac">Buscando…</div>';
       MK.api('api_crmBuscar', MK.pin, q).then(function (x) {
+        if (n !== nBus) return;   // ya se escribió otra cosa o se cerró
         resBus = (x && x.resultados) || []; selBus = -1;
-        if (!resBus.length) { r.innerHTML = '<div class="vac">Nada con «' + MK.esc(q) + '». <a href="#" onclick="MK.captura({empresa:document.getElementById(\'mk-q\').value});return false">Crear prospecto</a></div>'; return; }
+        if (!resBus.length) { r.innerHTML = '<div class="vac">Nada con «' + MK.esc(q) + '». <a href="#" onclick="MK._creaDeBusqueda();return false">Crear prospecto</a></div>'; return; }
         r.innerHTML = resBus.map(function (z, i) {
           var ic = z.tipo === 'cliente' ? 'edificio' : z.tipo === 'oportunidad' ? 'embudo' : 'persona';
           return '<a href="#" data-i="' + i + '" onclick="MK._abrirRes(' + i + ');return false">' + MK.ic(ic, 16) + '<span><b>' + MK.esc(z.nombre) + '</b><small>' +
             (z.tipo === 'cliente' ? 'Cliente' : z.tipo === 'oportunidad' ? 'Prospecto' : 'Contacto') + (z.detalle ? ' · ' + MK.esc(z.detalle) : '') + '</small></span></a>';
         }).join('');
-      }, function () { r.innerHTML = '<div class="vac">Sin conexión.</div>'; });
+      }, function () { if (n === nBus) r.innerHTML = '<div class="vac">Sin conexión.</div>'; });
     }, 250);
   }
   function teclasBusqueda(e) {
+    if (e.key === 'Escape') { e.stopPropagation(); cierraBusqueda(true); return; }
     var r = document.getElementById('mk-res'); if (r.hidden || !resBus.length) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); selBus = (selBus + (e.key === 'ArrowDown' ? 1 : -1) + resBus.length) % resBus.length;
       [].forEach.call(r.querySelectorAll('a'), function (a, i) { a.classList.toggle('on', i === selBus); }); }
     else if (e.key === 'Enter') { e.preventDefault(); MK._abrirRes(selBus < 0 ? 0 : selBus); }
-    else if (e.key === 'Escape') { r.hidden = true; }
   }
+  MK._creaDeBusqueda = function () { var t = document.getElementById('mk-q').value; cierraBusqueda(true); MK.captura({ empresa: t }); };
   MK._abrirRes = function (i) {
     var z = resBus[i]; if (!z) return;
+    cierraBusqueda(true);
     if (z.tipo === 'cliente') MK.irCliente(z.id);
     else if (z.tipo === 'oportunidad') MK.irOportunidad(z.id);
     else if (z.refTipo === 'cli') MK.irCliente(z.id); else MK.irOportunidad(z.id);
