@@ -5,14 +5,13 @@
   var PLUMA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M13 20h7"/></svg>', Q = FIRMADIG.quieto, E = FIRMADIG.E, seguirCon = null;
   function F() { return (window.DATOS && DATOS.firma) || null; }
   function firmada() { var f = F(); return !!(f && f.estado === 'firmada'); }
-  function h12(h) { var n = Number(String(h).slice(0, 2)); return (n % 12 || 12) + String(h).slice(2) + (n < 12 ? ' a. m.' : ' p. m.'); }
   /* la firma en su línea de la hoja, o el botón para firmar */
   function enHoja(nueva) {
     var f = F(), L = document.querySelector('.firma .lin'), v = document.getElementById('fp'); if (v) v.remove(); if (!f || !L) return;
     var d = document.createElement('div'), x = f.vale; d.id = 'fp'; L.parentNode.classList.toggle('fp-si', !!x);
     if (x) {
-      d.innerHTML = '<img class="fp-im' + (nueva === 'escribe' ? ' fg-esc' : '') + '" alt="Firma de ' + E(x.nombre) + '">'; d.firstChild.src = x.img;
-      L.innerHTML = '<b>' + E(x.nombre) + '</b><span>' + E(x.cargo) + ' · ECOVSA</span><small>Firmado digitalmente el ' + E(larga(x.f)) + ', ' + E(h12(x.h)) + '</small>';
+      d.innerHTML = '<img class="fp-im' + (nueva === 'escribe' ? ' fg-esc' : '') + '" alt="Firma de ' + E(x.nombre) + '">'; d.firstChild.src = x.img; var al = Math.round(72 + 24 * ((Number(x.tam) || 100) / 100 - 1)); d.firstChild.style.cssText = 'height:' + al + 'px;max-width:min(100%,' + Math.max(230, al * 3) + 'px)';
+      L.innerHTML = '<b>' + E(x.nombre) + '</b><span>' + E(x.cargo) + ' · ECOVSA</span>';
     } else if (!CLIENTE) {
       var m = f.mia || {}; if (f.puede) { d.innerHTML = '<button type="button" class="fp-aqui no-imprimir">' + PLUMA + '<span>Firmar aquí</span></button>'; d.firstChild.onclick = function () { pide(null); }; }
       L.innerHTML = '<b>' + E(DATOS.prospecto.asesor || m.nombre || '') + '</b><span>' + (f.puede && m.cargo ? E(m.cargo) : 'Coord. Comercial') + ' · ECOVSA</span>';

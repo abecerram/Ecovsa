@@ -106,7 +106,7 @@
     if (miPerfil.va) return; miPerfil.va = true;
     function js(u) { return new Promise(function (si, no) { var s = document.createElement('script'); s.src = u; s.onload = si; s.onerror = function () { s.remove(); no(); }; document.head.appendChild(s); }); }
     function css(u) { var n = u.split('?')[0]; if (document.querySelector('link[rel="stylesheet"][href^="' + n + '"]')) return Promise.resolve(); return new Promise(function (si, no) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; l.onload = si; l.onerror = function () { l.remove(); no(); }; document.head.appendChild(l); }); }
-    Promise.all([css('firma-dibujada.css?v=3233'), css('firma-digital.css?v=3244'), window.FIRMA ? null : js('firma-dibujada.js?v=3238')]).then(function () { return js('firma-digital.js?v=3244'); })
+    Promise.all([css('firma-dibujada.css?v=3233'), css('firma-digital.css?v=3247'), window.FIRMA ? null : js('firma-dibujada.js?v=3238')]).then(function () { return js('firma-digital.js?v=3247'); })
       .then(function () { miPerfil.va = false; FIRMADIG.perfil(o); }, function () { miPerfil.va = false; alert('No se pudo abrir tu perfil. Revisa la señal e inténtalo otra vez.'); });
   }
   function menuUsuario(ancla, usuario) {
