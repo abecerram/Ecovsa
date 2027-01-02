@@ -135,8 +135,17 @@ body.solo-ver [data-drag]{cursor:pointer}
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
+<link rel="stylesheet" href="mer-paginas.css?v=3243">
+<script src="mer-paginas.js?v=3243"></script>
 </head>
-<body class="mk">
+<body class="mk mp">
+<script>
+/* La cara nueva es solo del Diario: la Agenda del equipo es una sola para todos los módulos y se ve igual en todos */
+new MutationObserver(function () {
+  var c = document.body.classList, diario = !c.contains('ag2-anfitrion-activo');
+  if (c.contains('mp') !== diario) c.toggle('mp', diario);
+}).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+</script>
 <script src="cargador.js" data-modulo="Mercadeo"></script>
 <div id="sysbar"></div>
 <div class="shell"><nav class="mnav" id="mnav"></nav><main class="main" id="main"><div class="cargando">Cargando…</div></main></div>
@@ -189,11 +198,10 @@ body.solo-ver [data-drag]{cursor:pointer}
   /* ═══ esqueleto ═══ */
   function esqueleto() {
     $('main').innerHTML =
-      '<div class="ph"><div><h1>Diario de Mercadeo</h1><p>Hoy: ' + esc(MK.fechaLarga(MK.hoy)) + '</p></div><div class="sp"></div>' +
+      '<div class="mp-cab"><div class="ph"><div><h1>Diario de Mercadeo</h1><p>Hoy: ' + esc(MK.fechaLarga(MK.hoy)) + '</p></div><div class="tabs mp-tabs"><button data-a="tab" data-v="cal">Calendario</button><button data-a="tab" data-v="act">Actividades</button></div><div class="sp"></div>' +
       '<button class="btn" data-a="ics-semana" title="Descarga las tareas pendientes de la semana para Outlook, Google o el calendario del celular">' + MK.ic('calendario', 16) + 'Semana al calendario</button>' +
       '<button class="btn" data-a="registrar">' + MK.ic('nota', 16) + 'Registrar actividad</button>' +
-      '<button class="btn pri" data-a="nueva">' + MK.ic('mas', 16) + 'Nueva tarea</button></div>' +
-      '<div class="tabs"><button data-a="tab" data-v="cal">Calendario</button><button data-a="tab" data-v="act">Actividades</button></div>' +
+      '<button class="btn pri" data-a="nueva">' + MK.ic('mas', 16) + 'Nueva tarea</button></div></div>' +
       '<section id="v-cal"><div class="calwrap"><div class="cal">' +
       '<div class="calbar"><button class="btn sm" data-a="sem" data-n="-7" aria-label="Semana anterior">‹</button><button class="btn sm" data-a="hoy">Hoy</button><button class="btn sm" data-a="sem" data-n="7" aria-label="Semana siguiente">›</button>' +
       '<h4 id="c-tit"></h4><div class="sp"></div><select class="sel" id="c-quien" aria-label="De quién"></select><div class="tipf" id="c-fil"></div></div>' +
