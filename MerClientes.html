@@ -14,7 +14,7 @@
 <script src="puente.js"></script>
 <link rel="stylesheet" href="mercadeo-kit.css">
 <script src="mercadeo-kit.js"></script>
-<script src="archivador.js"></script>
+<script src="archivador.js?v=3240"></script>
 <style>
 /* ── Clientes · api 3.55: la página por empresa, con buscador, cifras y «Para hoy» (Maqueta_clientes_pagina) ── */
 .sysbar .srch{min-width:0}
@@ -258,7 +258,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
   /* desde cuándo espera a Logística: a los 2 días hábiles avisa */
   function espera(a) { return a.g === 'log' && a.paso === 1 ? MK.habiles(a.enviada, MK.hoy) : 0; }
   function tarda(a) { return espera(a) >= 2; }
-  function verAlta(cod) { TAB = 'altas'; AL_FIL = ''; AL_VE = cod || ''; try { history.replaceState(null, '', '#altas'); } catch (e) {} pintarTabs(); scrollTo(0, 0); }
+  function verAlta(cod) { TAB = 'altas'; AL_FIL = ''; AL_VE = cod || ''; try { history.replaceState(history.state, '', '#altas'); } catch (e) {} pintarTabs(); scrollTo(0, 0); }
   function pintarNuevos() {
     var el = document.getElementById('c-nue'); if (!el) return; var P = palabras ? palabras() : [], L = ((ALTAS && ALTAS.altas) || []).filter(function (a) { return a.codigoPropuesta && !a.clienteId && (a.g === 'log' || a.dev) && (!P.length || encaja(a.empresa + ' ' + a.codigoPropuesta)); });
     if (F.hoy || F.kpi || F.tipo || SELEC) L = [];
@@ -277,7 +277,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
     if (ROL !== 'gerente') t.push(['altas', 'Altas enviadas', dev ? dev + ' por atender' : ((ALTAS && ALTAS.altas ? ALTAS.altas.length : mias.length) || '')]);
     var el = document.getElementById('tabs');
     el.innerHTML = t.map(function (x) { return '<button data-t="' + x[0] + '" class="' + (TAB === x[0] ? 'on' : '') + '">' + x[1] + (x[2] !== '' ? '<span class="n' + (dev && x[0] === 'altas' ? ' rj' : '') + '">' + x[2] + '</span>' : '') + '</button>'; }).join('');
-    [].forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { TAB = b.getAttribute('data-t'); try { history.replaceState(null, '', TAB === 'altas' ? '#altas' : location.pathname.split('/').pop()); } catch (e) {} verTab(); }; });
+    [].forEach.call(el.querySelectorAll('button'), function (b) { b.onclick = function () { TAB = b.getAttribute('data-t'); try { history.replaceState(history.state, '', TAB === 'altas' ? '#altas' : location.pathname.split('/').pop()); } catch (e) {} verTab(); }; });
     verTab();
   }
   function verTab() {
@@ -1059,7 +1059,7 @@ mark{background:#ffe9a8;color:inherit;border-radius:3px;padding:0 1px}
           if (!r || !r.ok) { msg.textContent = (r && r.error) || 'No se pudo enviar.'; return; }
           if (dev) MK.api('api_marcarNovedadVista', MK.pin, 'dev:' + s.solicitudId).catch(function () {});
           MK.cerrarHoja(); MK.aviso(r.duplicado ? 'Enviado · ojo: ya existe un cliente con ese nombre' : 'Enviado a logística');
-          TAB = 'altas'; AL_FIL = 'log'; try { history.replaceState(null, '', '#altas'); } catch (e) {}
+          TAB = 'altas'; AL_FIL = 'log'; try { history.replaceState(history.state, '', '#altas'); } catch (e) {}
           cargarAltas(); pintarTabs();
         }, function (e) { MK.ocupado(b, false); msg.textContent = 'Sin conexión: no se envió. ' + e.message; });
       };

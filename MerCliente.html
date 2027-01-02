@@ -16,10 +16,10 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search).get('
 <script src="mercadeo-kit.js"></script>
 <script src="archivos.js"></script>
 <script src="expediente.js"></script>
-<script src="empresa.js?v=3228"></script>
-<script src="ficha-rapida.js"></script>
-<script src="hojas.js"></script>
-<link rel="stylesheet" href="hojas.css">
+<script src="empresa.js?v=3240"></script>
+<script src="ficha-rapida.js?v=3240"></script>
+<script src="hojas.js?v=3240"></script>
+<link rel="stylesheet" href="hojas.css?v=3240">
 <style>
 /* ── Ficha del cliente · api 3.54: la hoja de la sede con índice (antes «Encabezado y pestañas») ── */
 .sysbar .srch{min-width:0}
@@ -254,6 +254,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
       if (d.ar === 'abre') { ID = d.id; parteDe(d.h); HOJAS.espera(d.n, secs()); cargar(); }
       else if (d.ar === 'hoja') { if (R) irA(d.h, true); else parteDe(d.h); }
       else if (d.ar === 'refresca') cargar(true);
+      else if (d.ar === 'tapa') MK.cerrarHoja();   /* «atrás» con una ventana abierta: se cierra la ventana */
       else if (d.ar === 'visto' && Date.now() - EN > 120000) cargar(true);   /* al volver a una carpeta de hace rato, se pone al día callada */
     });
     arc('listo');
@@ -308,7 +309,7 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     var c = R.cliente, s = c.salud || {};
     if (sit() === 'cierre' || sit() === 'retiro') return '<div class="alerta">' + IC('alerta', 20) + '<div class="tx"><b>' + E(SIT[sit()][0]) + (R.datos['fecha baja'] ? ' desde el ' + E(MK.fechaLarga(R.datos['fecha baja'])) : '') + '</b>' + E(R.datos['motivo baja'] || 'Sin motivo anotado') + '. Su historial sigue completo y se puede consultar.</div></div>';
     if (sit() === 'mora' || sit() === 'pausa') return '<div class="alerta rj">' + IC('alerta', 20) + '<div class="tx"><b>' + E(SIT[sit()][0]) + ': no aparece en las rutas</b>' + E(R.datos['motivo baja'] || R.datos.motivoEstado || 'Sin motivo anotado') + (R.datos.estadoPor ? ' · ' + E(R.datos.estadoPor) : '') + '</div><div class="ac"><button class="btn sm" data-ir="contrato">Ver situación</button></div></div>';
-    return '';   /* lo demás sale en «Resumen» (ficha-rapida.js) */
+    return '';   /* lo demás sale en «Inicio» (ficha-rapida.js) */
     if (c.diasVence !== null && c.diasVence <= 90) {
       return '<div class="alerta">' + IC('renovar', 20) + '<div class="tx"><b>' + (c.diasVence < 0 ? 'Contrato vencido hace ' + (-c.diasVence) + ' días' : 'Renovar antes del ' + E(MK.fechaLarga(c.vencimiento))) + ' con el volumen real</b>' + (c.visitas90 ? 'Genera ' + kgN(c.kgMes) + ' kg al mes y su plan es de ' + N(c.planKg) + ' kg. ' : 'Todavía no tiene recolecciones en los últimos 90 días para medir su volumen. ') + 'Sugerido: ' + E(sugerencia().toLowerCase()) + '.</div>' +
         '<div class="ac"><button class="btn pri sm" data-ir="contrato">Preparar renovación</button></div></div>';
@@ -389,8 +390,8 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
   }
 
   /* ── pintar: una hoja con índice; el encabezado se queda arriba (barra compacta) al bajar ── */
-  var SECC = [['s-hoy', 'Resumen'], ['s-sede', 'La sede'], ['s-contactos', 'Contactos y actividad'], ['s-contratado', 'Lo contratado'], ['s-rec', 'Recolecciones'], ['s-cuenta', 'Facturas y pagos'], ['s-plan', 'Contrato y plan'], ['s-cobro', 'Reglas de cobro'], ['s-docs', 'Documentos'], ['s-prop', 'Propuestas']];
-  var SECE = [['e-hoy', 'Resumen'], ['e-sedes', 'Las sedes'], ['e-cobro', 'Cobro y certificados'], ['e-emp', 'La empresa']], LIC = [['s-lic', 'Licitación']];
+  var SECC = [['s-hoy', 'Inicio'], ['s-sede', 'La sede'], ['s-contactos', 'Contactos y actividad'], ['s-contratado', 'Lo contratado'], ['s-rec', 'Recolecciones'], ['s-cuenta', 'Facturas y pagos'], ['s-plan', 'Contrato y plan'], ['s-cobro', 'Reglas de cobro'], ['s-docs', 'Documentos'], ['s-prop', 'Propuestas']];
+  var SECE = [['e-hoy', 'Inicio'], ['e-sedes', 'Las sedes'], ['e-cobro', 'Cobro y certificados'], ['e-emp', 'La empresa']], LIC = [['s-lic', 'Licitación']];
   /* las hojas de lo que se ve: la empresa o una de sus sedes. «Licitación» va una sola vez: en la empresa, o en la sede si es la única */
   function secs() { var g = !!(R && R.cliente.gob), e = VISTA === 'empresa'; return e ? SECE.concat(g ? LIC : []) : g && !sedes().length ? SECC.slice(0, 6).concat(LIC, SECC.slice(6)) : SECC; }
   var DE_TAB = { resumen: 's-sede', servicio: 's-rec', propuestas: 's-prop', cobros: 's-cuenta', contrato: 's-plan', contactos: 's-contactos', actividad: 's-contactos', documentos: 's-docs' };
@@ -438,11 +439,21 @@ body.solo-ver #q-act,body.solo-ver #q-tar,body.solo-ver #al-tarea,body.solo-ver 
     marcarIx();
   }
   function pintarPanel() { pintar(); }
+  /* recordar un pago desde la empresa: a la sede que debe, nunca a la que esté abierta. Si deben varias, se elige a cuál */
+  function recordar(V) {
+    var g = ccRegla(), manda = function (x) {
+      var yo = String(x.id) === String(R.cliente.id), t = yo ? telDe() : String(x.telefono || ''), m = (g && g.fact === 'una' && g.correo) || (yo ? correoDe() : x.correo) || ''; if (t.replace(/\D/g, '').length < 7) t = '';
+      MK.mensaje({ ref: x.id, refTipo: 'cli', cuenta: x.nombre, contacto: x.contacto, canal: t ? 'whatsapp' : 'correo', telefono: t, correo: m, momento: 'Recordatorio de pago', siguiente: { titulo: 'Revisar si pagó ' + MK.dinero(x.vencido), tipo: 'tarea', fecha: MK.masDias(MK.hoy, 3) } });
+    };
+    if (V.length < 2) { if (V[0]) manda(V[0]); return; }
+    var h = MK.hoja('<h2>¿A quién le recuerdas?</h2><p class="small muted" style="margin-bottom:12px">Cada mensaje va al contacto de la sede que debe.</p>' + V.map(function (x, i) { return '<div class="h-f"><div><b>' + E(corto(x.nombre)) + '</b><small>' + E([x.contacto, x.telefono || x.correo].filter(Boolean).join(' · ') || 'Sin contacto') + '</small></div><b>' + MK.dinero(x.vencido) + '</b><button type="button" class="h-b" data-rc="' + i + '">' + MK.ic('whatsapp', 17) + '<span>Recordar</span></button></div>'; }).join('') + '<div class="pie"><button class="btn" onclick="MK.cerrarHoja()">Cancelar</button></div>');
+    [].forEach.call(h.querySelectorAll('[data-rc]'), function (b) { b.onclick = function () { manda(V[+b.getAttribute('data-rc')]); }; });
+  }
   /* lo que las hojas (hojas.js) usan de la ficha */
-  var FF = { repinta: function () { pintar(); }, corto: corto, titulo: titulo, puedeEditar: puedeEditar, telDe: telDe, selector: selector, tagSit: tagSit, tagTarde: tagTarde, sedes: sedes, una: function () { return UNA; }, nomEmpresa: nomEmpresa, dvTx: dvTx, pilares: pilares, planCompartido: planCompartido, regla: ccRegla, irA: function (t) { irA(t); }, cobrar: function () { MK.mensaje(ctx({ cuenta: nomEmpresa(), canal: telDe() ? 'whatsapp' : 'correo', telefono: telDe(), correo: correoDe(), momento: 'Recordatorio de pago', siguiente: { titulo: 'Revisar si pagó ' + MK.dinero(EMPRESA.vencido()), tipo: 'tarea', fecha: MK.masDias(MK.hoy, 3) } })); }, pCobroEmp: function () { return pCobro(true); },
+  var FF = { repinta: function () { pintar(); }, corto: corto, titulo: titulo, puedeEditar: puedeEditar, telDe: telDe, selector: selector, tagSit: tagSit, tagTarde: tagTarde, sedes: sedes, una: function () { return UNA; }, nomEmpresa: nomEmpresa, dvTx: dvTx, pilares: pilares, planCompartido: planCompartido, regla: ccRegla, irA: function (t) { irA(t); }, cobrar: recordar, pCobroEmp: function () { return pCobro(true); },
     lado: function (q) { ({ rec: ladoRec, cob: ladoCobros, act: ladoActividad, his: ladoHistorial })[q](); }, sugPlan: sugPlan, sugerencia: sugerencia, sit: sit, SIT: SIT, fuera: fuera, histItem: histItem, pCobro: function () { return pCobro(false); }, ccMulti: ccMulti, ccCobroLi: ccCobroLi, ccModTx: ccModTx, ccItbms: ccItbms,
     linea: function () { return linea(6) + ((R.linea || []).length > 6 ? '<p class="h-pie"><button class="h-ln" data-lado="act">Ver toda la actividad</button></p>' : ''); }, tareas: tareas, nuevaPropuesta: function () { nuevaPropuesta(); } };
-  /* lo que el buscador del cliente y «Resumen» pueden hacer en la ficha */
+  /* lo que el buscador del cliente y «Inicio» pueden hacer en la ficha */
   function accionesFR() {
     var clic = function (sel, parte) { return function () { if (parte) irA(parte); setTimeout(function () { var b = document.querySelector(sel); if (b) b.click(); }, parte ? 80 : 0); }; };
     var L = [['Registrar actividad', 'anotar llamada conversacion visita nota seguimiento', 'mas', function () { MK.actividad(ctx({})); }], ['Nueva tarea', 'recordatorio pendiente agenda seguimiento', 'tarea', function () { MK.tarea(ctx({})); }]];

@@ -402,7 +402,7 @@
   };
   /* quita de la dirección los parámetros ya atendidos (así, al recargar, no se repite) */
   MK.quitarParam = function (claves) {
-    try { var u = new URL(location.href); [].concat(claves).forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(null, '', u.pathname.split('/').pop() + (u.search || '') + (u.hash || '')); } catch (e) {}
+    try { var u = new URL(location.href); [].concat(claves).forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(history.state, '', u.pathname.split('/').pop() + (u.search || '') + (u.hash || '')); } catch (e) {}
   };
   /* api 3.15 · ruta tipo carpetas (como el explorador de Windows).
      partes: [{t:'Clientes', href:'MerClientes.html'}, {t:'CUENTA'}, {t:'NOMBRE'}] · la última es donde estás (verde).
