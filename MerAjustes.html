@@ -223,6 +223,10 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
 <link rel="stylesheet" href="mer-paginas.css?v=3243">
 <script src="mer-paginas.js?v=3243"></script>
+<!-- 3.252 · Firmas y sello -->
+<link rel="stylesheet" href="mer-gestion.css?v=3246"><link rel="stylesheet" href="firma-dibujada.css"><link rel="stylesheet" href="firma-digital.css"><link rel="stylesheet" href="firmas-sello.css?v=3252">
+<script src="mer-gestion.js?v=3246"></script><script src="qrcode.js"></script><script src="firma-dibujada.js"></script><script src="firma-digital.js?v=3252"></script>
+<script src="sello.js?v=3252"></script><script src="firmas-sello.js?v=3252"></script>
 </head>
 <body class="mk mp">
 <script src="cargador.js" data-modulo="Mercadeo"></script>
@@ -239,7 +243,8 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
     ['plantillas', 'Plantillas', 'plantilla'],
     ['documentos', 'Propuesta y contrato', 'contrato'],
     ['avisos', 'Notificaciones', 'campana'],
-    ['firma', 'Firma, tono y agenda', 'lapiz'],
+    ['firmas', 'Firmas y sello', 'candado'],   // 3.252
+    ['firma', 'Cierre, tono y agenda', 'correo'],
     ['espacio', 'Espacio de archivos', 'clip'],
     ['encuesta', 'Encuesta de satisfacción', 'estrella']   // api 3.16
   ];
@@ -400,7 +405,7 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
   function ir(s) { SEC = s; try { history.replaceState(null, '', '#' + s); } catch (e) {} pintarMenu(); pintarSeccion(); if (innerWidth < 900) { var c = document.getElementById('ajCuerpo'); if (c) c.scrollIntoView({ block: 'start' }); } }
   function pintarSeccion() {
     var el = document.getElementById('ajCuerpo'); if (!el) return;
-    try { ({ etapas: secEtapas, listas: secListas, metas: secMetas, plantillas: secPlantillas, documentos: secDocs, avisos: secAvisos, firma: secFirma, espacio: secEspacio, encuesta: secEncuesta }[SEC] || secEtapas)(el); }
+    try { ({ etapas: secEtapas, listas: secListas, metas: secMetas, plantillas: secPlantillas, documentos: secDocs, firmas: window.SECFIRMAS, avisos: secAvisos, firma: secFirma, espacio: secEspacio, encuesta: secEncuesta }[SEC] || secEtapas)(el); }
     catch (e) { console.error(e); el.innerHTML = '<div class="aviso rj">No se pudo mostrar esta sección: ' + MK.esc(e.message) + '</div>'; }
   }
 
@@ -1207,7 +1212,7 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
     }, function () { MK.ocupado(btn, false); MK.aviso('Sin conexión — no se guardó'); });
   }
 
-  /* ═══ 6 · Firma, tono y agenda ═══ */
+  /* ═══ 6 · Cierre, tono y agenda ═══ */
   /* ═══ api 3.5.1 · Espacio de archivos ═══
      Documentos de clientes y camiones en Supabase Storage (plan gratis: 1 GB).
      Al pasar de ~200 clientes o del 70 % del espacio, conviene el plan Pro. */
@@ -1290,7 +1295,7 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
     };
   }
   function secFirma(el) {
-    el.innerHTML = '<div class="sec-h"><div><h2>Firma, tono y agenda ' + MP.duda('aj-8') + '</h2>' + MP.abre('aj-8') + 'Cómo cierran tus mensajes, con qué saludo empiezan y qué horas muestra la Agenda.</div></div></div>' +
+    el.innerHTML = '<div class="sec-h"><div><h2>Cierre, tono y agenda ' + MP.duda('aj-8') + '</h2>' + MP.abre('aj-8') + 'Cómo cierran tus mensajes, con qué saludo empiezan y qué horas muestra la Agenda.</div></div></div>' +
       '<div class="card">' +
       '<div class="fila-v"><div><h4>Firma</h4><p>Reemplaza a <b>{firma}</b> al final de las plantillas de WhatsApp y de correo.</p><label class="lb" for="fiTx">FIRMA</label><textarea class="in" id="fiTx" rows="3" data-k="firma" maxlength="300" style="min-height:70px">' + MK.esc(ED.firma) + '</textarea>' + recHtml('firma') + '</div>' +
       '<div><label class="lb">ASÍ SE VE</label><div class="firma-prev" id="fiPrev"></div></div></div>' +
@@ -1346,7 +1351,7 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
   function cabecera() {
     return '<div class="mp-cab"><div class="ph"><div><h1>Plantillas y ajustes ' + MP.duda('aj') + '</h1></div><div class="sp"></div>' +
       '<span class="estado" id="ajEstado">Todo guardado</span><button class="btn gh sm" id="ajDesc" hidden>Descartar</button><button class="btn pri" id="ajGuardar" disabled>Guardar cambios</button></div>' +
-      MP.nota('aj', '<p>Reglas del embudo, listas, metas, mensajes, propuesta y contrato, avisos y tu firma. Lo que cambies aquí se aplica en todo Mercadeo.</p><p>Cada cambio queda registrado con la fecha y quién lo hizo. Los valores con fondo amarillo aún no se han guardado.</p>') + '</div>' +
+      MP.nota('aj', '<p>Reglas del embudo, listas, metas, mensajes, propuesta y contrato, avisos, firmas y sello. Lo que cambies aquí se aplica en todo Mercadeo.</p><p>Cada cambio queda registrado con la fecha y quién lo hizo. Los valores con fondo amarillo aún no se han guardado.</p>') + '</div>' +
       '<div class="aj"><nav class="subm" id="ajMenu" aria-label="Apartados"></nav><section id="ajCuerpo" style="min-width:0"><div class="cargando">Cargando…</div></section></div>';
   }
 
@@ -1358,7 +1363,7 @@ body.solo-ver #ajCuerpo [data-t],body.solo-ver #ajCuerpo [data-c],body.solo-ver 
       document.body.classList.add('solo-ver');
       var soloLeer = function () {
         [].forEach.call(document.querySelectorAll('#ajCuerpo input, #ajCuerpo textarea, #ajCuerpo select'), function (x) {
-          if (x.id === 'plMu') return;
+          if (x.id === 'plMu' || x.id === 'fs-cl') return;   // 3.252: la contraseña para abrir Firmas y sello
           if (x.tagName === 'SELECT' || x.type === 'checkbox' || x.type === 'radio') x.disabled = true; else x.readOnly = true;
         });
       };

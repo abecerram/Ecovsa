@@ -342,7 +342,7 @@
   function ejecutar(fn, args, ok, fail, uo) {
     var esMes = fn === 'api_planMes' && (args[2] === 'armar' || args[2] === 'aplicar');
     /* 3.244 · la firma y la contraseña nunca quedan en el equipo: ni copia ni cola, aunque la página diga otra cosa */
-    var firma = /^api_(miFirma|miFirmaGuardar|firmarPropuesta|propuesta|enlacePropuesta)$/.test(fn) || (fn === 'api_inspeccionMensual' && !!args[2] && !!(args[2].clave || args[2].firma));
+    var firma = /^api_(miFirma|miFirmaGuardar|firmarPropuesta|propuesta|enlacePropuesta|firmas[A-Z]\w*)$/.test(fn)   /* 3.252: Firmas y sello */ || (fn === 'api_inspeccionMensual' && !!args[2] && !!(args[2].clave || args[2].firma));
     var esEsc = CONFIG.escritura.test(fn) || fn === 'api_firmarPropuesta' || (esMes && args[2] === 'aplicar');
     var usaCopia = !esMes && !esEsc && !firma && !CONFIG.sinCopia.test(fn);
     var clave = usaCopia ? claveCopia(fn, args) : null;
