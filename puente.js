@@ -556,7 +556,7 @@
      servidor rechaza un guardado por mantenimiento, el guardado queda en
      la cola y se envía solo cuando el módulo vuelve. */
   var mant = (function () {
-    var PAG_MOD = { 'Logistica.html': 'campo', 'Mercadeo.html': 'alta', 'Alta.html': 'alta', 'Planta.html': 'planta', 'Cobros.html': 'cobros',
+    var PAG_MOD = { 'Logistica.html': 'campo', 'Mercadeo.html': 'alta', 'Planta.html': 'planta', 'Cobros.html': 'cobros',
                     'Inicio.html': 'inicio', 'Panel.html': 'inicio', 'RZona.html': 'inicio', 'RPlanta.html': 'inicio', 'RCartera.html': 'inicio',
                     'Administracion.html': 'admin', 'SolicitudPago.html': 'solicitud', 'Calidad.html': 'calidad' };
     function modulo() {
