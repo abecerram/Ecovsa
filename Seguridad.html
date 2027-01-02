@@ -3181,6 +3181,8 @@ var SGX_COMPROMISOS = ['Recibí el equipo descrito en buen estado y adecuado a m
   'Me comprometo a cuidarlo, a no prestarlo y a mantenerlo limpio y en buen estado.',
   'Avisaré de inmediato a mi jefe si se daña, se pierde o deja de proteger, para su reposición.',
   'Devolveré el equipo que no sea desechable cuando cambie de puesto o termine mi relación con ECOVSA.'];
+var SGX_ASEO = ['Recibí los insumos descritos en buen estado.', 'Sé usarlos.', 'Avisaré si se dañan o se acaban.'];     // 3.252: si solo se entregaron insumos de aseo
+function sgxTodo(x) { return (x.items || []).concat(x.aseo || []); }
 var SGX_LN = '<span class="sgr-ln"></span>';
 var SGX_FPAG = '';                       // la ficha abierta en pantalla completa (Expedientes)
 var SGX_FICHA = { id: '', r: null };
@@ -3195,6 +3197,7 @@ function sgxLlenosLimpiar() { SEG.limpiar('llenos:F-SST-01', 'llenos:F-SST-02');
 function sgxActaEpp(e, blanco, firmaUrl) {
   e = e || {};
   var esc = MK.esc, b = function (v) { return blanco ? SGX_LN : esc(v || '—'); };
+  var as = blanco ? [] : e.aseo || [], solo = as.length && !(e.items || []).length;
   var rs = SEG.empresa().razonSocial || 'ECOTERMO DE PANAMA S.A.';
   var nom = blanco ? '______________________________' : '<b>' + esc(e.personaNombre) + '</b>', ced = blanco ? '________________' : '<b>' + esc(e.ced || '—') + '</b>',
     car = blanco ? '______________________________' : '<b>' + esc(e.cargo || '—') + '</b>';
@@ -3203,13 +3206,14 @@ function sgxActaEpp(e, blanco, firmaUrl) {
   var cuerpo = SEG.datosDoc([['Colaborador', b(e.personaNombre)], ['Cédula', b(e.ced)], ['Cargo', b(e.cargo)], ['Línea', b(e.linea)],
       ['Fecha de entrega', blanco ? SGX_LN : SEG.fl(e.fecha)], ['Constancia N.°', blanco ? SGX_LN : esc(e.num)]]) +
     '<p class="sg-p">ECOVSA (' + esc(rs) + ') hace entrega a ' + nom + ', con cédula ' + ced + ', quien ocupa el cargo de ' + car +
-    ', del equipo de protección personal que se detalla a continuación, para el desempeño seguro de sus funciones y conforme a la matriz de EPP de su puesto (DG-SST-03).</p>' +
-    SEG.tablaDoc(['Artículo', 'Descripción', 'Norma', 'Cant.', 'Talla', 'Nuevo o reposición', 'Motivo'], filas).replace('<table class="sg-t">', '<table class="sg-t sgr-fija sgr-epp">') +
-    '<p class="sg-p" style="margin-bottom:4px"><b>Declaración de compromiso del colaborador</b></p><ol class="sgr-ol">' + SGX_COMPROMISOS.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+    (solo ? ', de los insumos de aseo y desinfección que se detallan a continuación, para el desempeño seguro de sus funciones.</p>' : ', del equipo de protección personal que se detalla a continuación, para el desempeño seguro de sus funciones y conforme a la matriz de EPP de su puesto (DG-SST-03).</p>') +
+    (solo ? '' : SEG.tablaDoc(['Artículo', 'Descripción', 'Norma', 'Cant.', 'Talla', 'Nuevo o reposición', 'Motivo'], filas).replace('<table class="sg-t">', '<table class="sg-t sgr-fija sgr-epp">')) +
+    (as.length ? '<p class="sg-p" style="margin-bottom:4px"><b>Insumos de aseo y desinfección</b></p>' + SEG.tablaDoc(['Insumo', 'Cantidad'], as.map(function (i) { return [esc(i.nombre), esc(i.cant + ' ' + (i.unidad || ''))]; })) : '') +
+    '<p class="sg-p" style="margin-bottom:4px"><b>Declaración de compromiso del colaborador</b></p><ol class="sgr-ol">' + (solo ? SGX_ASEO : SGX_COMPROMISOS).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
     '<div class="sg-firmas"><div>' + (firmaUrl ? '<img class="sg-fimg" src="' + esc(firmaUrl) + '" alt="">' : '') + '<i></i><b>' + (blanco ? 'Colaborador' : esc(e.personaNombre)) + '</b><small>Recibe · cédula ' + (blanco ? '________________' : esc(e.ced || '—')) + '</small></div>' +
-    '<div><i></i><b>' + (blanco ? 'Entrega' : esc(e.entregadoPor || '')) + '</b><small>' + (blanco ? 'Nombre y cargo' : 'Entrega') + '</small></div></div>' +
+    '<div><i></i><b>' + (blanco ? 'Entrega' : esc(e.porConfirmar ? 'Por confirmar' : e.entregadoPor || '')) + '</b><small>' + (blanco ? 'Nombre y cargo' : e.porConfirmar ? 'Logística confirma la entrega' : 'Entrega') + '</small></div></div>' +
     (blanco ? '' : '<div class="sg-pie" style="color:#667489">' + (e.originalId ? 'El original firmado y escaneado está adjunto' : e.firmaId ? 'Firmada en pantalla por quien recibe' : 'Falta la firma de quien recibe') + '</div>');
-  return SEG.hoja(sgxCod('F-SST-01'), 'CONSTANCIA DE ENTREGA DE EPP', blanco ? 'Equipo de protección personal · N.° ____________' : 'N.° ' + e.num + ' · ' + SEG.fl(e.fecha), cuerpo);
+  return SEG.hoja(sgxCod('F-SST-01'), solo ? 'CONSTANCIA DE ENTREGA DE INSUMOS' : 'CONSTANCIA DE ENTREGA DE EPP', blanco ? 'Equipo de protección personal · N.° ____________' : 'N.° ' + e.num + ' · ' + SEG.fl(e.fecha), cuerpo);
 }
 /* F-SST-02 · registro de inducción y capacitación. r = { num, fecha, plan, tema, tipo, duracion, dicta, asist: [{ n, ced, p, aprobo }] } */
 function sgxRegCap(r, blanco) {
@@ -3286,7 +3290,7 @@ function sgxLlenosCard(LL) {
   var L = LL.items || [];
   h += MK.tabla(['Número', 'Fecha', c === 'F-SST-01' ? 'Colaborador' : 'Tema y asistentes', 'Original firmado', ''], L.map(function (x) {
     var quien = c === 'F-SST-01'
-      ? '<b>' + MK.esc(x.personaNombre) + '</b><small>' + (x.items || []).length + ((x.items || []).length === 1 ? ' artículo' : ' artículos') + ' · ' + MK.esc((x.items || []).map(function (i) { return i.nombre; }).join(', ')) + '</small>'
+      ? '<b>' + MK.esc(x.personaNombre) + '</b><small>' + sgxTodo(x).length + (sgxTodo(x).length === 1 ? ' artículo' : ' artículos') + ' · ' + MK.esc(sgxTodo(x).map(function (i) { return i.nombre; }).join(', ')) + '</small>'
       : '<b>' + MK.esc((x.plan ? x.plan + ' · ' : '') + (x.tema || '')) + '</b><small>' + (x.asist || []).map(function (a) { return MK.esc(a.n); }).join(', ') + '</small>';
     var orig = c === 'F-SST-01' ? (x.originalId ? MK.tag('Subido', 'ok') : x.firmaId ? MK.tag('Firmada en pantalla', 'ok') : MK.tag('Falta la firma', 'warn'))
       : (x.listaId ? MK.tag('Subida', 'ok') : MK.tag('Sin subir', 'warn'));
@@ -3608,7 +3612,7 @@ function sgxFichaPag() {
   /* EPP entregado */
   var E = r.entregas || [];
   h += '<div class="card"><h3>EPP entregado</h3>' + (E.length ? MK.tabla(['Número', 'Fecha', 'Qué se entregó', 'Firmada', ''], E.map(function (e) {
-    var it = e.items || [];
+    var it = sgxTodo(e);
     return ['<span class="cod">' + MK.esc(e.num || e.id) + '</span>', MK.esc(SEG.f(e.fecha)), MK.esc(it.map(function (i) { return i.nombre; }).join(', ')) + '<small>' + MK.esc(e.tipo || '') + (it[0] && it[0].mot ? ' · ' + MK.esc(it[0].mot) : '') + '</small>',
       e.originalId ? MK.tag('Original subido', 'ok') : e.firmada ? MK.tag('Sí', 'ok') : MK.tag('Falta la firma', 'warn'),
       '<button class="btn sm" onclick="event.stopPropagation();sgVerLleno(\'F-SST-01\',\'' + SEG.js(e.id) + '\',\'sgxVolverFicha()\')">' + MK.ic('ojo', 14) + ' Ver</button>'];

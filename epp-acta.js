@@ -9,6 +9,8 @@ window.EPPA = (function () {
     'Me comprometo a cuidarlo, a no prestarlo y a mantenerlo limpio y en buen estado.',
     'Avisaré de inmediato a mi jefe si se daña, se pierde o deja de proteger, para su reposición.',
     'Devolveré el equipo que no sea desechable cuando cambie de puesto o termine mi relación con ECOVSA.'];
+  /* cuando solo se entregan insumos de aseo no se declara nada de equipo de protección */
+  var ASEO = ['Recibí los insumos descritos en buen estado.', 'Sé usarlos.', 'Avisaré si se dañan o se acaban.'];
   var CSS = '.ea{position:relative;background:#fff;max-width:760px;margin:0 auto;padding:26px 30px 18px;font:12.5px/1.4 Archivo,Arial,sans-serif;color:#0f2140;text-align:left}.ea,.ea *{box-sizing:border-box}' +
     '.ea .m{display:flex;gap:12px;align-items:center}.ea .m img{height:46px;width:auto}.ea .e{flex:1;line-height:1.35}.ea .e b{color:#0f2a57;font-size:17px;letter-spacing:1px;display:block}.ea .e small{display:block;color:#5d6a80;font-size:10.5px}' +
     '.ea .t{text-align:right;border:1px solid #e1e6ee;border-radius:8px;padding:6px 10px;max-width:46%}.ea .t b{display:block;color:#14306b;font-size:12.5px;letter-spacing:.3px}.ea .t small{display:block;color:#5d6a80;font-size:10.5px;margin-top:2px}' +
@@ -22,6 +24,7 @@ window.EPPA = (function () {
     '@media screen and (max-width:600px){.ea{padding:16px}.ea .m{flex-wrap:wrap}.ea .t{max-width:none;width:100%;text-align:left}.ea .d{grid-template-columns:1fr}.ea .eatb{overflow-x:auto}.ea .eatb table{min-width:560px}.ea.l .tb table{min-width:760px}}';
   function es(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fl(f) { return f ? (+f.slice(8)) + ' de ' + ML[+f.slice(5, 7) - 1] + ' de ' + f.slice(0, 4) : ''; }
+  function h12(h) { var n = +h.slice(0, 2); return (n % 12 || 12) + h.slice(2, 5) + (n < 12 ? ' a. m.' : ' p. m.'); }
   function fn(f) { return f ? f.slice(8) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : ''; }
   function marco(e, cod, t, sub, cuerpo, cls) {
     e = e || {};
@@ -33,21 +36,22 @@ window.EPPA = (function () {
 
   /* r = { empresa, formato, c: { num, nombre, ced, cargo, linea, fecha, tipo, items, entregadoPor, firmaId, originalId, firma, original, anulada } } */
   function hoja(r) {
-    var c = r.c, a = c.anulada, sin = !c.num;
-    return marco(r.empresa, r.formato.cod, 'CONSTANCIA DE ENTREGA DE EPP', sin ? 'Equipo de protección personal · N.° ____________' : 'N.° ' + c.num + ' · ' + fl(c.fecha),
+    var c = r.c, a = c.anulada, sin = !c.num, as = c.aseo || [], solo = as.length && !c.items.length, x = a && function () { return 'x'; };
+    return marco(r.empresa, r.formato.cod, solo ? 'CONSTANCIA DE ENTREGA DE INSUMOS' : 'CONSTANCIA DE ENTREGA DE EPP', sin ? 'Equipo de protección personal · N.° ____________' : 'N.° ' + c.num + ' · ' + fl(c.fecha),
       (a ? '<div class="an">ANULADA el ' + fl(a.f) + ' por ' + es(a.por) + '. Motivo: ' + es(a.mot) + '</div>' : '') +
-      datos([['Colaborador', c.nombre], ['Cédula', c.ced], ['Cargo', c.cargo], ['Línea', c.linea], ['Fecha de entrega', fl(c.fecha)], ['Constancia N.°', c.num]]) +
-      '<p>ECOVSA (' + es((r.empresa || {}).razonSocial) + ') hace entrega a <b>' + es(c.nombre) + '</b>, con cédula <b>' + es(c.ced || '—') + '</b>, quien ocupa el cargo de <b>' + es(c.cargo || '—') + '</b>, del equipo de protección personal que se detalla a continuación, para el desempeño seguro de sus funciones y conforme a la matriz de EPP de su puesto (DG-SST-03).</p>' +
-      tabla(['Artículo', 'Descripción', 'Norma', 'Cant.', 'Talla', 'Nuevo o reposición', 'Motivo'], c.items.map(function (i) { return [es(i.nombre), es(i.espec || '—'), es(i.nor || '—'), es(i.cant), es(i.talla || '—'), es(i.nr || c.tipo || '—'), es(i.mot || '—')]; }), [18, 21, 14, 8, 8, 15, 16], a && c.items.map(function () { return 'x'; })) +
-      '<p class="c"><b>Declaración de compromiso del colaborador</b></p><ol>' + COMPROMISOS.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
-      '<div class="f"><div>' + (c.firma && c.firma.url ? '<img src="' + es(c.firma.url) + '" alt="Firma de ' + es(c.nombre) + '">' : '') + '<i></i><b>' + es(c.nombre) + '</b><small>Recibe · cédula ' + es(c.ced || '—') + '</small></div><div><i></i><b>' + es(c.entregadoPor) + '</b><small>Entrega</small></div></div>' +
+      datos([['Colaborador', c.nombre], ['Cédula', c.ced], ['Cargo', c.cargo], ['Línea', c.linea], ['Fecha de entrega', fl(c.fecha) + (c.hora ? ', ' + h12(c.hora) : '')], ['Constancia N.°', c.num]]) +
+      '<p>ECOVSA (' + es((r.empresa || {}).razonSocial) + ') hace entrega a <b>' + es(c.nombre) + '</b>, con cédula <b>' + es(c.ced || '—') + '</b>, quien ocupa el cargo de <b>' + es(c.cargo || '—') + '</b>, ' + (solo ? 'de los insumos de aseo y desinfección que se detallan a continuación, para el desempeño seguro de sus funciones.' : 'del equipo de protección personal que se detalla a continuación, para el desempeño seguro de sus funciones y conforme a la matriz de EPP de su puesto (DG-SST-03).') + '</p>' +
+      (solo ? '' : tabla(['Artículo', 'Descripción', 'Norma', 'Cant.', 'Talla', 'Nuevo o reposición', 'Motivo'], c.items.map(function (i) { return [es(i.nombre), es(i.espec || '—'), es(i.nor || '—'), es(i.cant), es(i.talla || '—'), es(i.nr || c.tipo || '—'), es(i.mot || '—')]; }), [18, 21, 14, 8, 8, 15, 16], x && c.items.map(x))) +
+      (as.length ? '<h4>Insumos de aseo y desinfección</h4>' + tabla(['Insumo', 'Cantidad'], as.map(function (i) { return [es(i.nombre), es(i.cant + ' ' + (i.unidad || ''))]; }), [60, 40], x && as.map(x)) : '') +
+      '<p class="c"><b>Declaración de compromiso del colaborador</b></p><ol>' + (solo ? ASEO : COMPROMISOS).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol>' +
+      '<div class="f"><div>' + (c.firma && c.firma.url ? '<img src="' + es(c.firma.url) + '" alt="Firma de ' + es(c.nombre) + '">' : '') + '<i></i><b>' + es(c.nombre) + '</b><small>Recibe · cédula ' + es(c.ced || '—') + '</small></div><div><i></i><b>' + es(c.porConfirmar ? 'Por confirmar' : c.entregadoPor) + '</b><small>' + (c.porConfirmar ? 'Logística confirma la entrega' : 'Entrega') + '</small></div></div>' +
       (sin ? '' : '<div class="p">' + (c.originalId ? 'La hoja firmada a mano está guardada con esta constancia' : c.firmaId ? 'Firmada en pantalla por quien recibe' : 'Falta la firma de quien recibe') + '</div>'));
   }
   /* r = lo que responde api_invAuditor */
   var FI = { pantalla: 'En pantalla', papel: 'En papel, con la hoja guardada', si: 'Firmada, sin la imagen', '': 'Falta la firma' };
   function lista(r, quien) {
     var L = r.lista, f = [], c = [];
-    L.forEach(function (e) { f.push([fn(e.f), es(e.num), es(e.n), es(e.ced || 'Falta'), es(e.c), e.it.map(function (i) { return es(i.q + ' ' + i.n + (i.t && !/talla/i.test(i.n) ? ', talla ' + i.t : '') + (i.nor ? ', ' + i.nor : '')); }).join('<br>'), es(e.por), e.an ? 'Anulada: ' + es(e.an.mot) : FI[e.fi]]); c.push(e.an ? 'x' : ''); });
+    L.forEach(function (e) { f.push([fn(e.f), es(e.num), es(e.n), es(e.ced || 'Falta'), es(e.c), e.it.map(function (i) { return es(i.q + ' ' + i.n + (i.t && !/talla/i.test(i.n) ? ', talla ' + i.t : '') + (i.nor ? ', ' + i.nor : '')); }).concat((e.as || []).map(function (i) { return es('Aseo: ' + i.q + ' ' + (i.us ? i.us + ' de ' : '') + i.n); })).join('<br>'), es(e.por || (e.cf ? 'Por confirmar' : '')), e.an ? 'Anulada: ' + es(e.an.mot) : FI[e.fi]]); c.push(e.an ? 'x' : ''); });
     return marco(r.empresa, r.formato.cod, 'ENTREGAS DE EQUIPO DE PROTECCIÓN', 'Del ' + fl(r.desde) + ' al ' + fl(r.hasta) + (quien ? ' · ' + quien : ''),
       (f.length ? tabla(['Fecha', 'Constancia', 'Persona', 'Cédula', 'Cargo', 'Qué se le entregó', 'Entregó', 'Firma'], f, [10, 15, 12, 10, 11, 21, 11, 10], c) : '<p>No hay entregas de equipo de protección entre estas fechas.</p>') +
       (r.sueltas.length ? '<h4>Entregas anotadas sin constancia</h4>' + tabla(['Fecha', 'Persona', 'Qué se le entregó'], r.sueltas.map(function (m) { return [fn(m.f), es(m.n), es(m.q + ' ' + m.it)]; }), [15, 35, 50]) : '') +
@@ -65,5 +69,5 @@ window.EPPA = (function () {
     return true;
   }
   function estilo() { if (document.getElementById('estilo-epp-acta')) return; var s = document.createElement('style'); s.id = 'estilo-epp-acta'; s.textContent = CSS; document.head.append(s); }
-  return { hoja: hoja, lista: lista, imprime: imprime, estilo: estilo };
+  return { compromisos: COMPROMISOS, aseo: ASEO, hoja: hoja, lista: lista, imprime: imprime, estilo: estilo };
 })();
