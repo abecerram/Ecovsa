@@ -7,7 +7,7 @@ ECO_NOV.registrar('mercadeo', {
       puntos: ['Están las mismas herramientas de siempre, ordenadas en hojas.', 'Cada cliente y cada prospecto tiene su carpeta; las que abres quedan arriba, como pestañas.', 'Los documentos del cliente quedan guardados en su carpeta.', 'El enlace del cliente y el correo del cliente nuevo salen solos, sin abrir Outlook.'],
       pie: 'Son 3 láminas más. Si prefieres trabajar como antes, al final del menú dice «Verlos como antes».' },
     { icono: 'carpeta', titulo: 'Clientes', img: 'novedades/mercadeo-6.jpg', leyenda: 'Datos ficticios',
-      puntos: ['La lista es la misma; toca un cliente y se abre su carpeta.', 'En «Resumen» está lo primero que hay que atender y dónde anotar lo que hablaron.', 'Volver a la lista no carga de nuevo: la deja donde estaba.', 'Una empresa con varias sedes tiene una sola carpeta, con sus sedes adentro.'],
+      puntos: ['La lista es la misma; toca un cliente y se abre su carpeta.', 'En «Inicio» está lo primero que hay que atender y dónde anotar lo que hablaron.', 'Volver a la lista no carga de nuevo: la deja donde estaba.', 'Una empresa con varias sedes tiene una sola carpeta, con sus sedes adentro.'],
       boton: { t: 'Ir a Clientes', href: 'MerClientes.html' } },
     { icono: 'clip', titulo: 'Los documentos', img: 'novedades/mercadeo-7.jpg', leyenda: 'Datos ficticios',
       puntos: ['Se ven, se imprimen y se descargan desde la carpeta; también el expediente completo en un PDF.', '«Pedir al cliente» le manda un enlace para que los suba desde su celular.', 'Cuando llegan, la carpeta avisa: los revisas y quedan guardados.'] },

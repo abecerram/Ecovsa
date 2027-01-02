@@ -60,7 +60,7 @@
     var S = F.sedes().filter(function (x) { return !fuera(x); }), g = R.cliente.gob, L = [], p = pago(g), nom = function (l) { return l.length === S.length ? 'En todas sus sedes' : 'En ' + y(l.slice(0, 3).map(function (x) { return F.corto(x.nombre); })) + (l.length > 3 ? ' y ' + (l.length - 3) + ' más' : ''); };
     var V = S.filter(function (x) { return x.vencido > 0; }), C = S.filter(function (x) { return x.diasVence !== null && x.diasVence !== undefined && x.diasVence <= 90; }), B = S.filter(function (x) { return (x.salud || {}).baja || (x.salud || {}).kilos === 'ojo'; });
     if (p) L.push({ c: p.c, ic: 'sello', t: p.t, d: p.d, ir: 's-lic', b: ['Ver el pago', 'ojo', 'data-ir="s-lic"'] });
-    if (V.length) L.push({ c: 'bad', ic: 'billete', t: 'Cobrar ' + D(suma('vencido')) + ' vencido', d: nom(V), b: ['Recordar', 'whatsapp', 'data-e="cobrar"'] });
+    if (V.length) L.push({ c: 'bad', ic: 'billete', t: 'Cobrar ' + D(V.reduce(function (a, x) { return a + Number(x.vencido); }, 0)) + ' vencido', d: nom(V), b: ['Recordar', 'whatsapp', 'data-e="cobrar"'] });
     if (C.length) L.push({ c: 'warn', ic: 'contrato', t: C.length === 1 ? 'Un contrato por renovar' : C.length + ' contratos por renovar', d: nom(C), b: ['Ver sedes', 'edificio', 'data-ir="e-sedes"'] });
     if (!F.regla()) L.push({ c: 'warn', ic: 'moneda', t: 'Poner la regla de cobro', d: 'La empresa todavía no tiene una para todas sus sedes', b: ['Ver', 'ojo', 'data-ir="e-cobro"'] });
     if (B.length) L.push({ c: 'warn', ic: 'tendencia', t: B.length === 1 ? 'Una sede genera menos' : B.length + ' sedes generan menos', d: nom(B), b: ['Ver sedes', 'edificio', 'data-ir="e-sedes"'] });
@@ -72,12 +72,12 @@
     var el = document.getElementById('e-toca'); if (!el) return; var L = toca(), p = L[0];
     el.innerHTML = (p ? '<article class="h-pri ' + p.c + '">' + HOJAS.cir(p.ic, p.c) + '<div class="tx"><small>Lo primero</small><b>' + E(p.t) + '</b><span>' + E(p.d) + '</span></div><div class="bs">' + boton(p, true) + '</div></article>' : HOJAS.vac('check', 'Todo en orden', 'Ninguna sede pide atención ahora.')) +
       (L.length > 1 ? '<div class="h-se h-col"><h3>Después</h3>' + L.slice(1).map(function (x) { return '<div class="h-f">' + HOJAS.cir(x.ic, x.c) + '<div><b>' + E(x.t) + '</b><small>' + E(x.d) + '</small></div>' + boton(x) + '</div>'; }).join('') + '</div>' : '');
-    el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-ir')) F.irA(b.getAttribute('data-ir')); else if (b.hasAttribute('data-e')) F.cobrar(); };
+    el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-ir')) F.irA(b.getAttribute('data-ir')); else if (b.hasAttribute('data-e')) F.cobrar(F.sedes().filter(function (x) { return !fuera(x) && x.vencido > 0; })); };
     var s = document.querySelector('.fx-l [data-ix="e-hoy"]'); if (s) { var k = s.querySelector('small'); if (k) k.remove(); s.insertAdjacentHTML('beforeend', '<small>' + (L.length ? L.length + ' por hacer' : 'al día') + '</small>'); }
   }
   function resumen() {
     var c = R.cliente, d = R.datos, S = F.sedes(), debe = suma('saldo'), ini = S.map(function (x) { return String(x.desde || ''); }).concat(String(d['inicio recoleccion'] || '')).filter(Boolean).sort()[0], q = [['Cliente desde', ini ? MK.mesNombre(ini.slice(0, 7)) : ''], ['Kilos al mes', n1(suma('kgMes')) + ' kg entre todas'], [c.gob ? 'En gestión de pago' : 'Debe', debe > 0 ? D(debe) : 'Nada']].filter(function (x) { return x[1]; });
-    return HOJAS.tit('Resumen', E(c.razon || F.nomEmpresa()), '', '<dl class="h-qn">' + q.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + E(x[1]) + '</dd></div>'; }).join('') + '</dl>') +
+    return HOJAS.tit('Inicio', E(c.razon || F.nomEmpresa()), '', '<dl class="h-qn">' + q.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + E(x[1]) + '</dd></div>'; }).join('') + '</dl>') +
       '<div class="h-2 h-hoy"><div id="e-toca"></div><section class="h-an2 e-ca"><h3>Sus sedes</h3>' + S.map(function (x) { return '<button type="button" class="n-' + nivel(x) + '" data-sede="' + E(x.id) + '"><i class="cf" aria-hidden="true"></i><span><b>' + E(F.corto(x.nombre)) + '</b><small>' + E(c.gob && /^Debe/.test(motivo(x)) ? 'Todo en orden' : motivo(x)) + '</small></span>' + IC('flecha', 15) + '</button>'; }).join('') + '</section></div>';
   }
   function sedes() {
@@ -98,7 +98,6 @@
   var HOJ = { 'e-hoy': resumen, 'e-sedes': sedes, 'e-cobro': cobro, 'e-emp': empresa, 's-lic': lic };
   window.EMPRESA = {
     datos: function (r, f) { if (!R || R.cliente.id !== r.cliente.id) SINC = null; R = r; F = f; }, cabeza: cabeza, hoja: function (id) { return HOJ[id](); }, pinta: pinta, pago: pago, etiqueta: etiqueta,
-    sinConfirmar: function (n) { SINC = n; pinta(); var s = document.querySelector('.fx-l [data-ix="e-sedes"]'); if (s && n) { var k = s.querySelector('small'); if (k) k.remove(); s.insertAdjacentHTML('beforeend', '<small>' + n + ' sin confirmar</small>'); s.classList.add('w'); } },
-    vencido: function () { return suma('vencido'); }
+    sinConfirmar: function (n) { SINC = n; pinta(); var s = document.querySelector('.fx-l [data-ix="e-sedes"]'); if (s && n) { var k = s.querySelector('small'); if (k) k.remove(); s.insertAdjacentHTML('beforeend', '<small>' + n + ' sin confirmar</small>'); s.classList.add('w'); } }
   };
 })();

@@ -1,4 +1,4 @@
-/* Ficha del cliente: buscar dentro del cliente, «Resumen» y anotar rápido.
+/* Ficha del cliente: buscar dentro del cliente, «Inicio» y anotar rápido.
    Usa los datos que la ficha ya cargó (R) y las acciones que la ficha le pasa (A). */
 (function () {
   'use strict';
@@ -117,7 +117,7 @@ var DX = (EXP && EXP.docs) || [], FA = DX.filter(function (x) { return x.estado 
     var bs = function (x, i, g) { return edita() ? (x.ir ? '<button class="h-mi" data-tt="' + i + '" title="Dejarlo para otro día" aria-label="Dejar para otro día: ' + E(x.t) + '">' + IC('calendario', 18) + '</button>' : '') + '<button class="h-b' + (g ? ' pri' : '') + '" data-tb="' + i + '">' + IC(x.b[1], 17) + '<span>' + x.b[0] + '</span></button>' : ''; };
     var CV = (R.linea || []).filter(function (x) { return x.tipo !== 'sistema'; }).slice(0, 3), TI = { llamada: 'telefono', whatsapp: 'whatsapp', correo: 'correo', visita: 'visita', reunion: 'reunion' };
     var dq = Q.dias === null ? (r && r[2]) : Q.dias;
-    el.innerHTML = HOJAS.tit('Resumen', E(ultima()), '', quien()) + '<div class="h-2 h-hoy"><div>' +
+    el.innerHTML = HOJAS.tit('Inicio', E(ultima()), '', quien()) + '<div class="h-2 h-hoy"><div>' +
       (p ? '<article class="h-pri ' + p.c + '">' + HOJAS.cir(ico(p), p.c) + '<div class="tx"><small>Lo primero</small><b>' + E(p.t) + '</b><span>' + E(p.d) + '</span></div><div class="bs">' + bs(p, 0, true) + (p.ir && !p.uno ? '<button class="h-ln" data-tir="' + p.ir + '">Ver el detalle</button>' : '') + '</div></article>' : HOJAS.vac('check', 'Nada pendiente con este cliente', 'Lo que aparezca saldrá aquí solo.')) +
       (N.length > 1 ? '<div class="h-se h-col"><h3>Después</h3>' + N.slice(1).map(function (x, i) { return '<div class="h-f">' + HOJAS.cir(ico(x), x.c) + '<div>' + (x.ir ? '<button class="h-tx" data-tir="' + x.ir + '">' + E(x.t) + '</button>' : '<b>' + E(x.t) + '</b>') + '<small>' + E(x.d) + '</small></div>' + bs(x, i + 1) + '</div>'; }).join('') + (L.length > 4 ? '<p class="h-pie"><button class="h-ln" data-tm>' + (ABRE ? 'Ver menos' : 'Ver ' + (L.length - 4) + ' más') + '</button></p>' : '') + '</div>' : '') + '</div><div>' +
       (edita() ? '<section class="h-an2" id="fr-n"><h3>Anotar lo que habló</h3><div class="h-seg g4" role="group" aria-label="Cómo fue">' + TIPOS.map(function (t) { return '<button type="button" aria-pressed="' + (Q.tipo === t[0]) + '" data-qt="' + t[0] + '">' + IC(TI[t[0]], 18) + '<span>' + t[1] + '</span></button>'; }).join('') + '</div>' +

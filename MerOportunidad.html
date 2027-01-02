@@ -360,8 +360,8 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
 
 </style>
 <link rel="stylesheet" href="aurora-interna.css?v=3239">
-<link rel="stylesheet" href="hojas.css">
-<link rel="stylesheet" href="hojas-op.css">
+<link rel="stylesheet" href="hojas.css?v=3240">
+<link rel="stylesheet" href="hojas-op.css?v=3240">
 <script src="aurora-interna.js?v=3239" data-modulo="alta"></script>
 </head>
 <body class="mk marco op">
@@ -487,6 +487,7 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
       if (d.ar === 'abre') { COD = d.id; AGREGAR = d.a || ''; if (HOJAS_OP[d.h]) TAB = d.h; PASAR = d.h === 'pasar'; espera(d.n); cargar(true); }
       else if (d.ar === 'hoja') { if (D && d.h === 'pasar') { irTab('hoy'); hojaCartera(); } else if (D) { irTab(d.h); visto(d.h); } else if (HOJAS_OP[d.h]) TAB = d.h; }
       else if (d.ar === 'refresca') cargar(false);
+      else if (d.ar === 'tapa') MK.cerrarHoja();   /* «atrás» con una ventana abierta: se cierra la ventana */
       else if (d.ar === 'visto' && Date.now() - EN > 120000) cargar(false);   /* al volver a una de hace rato, se pone al día callada */
       else if (d.ar === 'cerrar') hojaCerrar();
     });
@@ -550,7 +551,7 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
 
   /* ═════════ la carpeta: encabezado, hojas y separadores ═════════
      Las mismas piezas de la carpeta del cliente (hojas.css); aquí solo cambia lo que va en cada hoja. */
-  var HOJAS_OP = { hoy: ['f1', 'lista', 'Resumen'], resumen: ['f2', 'edificio', 'El cliente'], propuesta: ['f3', 'documento', 'Propuesta'], contratado: ['f3', 'caja', 'Lo contratado'],
+  var HOJAS_OP = { hoy: ['f1', 'lista', 'Inicio'], resumen: ['f2', 'edificio', 'El cliente'], propuesta: ['f3', 'documento', 'Propuesta'], contratado: ['f3', 'caja', 'Lo contratado'],
     documentos: ['f5', 'carpeta', 'Documentos'], contrato: ['f5', 'contrato', 'Contrato'], expediente: ['f5', 'carpeta', 'Expediente final'], actividad: ['f4', 'reloj', 'Actividad'] };
   function hojasDe() { return OP && OP.licitacion && window.LIC67 ? ['hoy', 'contratado', 'propuesta', 'expediente', 'actividad'] : ['hoy', 'resumen', 'propuesta', 'contratado', 'documentos', 'contrato', 'actividad']; }
   function etq(e) { return e === 'Pasado a cartera' ? 'Pasó a Clientes' : e === 'Rechazado' ? 'Perdido' : e; }   /* el servidor guarda el nombre de siempre */
@@ -694,7 +695,7 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
   }
 
   function pintarBans() {
-    if (!$('bans')) return;   /* los avisos viven en «Resumen» */
+    if (!$('bans')) return;   /* los avisos viven en «Inicio» */
     var h = '';
     if (GER) h += '<div class="ban gris">' + IC('ojo', 18) + '<div class="bx"><b>Modo consulta</b><p>Estás viendo la ficha como gerencia. La edición corresponde a mercadeo.</p></div></div>';
     else if (cerrada() && (OP.estado === 'Firmado' || SUP || puedeCorregir())) {
@@ -1752,7 +1753,7 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
     pintarTabs(); pintarGuardar();
   }
 
-  /* lo que mandó el cliente: se avisa arriba de «Resumen» hasta que se atiende */
+  /* lo que mandó el cliente: se avisa arriba de «Inicio» hasta que se atiende */
   function datosNuevos() { return String(OP['formulario estado'] || '').toUpperCase() === 'RECIBIDO' && !OP.formularioVisto && ['Registrado', 'Formulario enviado', 'Formulario recibido'].indexOf(OP.estado) >= 0; }
   function porRevisar() { return ((D.docsCliente && D.docsCliente.docs) || []).filter(function (x) { return x.estado === 'por revisar'; }); }
   function visto(t) {   /* abrir «El cliente» cuenta como haber visto sus datos */
@@ -2485,7 +2486,7 @@ if(location.hash!=='#carpeta'){var q_=new URLSearchParams(location.search),i_=q_
     };
   }
   /* api_altaCorreo manda el correo del evento «Cliente nuevo» con Resend, una sola vez, y guarda la constancia */
-  /* el alta ya confirmada, en «Resumen»: en qué va cada cosa */
+  /* el alta ya confirmada, en «Inicio»: en qué va cada cosa */
   function elAlta() {
     if (OP.estado !== 'Pasado a cartera' || OP.licitacion) return ''; var a = D.alta || {}, c = a.correo, l = !!OP.clienteId;
     return '<section class="al-s"><h3>El alta de este cliente</h3><ol class="al-3">' + fila3('', 'camion', 'Logística recibió el alta', a.en ? E(a.en) : 'Con todo lo de esta carpeta', 'ok') +
