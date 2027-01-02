@@ -40,23 +40,6 @@
 (function () {
   var K_PIN = 'ecovsa_pin';
   var MK = window.MK = { pin: '', base: null, usuario: null, hoy: '' };
-  /* ── 3.232 · la vista anterior de Clientes y Prospectos: las primeras semanas se puede volver a ella con un toque.
-     Las páginas de antes quedan enteras como MerClientesAnterior.html, etc. Es un gusto de cada persona (este navegador). ── */
-  var VP = /^Mer(Clientes|Cliente|Oportunidades|Oportunidad)(Anterior)?\.html$/.exec(location.pathname.split('/').pop() || ''), ANTES = false;
-  try { ANTES = localStorage.getItem('mer_vista') === 'anterior'; } catch (e) {}
-  if (VP && window.parent === window && ANTES !== !!VP[2]) {
-    var vx = ANTES ? 'Anterior' : '', vc = ANTES && /s$/.test(VP[1]) && /^#c=([^&]+)/.exec(location.hash);
-    document.documentElement.style.visibility = 'hidden';
-    location.replace(vc ? (VP[1] === 'Clientes' ? 'MerCliente' : 'MerOportunidad') + 'Anterior.html?id=' + vc[1] : 'Mer' + VP[1] + vx + '.html' + location.search + location.hash);
-  }
-  MK.vista = function (antes) {
-    try { if (antes) localStorage.setItem('mer_vista', 'anterior'); else localStorage.removeItem('mer_vista'); } catch (e) { MK.aviso('Este navegador no deja guardar el cambio.'); return; }
-    location.href = (/Oportunidad/.test((VP || [])[1] || '') ? 'MerOportunidades' : 'MerClientes') + (antes ? 'Anterior' : '') + '.html';
-  };
-  function vistaPie() { return VP && !VP[2] ? '<br>Clientes y Prospectos cambiaron. <a href="#" onclick="MK.vista(true);return false">Verlos como antes</a>' : ''; }
-  if (VP && VP[2]) document.addEventListener('DOMContentLoaded', function () {
-    document.body.insertAdjacentHTML('beforeend', '<div class="vis-a" role="status"><span>Está en la vista anterior de Clientes y Prospectos.</span><button type="button" onclick="MK.vista(false)">Volver a la nueva</button></div>');
-  });
   var MARCO = location.hash === '#carpeta' && window.parent !== window;   /* esta página es una carpeta dentro de su lista (archivador.js) */
   /* api 3.3: el tema del sistema (emblema de la barra) lo pone tema.js */
   if (!window.TemaECOVSA && !document.getElementById('tema-js')) {
@@ -420,8 +403,8 @@
   };
   /* ir a otra página: desde una carpeta (marco) lo hace la página de afuera */
   MK.ve = function (u) { if (MARCO) parent.postMessage({ arc: 'ir', u: u }, location.origin === 'null' ? '*' : location.origin); else location.href = u; };
-  MK.irOportunidad = function (cod, h) { MK.ve(ANTES ? 'MerOportunidad.html?id=' + encodeURIComponent(cod) + (h ? '#' + h : '') : 'MerOportunidades.html#c=' + encodeURIComponent(cod) + (h ? '&h=' + h : '')); };
-  MK.irCliente = function (id, h) { MK.ve(ANTES ? 'MerCliente.html?id=' + encodeURIComponent(id) + (h ? '#' + h : '') : 'MerClientes.html#c=' + encodeURIComponent(id) + (h ? '&h=' + h : '')); };
+  MK.irOportunidad = function (cod, h) { MK.ve('MerOportunidades.html#c=' + encodeURIComponent(cod) + (h ? '&h=' + h : '')); };
+  MK.irCliente = function (id, h) { MK.ve('MerClientes.html#c=' + encodeURIComponent(id) + (h ? '&h=' + h : '')); };
   MK.ocupado = function (btn, si, texto) {
     window.EcovsaAurora?.ocupado?.(btn, si, texto);
     if (!btn) return; if (si) { btn._t = btn.innerHTML; btn._mw = btn.style.minWidth; btn.style.minWidth = btn.offsetWidth + 'px'; btn.disabled = true; btn.innerHTML = MK.esc(texto || 'Guardando…'); } else { btn.disabled = false; if (btn._mw !== undefined) { btn.style.minWidth = btn._mw; delete btn._mw; } if (btn._t) btn.innerHTML = btn._t; }
@@ -447,7 +430,7 @@
       if (p.accion === 'captura' && MK.usuario && MK.usuario.rol === 'gerente') return '';
       var href = p.f ? ' href="' + p.f + '"' : (p.accion === 'novedades' ? ' onclick="MK.novedades();return false"' : ' onclick="MK.captura();return false"');
       return '<a' + href + ' class="' + (p.id === pag ? 'on' : '') + '">' + MK.ic(p.i, 17) + MK.esc(p.n) + contador(p) + '</a>';
-    }).join('') + '<div class="pie">¿Buscas la pantalla anterior? <a href="Alta.html">Abrir Alta</a>' + vistaPie() + '</div>' + botonOcultar();
+    }).join('') + '<div class="pie">¿Buscas la pantalla anterior? <a href="Alta.html">Abrir Alta</a></div>' + botonOcultar();
   }
   /* api 3.75 · marco quieto, fundido corto y datos que entran suave (ver MK.suave y mercadeo-kit.css) */
   /* api 3.74 · base sin esperar, copias al instante y Cascada (ver MK.copia y cascadaAlEntrar) */
