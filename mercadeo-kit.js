@@ -296,7 +296,7 @@
     var f = h.querySelector('[autofocus]'); if (f) setTimeout(function () { f.focus(); }, 60);
     return h.firstChild;
   };
-  MK.cerrarHoja = function () { var h = document.getElementById('hoja'); if (h) h.classList.remove('si'); };
+  MK.cerrarHoja = function () { var h = document.getElementById('hoja'); if (!h) return; h.querySelectorAll('button:disabled').forEach(function (b) { if (b._t != null) MK.ocupado(b, false); }); h.classList.remove('si'); };   // 3.246: al cerrar se suelta la espera («Guardando…» se quedaba tapando la pantalla)
   /* ── el correo que sale: la hoja entra en su sobre, el sobre se cierra y se va cuando el servidor confirma que lo aceptó.
      Si no sale, el sobre se vuelve a abrir y dice por qué. o: { titulo, para, copia, manda(): promesa, otro(): salida alterna, seguir, queda } ── */
   MK.NOREPLY = 'noreply@ecovsaapp.com';
